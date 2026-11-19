@@ -1,0 +1,5 @@
+# Built binaries
+*.exe
+/llmpool
+/llmpool-macos-arm64
+/dist/

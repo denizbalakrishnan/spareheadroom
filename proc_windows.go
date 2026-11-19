@@ -1,0 +1,40 @@
+//go:build windows
+
+package main
+
+import (
+	"encoding/csv"
+	"os/exec"
+	"strconv"
+	"strings"
+	"syscall"
+)
+
+// detach makes a child process outlive this command: its own process group
+// and no console window.
+func detach(cmd *exec.Cmd) {
+	const createNewProcessGroup, createNoWindow = 0x00000200, 0x08000000
+	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: createNewProcessGroup | createNoWindow}
+}
+
+// procInfo returns a process's program name and resident memory.
+// ok is false when no such process exists.
+func procInfo(pid int) (name string, rssKB int, ok bool) {
+	out, err := exec.Command("tasklist", "/FI", "PID eq "+strconv.Itoa(pid), "/FO", "CSV", "/NH").Output()
+	if err != nil {
+		return "", 0, false
+	}
+	rec, err := csv.NewReader(strings.NewReader(strings.TrimSpace(string(out)))).Read()
+	if err != nil || len(rec) < 5 {
+		return "", 0, false // tasklist prints a plain "no tasks" sentence when the PID is gone
+	}
+	// Memory looks like "1,234,567 K"; the separator depends on the system language.
+	digits := strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return r
+		}
+		return -1
+	}, rec[4])
+	rssKB, _ = strconv.Atoi(digits)
+	return rec[0], rssKB, true
+}

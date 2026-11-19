@@ -1,0 +1,132 @@
+package main
+
+import (
+	"bytes"
+	"encoding/binary"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+)
+
+// Captured from llama.cpp b12503 on Windows with one worker lending CUDA0 and CPU.
+const listOutput = `load_backend: loaded CPU backend from C:\x\ggml-cpu-haswell.dll
+Available devices:
+  CUDA0: NVIDIA GeForce GTX 1650 (4095 MiB, 3296 MiB free)
+  RPC0: 127.0.0.1:50053 (4095 MiB, 3296 MiB free)
+  RPC1: 127.0.0.1:50053 (16287 MiB, 3451 MiB free)
+`
+
+func TestOrderDevices(t *testing.T) {
+	cfg := &Config{Workers: []Worker{{Name: "pc", Addr: "127.0.0.1:50053", Devices: []string{"CUDA0", "CPU"}}}}
+	devs, err := orderDevices(cfg, parseDevices(listOutput))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, d := range devs {
+		got = append(got, d.ID+"="+d.Label)
+	}
+	want := []string{"CUDA0=CUDA0", "RPC0=pc/CUDA0", "RPC1=pc/CPU"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	if devs[2].FreeMiB != 3451 {
+		t.Errorf("free memory of RPC1 = %d, want 3451", devs[2].FreeMiB)
+	}
+}
+
+// Seen on an M5 MacBook with b12503: BLAS is listed next to the GPU with no
+// memory. The description text is assumed; the device names and sizes are real.
+func TestParseDevicesSkipsMemoryless(t *testing.T) {
+	devs := parseDevices("Available devices:\n  MTL0: Apple M5 (12123 MiB, 12123 MiB free)\n  BLAS: Accelerate (0 MiB, 0 MiB free)\n")
+	if len(devs) != 1 || devs[0].ID != "MTL0" || devs[0].FreeMiB != 12123 {
+		t.Errorf("got %+v, want only MTL0 with 12123 MiB free", devs)
+	}
+}
+
+func TestMarginDefaults(t *testing.T) {
+	cfg := &Config{MarginMiB: map[string]int{"mac/MTL0": 2048}}
+	for label, want := range map[string]int{"CUDA0": 1024, "pc/CPU": 1024, "MTL0": 3072, "laptop/MTL0": 3072, "mac/MTL0": 2048} {
+		if got := cfg.margin(label); got != want {
+			t.Errorf("margin(%q) = %d, want %d", label, got, want)
+		}
+	}
+}
+
+// llama.cpp drops an unreachable worker without an error; we must notice.
+func TestOrderDevicesMissingWorker(t *testing.T) {
+	cfg := &Config{Workers: []Worker{{Name: "mac", Addr: "10.0.0.2:50052", Devices: []string{"MTL0"}}}}
+	_, err := orderDevices(cfg, parseDevices(listOutput))
+	if err == nil || !strings.Contains(err.Error(), `worker "mac"`) {
+		t.Errorf("want an error naming the missing worker, got %v", err)
+	}
+}
+
+func TestParseFit(t *testing.T) {
+	const blocks = 28
+	gpu, cpu := Device{ID: "CUDA0", FreeMiB: 3296}, Device{ID: "RPC0", FreeMiB: 3451}
+
+	cases := []struct {
+		name       string
+		stdout     string
+		use        []Device
+		wantLayers []int
+		wantHost   int
+		wantArgs   []string
+	}{
+		// fit was given "-dev RPC0,CUDA0", so -ts is RPC0 first: the GPU gets 8.
+		{"split over two", "-c 8192 -ngl 29 -ts 21,8\n", []Device{gpu, cpu}, []int{8, 21}, 0, []string{"-ngl", "29", "-ts", "21,8"}},
+		{"overflow to host", "-c 8192 -ngl 8 -ts 7,1\n", []Device{gpu, cpu}, []int{1, 7}, 21, []string{"-ngl", "8", "-ts", "7,1"}},
+		{"fits on one", "-c 8192 -ngl -1\n", []Device{gpu}, []int{29}, 0, []string{"-ngl", "29"}},
+		{"one device too small", "-c 8192 -ngl 12\n", []Device{gpu}, []int{12}, 17, []string{"-ngl", "12"}},
+	}
+	for _, c := range cases {
+		p, err := parseFit(c.stdout, blocks, c.use)
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		if !reflect.DeepEqual(p.Layers, c.wantLayers) || p.HostLayers() != c.wantHost || !reflect.DeepEqual(p.Args, c.wantArgs) {
+			t.Errorf("%s: layers %v host %d args %v; want %v, %d, %v",
+				c.name, p.Layers, p.HostLayers(), p.Args, c.wantLayers, c.wantHost, c.wantArgs)
+		}
+	}
+
+	if _, err := parseFit("garbage", blocks, []Device{gpu}); err == nil {
+		t.Error("garbage fitter output should be an error")
+	}
+}
+
+// A minimal GGUF header: a string, an array of strings to skip over, then the count.
+func TestBlockCount(t *testing.T) {
+	var b bytes.Buffer
+	le := func(v any) { binary.Write(&b, binary.LittleEndian, v) }
+	str := func(s string) { le(uint64(len(s))); b.WriteString(s) }
+
+	b.WriteString("GGUF")
+	le(uint32(3)) // version
+	le(uint64(0)) // tensors
+	le(uint64(3)) // key/value pairs
+	str("general.architecture")
+	le(uint32(ggufString))
+	str("qwen3")
+	str("tokenizer.ggml.tokens")
+	le(uint32(ggufArray))
+	le(uint32(ggufString))
+	le(uint64(2))
+	str("hello")
+	str("world")
+	str("qwen3.block_count")
+	le(uint32(4)) // uint32
+	le(uint32(28))
+
+	path := filepath.Join(t.TempDir(), "tiny.gguf")
+	if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := blockCount(path); err != nil || n != 28 {
+		t.Errorf("blockCount = %d, %v; want 28", n, err)
+	}
+}

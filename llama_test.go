@@ -108,7 +108,7 @@ func TestBlockCount(t *testing.T) {
 	b.WriteString("GGUF")
 	le(uint32(3)) // version
 	le(uint64(0)) // tensors
-	le(uint64(3)) // key/value pairs
+	le(uint64(4)) // key/value pairs
 	str("general.architecture")
 	le(uint32(ggufString))
 	str("qwen3")
@@ -121,6 +121,9 @@ func TestBlockCount(t *testing.T) {
 	str("qwen3.block_count")
 	le(uint32(4)) // uint32
 	le(uint32(28))
+	str("qwen3.nextn_predict_layers")
+	le(uint32(4))
+	le(uint32(1))
 
 	path := filepath.Join(t.TempDir(), "tiny.gguf")
 	if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil {
@@ -128,5 +131,33 @@ func TestBlockCount(t *testing.T) {
 	}
 	if n, err := blockCount(path); err != nil || n != 28 {
 		t.Errorf("blockCount = %d, %v; want 28", n, err)
+	}
+	if n, ok, err := metaUint(path, ".nextn_predict_layers"); err != nil || !ok || n != 1 {
+		t.Errorf("draft layers = %d, %v, %v; want 1, true", n, ok, err)
+	}
+	if _, ok, err := metaUint(path, ".no_such_key"); err != nil || ok {
+		t.Errorf("missing key: ok = %v, err = %v; want false, nil", ok, err)
+	}
+
+	// A file with a draft layer switches speculative decoding on, unless the
+	// config already says what to do about it.
+	if got := draftArgs(&Config{Model: path}); len(got) == 0 || got[1] != "draft-mtp" {
+		t.Errorf("draftArgs = %v; want draft-mtp switched on", got)
+	}
+	if got := draftArgs(&Config{Model: path, ServerArgs: []string{"--spec-type", "none"}}); got != nil {
+		t.Errorf("draftArgs with --spec-type in server_args = %v; want nil", got)
+	}
+	if got := draftArgs(&Config{Model: path, Parallel: 4}); got != nil {
+		t.Errorf("draftArgs with parallel 4 = %v; want nil", got)
+	}
+}
+
+// The fitter is told the slot count and the memory settings from server_args,
+// and nothing else: it stops on arguments it does not know.
+func TestFitterArgs(t *testing.T) {
+	cfg := &Config{Parallel: 2, ServerArgs: []string{"--spec-type", "none", "-ub", "128", "--jinja", "-ctk", "q8_0"}}
+	got := strings.Join(fitterArgs(cfg), " ")
+	if want := "-np 2 -ub 128 -ctk q8_0"; got != want {
+		t.Errorf("fitterArgs = %q, want %q", got, want)
 	}
 }

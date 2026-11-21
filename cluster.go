@@ -8,9 +8,13 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -185,6 +189,9 @@ func printPlan(cfg *Config, devs []Device, p Plan) {
 	if n := p.HostLayers(); n > 0 {
 		fmt.Printf("  %-18s %3d layers   WARNING: these fit on no device and will run from this machine's RAM\n", "this machine's CPU", n)
 	}
+	if p.Saved > 0 {
+		fmt.Printf("  A smaller processing batch (-ub %s) made room for %d more layers on the devices above. Long prompts are read a little slower.\n", smallBatch, p.Saved)
+	}
 }
 
 // apiURL is where this machine can reach the server it started.
@@ -201,6 +208,34 @@ func refuseIfRunning() error {
 		return errors.New("the pool is already running; run `llmpool stop` first")
 	}
 	return nil
+}
+
+// draftArgs returns the llama-server arguments that switch on speculative
+// decoding, or nil. Some model files carry a small draft layer of their own.
+// With it, llama-server guesses a few tokens ahead and the full model checks
+// the guesses in one pass, so one trip through the pool can yield several
+// tokens. On the Mac + PC pool this took Qwen3.8 27B from 3.6 to 4.9 tokens
+// per second on one day and from 2.9 to 5.2 on another. Guesses the draft is
+// less than half sure of are not sent for checking; with them the same test
+// gave 4.7 where this gave 5.2.
+//
+// Drafting is for one request at a time. The draft needs working memory of its
+// own on every device, which llama.cpp's fitter does not count, and more of it
+// for each request slot: with four slots it cost the host 2.2 GB of RAM against
+// 1.3 GB with one. With four requests running at once the pool also produced
+// more in total without drafting (8.0 tokens per second against 6.4), because
+// checking drafts and serving several requests compete for the same thing, the
+// host processor's time per token. So "parallel" above 1 turns drafting off.
+//
+// A "--spec-type" in server_args takes over ("none" turns it off). It has to
+// replace ours rather than follow it: llama-server kept drafting when "none"
+// came second.
+func draftArgs(cfg *Config) []string {
+	n, _, _ := metaUint(cfg.Model, ".nextn_predict_layers")
+	if n == 0 || cfg.Parallel > 1 || slices.Contains(cfg.ServerArgs, "--spec-type") {
+		return nil
+	}
+	return []string{"--spec-type", "draft-mtp", "--spec-draft-p-min", "0.5"}
 }
 
 func cmdStart(cfg *Config) error {
@@ -227,6 +262,22 @@ func cmdStart(cfg *Config) error {
 		args = append(args, "--ctx-checkpoints", "0")
 	}
 	args = append(args, plan.Args...)
+	// llama-server opens four request slots unless told otherwise, and each one
+	// takes working memory on every device.
+	args = append(args, "-np", strconv.Itoa(cfg.Parallel))
+	// Layers that run on the host's processor are limited by memory speed when
+	// one token is computed and by arithmetic when several are (checking drafts,
+	// reading a prompt, several requests). On a 6-core, 12-thread PC the second
+	// kind ran 8% faster on all 12 threads and the first kind 5% slower, so only
+	// the batch thread count is raised. Not on a Mac, where the extra logical
+	// processors are slow efficiency cores.
+	if runtime.GOOS != "darwin" {
+		args = append(args, "-tb", strconv.Itoa(runtime.NumCPU()))
+	}
+	if d := draftArgs(cfg); d != nil {
+		args = append(args, d...)
+		fmt.Println("This model file has a draft layer: speculative decoding is on.")
+	}
 	args = append(args, cfg.ServerArgs...)
 	if err := st.spawn("host", exe(cfg, "llama-server"), args...); err != nil {
 		stopAll(st)
@@ -323,6 +374,12 @@ func cmdWorker(llamaDir, listen, devices string, threads int, cache bool) error 
 	if cache {
 		args = append(args, "-c")
 	}
+	// When the host disappears mid-transfer (it restarted, or the link dropped),
+	// the next write to its socket raises SIGPIPE, which kills rpc-server: a Mac
+	// worker died this way when the PC rebooted. An ignored signal stays ignored
+	// in the child, so rpc-server gets an ordinary write error instead, closes
+	// that connection and keeps listening.
+	signal.Ignore(syscall.SIGPIPE)
 	cmd := exec.Command(exe(&Config{LlamaDir: llamaDir}, "ggml-rpc-server"), args...)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	return cmd.Run()

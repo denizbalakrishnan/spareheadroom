@@ -1,8 +1,8 @@
 # Baselines
 
-Model: Qwen3.8-27B, Q4_K_M, 16.8 GB (lmstudio-community build, checksum verified). 66 layers counting the output layer.
+Model: Qwen3.8-27B, Q4_K_M, 16.8 GB (lmstudio-community build, checksum verified) unless a row names another file. 66 layers counting the output layer. Rows from 2026-11-21 use two files from `unsloth/Qwen3.8-27B-GGUF`, checksums verified: `Qwen3.8-27B-Q4_0.gguf` (16.1 GB) and `Qwen3.8-27B-UD-Q3_K_XL.gguf` (13.1 GB, a step below Q4 in quality).
 
-Method: `llmpool bench`, 3 runs, about 120 prompt tokens, 80 generated tokens per run, context 8192, prompt cache off. Speeds are llama-server's own timers. Thinking tokens count as generated tokens. llama.cpp build b12503.
+Method: `llmpool bench`, 3 runs unless a row says 5, about 120 prompt tokens (171 as llama-server counts them), 80 generated tokens per run, context 8192, prompt cache off. Speeds are llama-server's own timers. Thinking tokens count as generated tokens. llama.cpp build b12503. Splits are written as layers on the PC's graphics card / on the Mac / in the PC's RAM.
 
 | Setup | Generation | Prompt reading | First token | Load time | Memory | Stability |
 |---|---|---|---|---|---|---|
@@ -11,11 +11,16 @@ Method: `llmpool bench`, 3 runs, about 120 prompt tokens, 80 generated tokens pe
 | Mac alone, graphics memory + RAM, on battery | 0.07 tok/s median (0.07 to 0.08) | 3.8 to 4.3 tok/s | 44 s median (40 to 45) | 43 s | Server 4.3 GB resident, swap in use up from 2.3 to 17.9 GB, 6% of memory free | 3 of 3 runs |
 | Mac alone, everything on graphics memory, on battery | 0.09 tok/s (2 runs) | 4.0 to 4.5 tok/s | 43 s (1 run timed) | 30 s | Server 0.5 to 1.9 GB resident, swap in use 1.7 to 3.1 GB, 15% of memory free | 2 runs completed, not a full set of 3 |
 | Mac alone, smaller quant that fits | not measured | | | | | |
-| **Pooled, PC host + Mac worker over the PC's 5 GHz hotspot (llmpool as it now runs)** | **2.99 tok/s median (2.61 to 2.99)** | 31.0 to 32.3 tok/s | 5.4 s median (5.3 to 5.5) | 44 s | PC: server 9.2 GB in RAM, GPU 3.0 of 4 GB, 1.6 GB available. Mac: worker 9.2 GB, 13.1 GB wired, 11% of memory free | 3 of 3 runs |
+| **Pooled, Q4_0 file (16.1 GB), llmpool's defaults as of 2026-11-21: drafting on, 7 GPU / 41 Mac / 18 PC RAM** | **6.19 tok/s median (5.65 to 6.55), 5 runs** | 29.0 to 31.6 tok/s | 5.5 s median (5.4 to 5.9) | 40 s | PC: server 8.9 GB in RAM, GPU 3.4 of 4 GB (all programs), 0.2 GB available. Mac: 9% of memory free | 5 of 5 runs |
+| Pooled, Q4_0 file, 1 GB less kept spare on the Mac (7 / 45 / 14) | 6.45 tok/s median (6.03 to 6.80), 5 runs; 7.06 in the seeded test | 33.3 to 36.0 tok/s | 4.8 s median | 35 s | PC: server 10.4 GB in RAM, GPU 3.4 of 4 GB, 0.3 GB available. Mac: 4% of memory free | 5 of 5 runs |
+| Pooled, Q3_K_XL file (13.1 GB, lower quality), llmpool's defaults (8 / 50 / 8) | 6.87 tok/s median (6.16 to 7.34), 5 runs | 39.4 to 46.3 tok/s | 3.7 s median | 37 s | PC: server 9.6 GB in RAM, GPU 3.5 of 4 GB, 0.35 GB available. Mac: 9% of memory free | 5 of 5 runs |
+| Pooled, Q3_K_XL file, 1 GB less kept spare on the Mac (8 / 56 / 2) | 10.02 tok/s median (9.58 to 10.64), 5 runs | 51.8 to 65.1 tok/s | 2.6 s median | 41 s | PC: server 10.3 GB in RAM, GPU 3.5 of 4 GB, 0.4 GB available. Mac: 4% of memory free | 5 of 5 runs |
+| Pooled, four requests at once, drafting off (`"parallel": 4`) | 8.10 tok/s in total on the Q4_0 file (about 2.0 each); 9.19 in total on Q3_K_XL (about 2.3 each). Seeded test, 2 rounds of 4 x 120 tokens | | 10 to 12 s for all four | | Mac: 7% free (Q4_0), 13% (Q3_K_XL) | 2 of 2 rounds |
+| Pooled, Q4_K_M file, no drafting, over the PC's 5 GHz hotspot (llmpool as it ran on 2026-11-19) | 2.99 tok/s median (2.61 to 2.99) | 31.0 to 32.3 tok/s | 5.4 s median (5.3 to 5.5) | 44 s | PC: server 9.2 GB in RAM, GPU 3.0 of 4 GB, 1.6 GB available. Mac: worker 9.2 GB, 13.1 GB wired, 11% of memory free | 3 of 3 runs |
 | Pooled, same link, split tuned by hand (7 GPU / 39 Mac / 20 PC RAM) | 3.32 tok/s median (3.22 to 3.37) | 31.9 to 33.6 tok/s | 5.3 s median (5.1 to 5.4) | 51 s | PC: server 8.1 GB in RAM, GPU 3.5 of 4 GB, 1.4 GB available. Mac: 13.4 GB wired, 12% of memory free | 3 of 3 runs |
 | Pooled over 2.4 GHz Wi-Fi, 1 GB spare on the Mac (the default until later on 2026-11-19) | 3.45 tok/s median (3.43 to 3.60) on a freshly started Mac; 2.08 to 2.88 in later sets | 18.6 to 21.7 tok/s | 8.6 s median (8.0 to 9.2) | 57 s; 25 min 25 s the first time | PC: server 8.3 GB in RAM, GPU 3.1 of 4 GB, 0.7 GB available. Mac: worker 11.0 GB, 14.1 GB wired, 2% of memory free | 3 of 3 runs |
 | Pooled, same split, llama-server's context checkpoints left on | 3.27 tok/s median (3.01 to 3.51) | 0.82 to 0.86 tok/s | 206 s median (198 to 208) | 25 min 25 s (first load) | PC: server 7.4 GB in RAM, GPU 3.1 of 4 GB, 0.65 GB available. Mac: 14.1 GB wired, 2% of memory free | 3 of 3 runs |
-| Pooled 2.0.1, Mac + PC, its own Qwen3.8 27B (Q4_0) | did not run: by its own rules the room has 10 GB of the 16.5 GB it needs | | | | Mac would lend 8 GB, PC 2 GB | attempt with all margins removed left the Mac unreachable |
+| Pooled 2.0.1, Mac + PC, its own Qwen3.8 27B (Q4_0) | did not run: by its own rules the room has 10 GB of the 16.5 GB it needs | | | | Mac would lend 8 GB, PC 2 GB | not run; an attempt with all margins removed was cut short when the Mac went to sleep |
 | mesh-llm, Mac + PC | not measured | | | | | |
 
 ## Notes on each row
@@ -75,7 +80,7 @@ It did not run. What its own tool reported:
 - PC with `--gb max`: 3 GB. The Mac would then have to lend about 13.5 GB of its 16 GB.
 - Its help text offers ordinary RAM only for "a MoE model's experts", so the 27B has no fallback to RAM. llmpool's pool runs because llama.cpp can leave the overflow in the PC's RAM.
 
-One attempt was made with all margins removed (`--gb max` on the Mac). The Mac downloaded the model at about 80 MB/s and then stopped answering on the network before any result could be read. Not established: whether Pooled's load caused that. It is consistent with the Mac running out of memory, as it did earlier in the day at 15.4 GB wired.
+One attempt was started with all margins removed (`--gb max` on the Mac). It never got as far as loading: the Mac's lid was closed while the model was still downloading (its power log shows "Clamshell Sleep"), the download stopped at 37%, and the Mac stayed off the network until it was opened again. So there is no result from that attempt either way. An earlier version of this note guessed that the Mac had run out of memory; the power log shows it had not.
 
 **Targets taken from Pooled's published numbers.** Pooled's figures are its own, from its README, measured on far larger hardware (an NVIDIA GB10 with enough memory for the whole model); none were reproduced here. For the 27B it reports 10.1 to 10.8 tok/s plain and 20 to 27 tok/s with speculative decoding on one device, against 13.8 tok/s for llama.cpp on the same machine; with three emulated devices, 8.4 plain and 11.0 speculative at no added delay, 3.7 and 6.6 at 50 ms. Scaled to these machines as ratios:
 
@@ -83,15 +88,48 @@ One attempt was made with all margins removed (`--gb max` on the Mac). The Mac d
 |---|---|---|
 | Runs the 27B at all | n/a | Met: 3.0 to 3.3 tok/s here, where Pooled's planner is 6.5 GB short |
 | Plain speed, 73 to 78% of llama.cpp on the same hardware | below 1 | Met by construction: the pool is llama.cpp |
-| Speculative decoding across devices, 1.3 to 1.8 times its plain speed | 1.3 to 1.8 | 4.3 to 6 tok/s, from 3.3 plain. Not met: no speculative decoding yet |
-| Speculative decoding on one device, about 2 to 2.5 times plain | 2 to 2.5 | 6.6 tok/s or more. Not met |
+| Speculative decoding across devices, 1.3 to 1.8 times its plain speed | 1.3 to 1.8 | 4.3 to 6 tok/s, from 3.3 plain. Met on 2026-11-21: 6.19 tok/s with llmpool's defaults on the Q4_0 file, 1.5 to 1.7 times the same file without drafting |
+| Speculative decoding on one device, about 2 to 2.5 times plain | 2 to 2.5 | 6.6 tok/s or more. Not met with defaults at Q4 (6.19). Met with 1 GB less spare on the Mac (7.06 in the seeded test) or with the Q3_K_XL file (6.87 with defaults, 10.0 with less spare) |
 | A device joins with one link or one command | n/a | Not met: llmpool workers are started by hand with addresses in a file |
 
 **Speculative decoding on the pool, first attempts** (2026-11-19). A small model guesses several tokens and the large model checks them in one pass. llama.cpp b12503 has this built in (`--spec-type`).
 
 - `draft-simple` with Qwen3 1.7B as the draft model: rejected at load, "draft model vocab type must match target model". The pool then ran without speculation at 2.53 tok/s on an unfavourable split (8 GPU / 26 Mac / 32 PC RAM), and the third run failed when the connection to the Mac's worker dropped. Why the fitter gave the Mac only 26 layers in that run is not explained.
-- `draft-mtp` uses a draft layer inside the main model file. Our file (lmstudio-community Q4_K_M) has none. Pooled's documentation says its Q4_0 file "includes the `nextn` draft layer". Whether llama.cpp accepts that file is untested.
+- `draft-mtp` uses a draft layer inside the main model file. This note first said our file (lmstudio-community Q4_K_M) has none. That was wrong: its header does list the `nextn` tensors, and the first check missed them. Pooled's Q4_0 file has the same layer and was the one tested, below.
 - `ngram-mod` needs no extra model and helps only when the output repeats earlier text. Untested.
+
+**Speed work on the pool** (2026-11-20 and 21). Hotspot link as above. On the second day another program was open on the PC throughout and held about 0.9 GB of the GTX 1650's memory and 40% of its time, and another program was using the Mac's graphics, so these are not quiet-machine figures. Two kinds of test: `llmpool bench` for the table rows, and a seeded test for comparing settings (3 runs of 200 tokens on the same prompt with fixed seeds), because unseeded runs of one setting ranged from 4.2 to 5.2 tok/s depending on how many drafted tokens the text happened to accept.
+
+What each change did, Q4_0 file, seeded test, each row adding to the one above:
+
+| Change | Result |
+|---|---|
+| Start: no drafting, 5 / 40 / 21 | 3.64 and 3.72 tok/s in two sets (about 270 ms per token) |
+| Drafting with the model's own draft layer (`--spec-type draft-mtp`), up to 3 drafted tokens, drafts under 50% confidence dropped | 5.60 tok/s. Each trip through the pool takes 518 ms and yields 2.93 tokens |
+| 12 threads for batches (`-tb 12`), 6 kept for single tokens | 6.13 tok/s (478 ms per trip) |
+| Processing batch of 128 instead of 512, freeing memory for 3 more layers off the PC's processor (7 / 41 / 18) | 451 ms per trip. 6.07 tok/s in that run, which accepted fewer drafts (2.73 tokens per trip) |
+| 2 GB kept spare on the Mac instead of 3 GB (7 / 45 / 14) | 7.06 tok/s (390 ms per trip). Mac 5 to 6% free |
+
+The same settings on the Q3_K_XL file: 7.22 tok/s at default margins (8 / 50 / 8; 5.01 without drafting), 10.36 with 2 GB spare on the Mac (8 / 56 / 2), 10.08 with every layer off the processor (9 / 57 / 0, attention cache stored as `q8_0`). So about 250 ms per trip is the floor on this hardware with drafting.
+
+Tried and not adopted:
+
+- Draft length 2: 5.03 tok/s. Length 4: 5.85. Length 3: 5.93 in the same session. Length 5 in an earlier unseeded set: 3.75 against 4.72.
+- Dropping drafts under 70% confidence instead of 50%: 4.71 against 5.24, unseeded.
+- `UD-IQ4_XS` file (14.35 GB, 7 / 45 / 14): the fastest Q4-class file without drafting (4.11 tok/s) but 5.93 with it, against 6.13 for Q4_0. Its format costs more arithmetic per layer on a processor, which cancels having fewer layers there.
+- `--spec-draft-device` (CUDA0 or none): no change in speed or memory. The log shows the draft already runs on the PC's graphics card.
+- 12 threads for single tokens too: 280 ms per token against 267. Raised process priority: no change.
+- Four request slots with drafting: 6.4 tok/s in total for four requests, 5.9 for one. Without drafting four requests reach 8.0 in total, so several-at-once and drafting are separate modes.
+- Context checkpoints on the faster link (`--ctx-checkpoints 8`), three-turn chat: later turns read 30 to 40 new tokens instead of the whole 197 to 233, but every request waited 10 to 11 s for its first token against 6 to 7 s. Re-reading costs about 1 s per 32 tokens, so checkpoints pay once a conversation is past roughly 300 tokens.
+- Reading a 1,202-token prompt: 39.7 tok/s at batch 512, 37.5 at 256, 33.4 at 128. llmpool therefore uses 128 only when it moves layers off the host's processor.
+
+Where the time goes, from llama.cpp's scheduler log (`GGML_SCHED_DEBUG`): the Mac's layers are one piece of the work for single tokens, for draft checking and for prompt reading, so there is one network round trip per trip through the pool. The draft step runs on the GTX 1650 alone. The other pieces are short local hops between the PC's processor and its graphics card. Each extra token checked in a trip added 80 to 100 ms. That is read as the PC's processor layers doing their arithmetic once per token: it fits the gain from 12 threads and the saving per layer moved (about 15 ms per trip with drafting, about 5 ms per token without). It was not measured directly. The earlier estimate of 10 ms per processor layer was too high.
+
+Memory the draft needs with one request slot, which llama.cpp's fitter does not count: about 1.3 GB of the PC's RAM, 0.47 GB on the GTX 1650, and enough on the Mac to take it from 12% to 9% free. With four slots: 2.2 GB on the PC and the Mac at 5%.
+
+Stability: every run in the sets above completed. One seeded run on the Q4_0 file was far slower than the same settings an hour earlier (607 ms per trip against 451), right after the four-slot test had taken the Mac to 4% free; the next run was back to 459. The Mac's worker died once, when the PC restarted mid-transfer; llmpool now starts workers so that a vanished host no longer kills them, checked by killing the host mid-answer.
+
+Not tried: a wired link, closing other apps on either machine, `--no-op-offload`, `--cache-ram 0`, the pool without the GTX 1650, and repeat-based drafting (`ngram-mod`).
 
 **Mac alone, graphics memory + RAM, on battery** (2026-11-19). MacBook Pro, Apple M5, 16 GB, macOS 26.6.2, Low Power Mode off, battery 61% falling to 40%. Driven from the PC over SSH. Split chosen by llama.cpp's fitter: 43 layers on Metal, 23 in RAM. Metal reported 12.1 GB free before loading.
 

@@ -25,6 +25,7 @@ type Config struct {
 	Ctx        int            `json:"ctx"`         // context size in tokens
 	MarginMiB  map[string]int `json:"margin_mib"`  // memory to leave free per device label
 	Workers    []Worker       `json:"workers"`     // helpers, in priority order
+	Parallel   int            `json:"parallel"`    // requests answered at the same time; more than 1 turns drafting off
 	ServerArgs []string       `json:"server_args"` // extra llama-server arguments, passed through
 }
 
@@ -44,7 +45,7 @@ func loadConfig(path string) (*Config, error) {
 	}
 	defer f.Close()
 
-	cfg := &Config{Listen: "127.0.0.1:9931", Ctx: 8192}
+	cfg := &Config{Listen: "127.0.0.1:9931", Ctx: 8192, Parallel: 1}
 	dec := json.NewDecoder(f)
 	dec.DisallowUnknownFields() // a misspelled key should be an error, not a silent default
 	if err := dec.Decode(cfg); err != nil {
@@ -59,6 +60,9 @@ func loadConfig(path string) (*Config, error) {
 	}
 	if _, _, err := net.SplitHostPort(cfg.Listen); err != nil {
 		return nil, fmt.Errorf("listen: %w", err)
+	}
+	if cfg.Parallel < 1 {
+		return nil, fmt.Errorf("%s: parallel must be 1 or more", path)
 	}
 	seen := map[string]bool{}
 	for _, w := range cfg.Workers {

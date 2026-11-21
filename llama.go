@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -26,6 +27,7 @@ type Plan struct {
 	Layers  []int    // layers on each of Devices
 	Total   int      // layers in the model, counting the output layer
 	Args    []string // llama-server arguments that produce exactly this split
+	Saved   int      // layers kept off the host's processor by using a smaller batch
 }
 
 // HostLayers is how many layers fit on no device and fall back to the host's CPU.
@@ -136,12 +138,52 @@ func makePlan(cfg *Config, devs []Device) (Plan, error) {
 			break
 		}
 	}
+	// Layers left over run on the host's processor, the slowest place there is.
+	// llama.cpp's working buffers grow with its processing batch, 512 tokens by
+	// default. At 128 they free enough memory on the Mac + PC pool for three
+	// more layers on the fast devices, worth 7% to 20% in generation speed. The
+	// price is prompt reading: a 1,200-token prompt was read 16% slower. So the
+	// smaller batch is used only when it moves layers, and never over a "-ub"
+	// the config sets itself.
+	if p.HostLayers() > 0 && !slices.Contains(cfg.ServerArgs, "-ub") && !slices.Contains(cfg.ServerArgs, "--ubatch-size") {
+		if q, err := fit(cfg, devs, "-ub", smallBatch); err == nil && q.HostLayers() < p.HostLayers() {
+			q.Saved = p.HostLayers() - q.HostLayers()
+			q.Args = append(q.Args, "-ub", smallBatch)
+			p = q
+		}
+	}
 	return p, nil
+}
+
+const smallBatch = "128"
+
+// memoryFlags are the server_args that change how much working memory a load
+// needs and that llama-fit-params accepts too. It rejects arguments it does
+// not know, so only these are passed on.
+var memoryFlags = map[string]bool{
+	"-ub": true, "--ubatch-size": true,
+	"-ctk": true, "--cache-type-k": true,
+	"-ctv": true, "--cache-type-v": true,
+}
+
+// fitterArgs returns the settings the fitter must be told about so that it
+// measures the same load the server will make. A smaller "-ub" in server_args,
+// for one, frees enough memory on the Mac + PC pool for three more layers on
+// the fast devices; the fitter only hands them out if it knows.
+func fitterArgs(cfg *Config) []string {
+	args := []string{"-np", strconv.Itoa(cfg.Parallel)}
+	for i := 0; i+1 < len(cfg.ServerArgs); i++ {
+		if memoryFlags[cfg.ServerArgs[i]] {
+			args = append(args, cfg.ServerArgs[i], cfg.ServerArgs[i+1])
+			i++
+		}
+	}
+	return args
 }
 
 // fit asks llama.cpp's own fitter how many layers each device can hold. The
 // fitter does real test allocations, so context and compute buffers are counted.
-func fit(cfg *Config, use []Device) (Plan, error) {
+func fit(cfg *Config, use []Device, extra ...string) (Plan, error) {
 	// The fitter fills the last device in the list first, so priority order goes in reversed.
 	n := len(use)
 	ids, margins := make([]string, n), make([]string, n)
@@ -156,6 +198,8 @@ func fit(cfg *Config, use []Device) (Plan, error) {
 		args = append(args, "--rpc", rpcList(cfg))
 	}
 	args = append(args, "-m", cfg.Model, "-c", strconv.Itoa(cfg.Ctx), "-dev", dev, "-fitt", strings.Join(margins, ","))
+	args = append(args, fitterArgs(cfg)...)
+	args = append(args, extra...)
 	cmd := exec.Command(exe(cfg, "llama-fit-params"), args...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

@@ -1,9 +1,0 @@
-{
-  "llama_dir": "C:/tools/llama",
-  "model": "C:/models/Qwen3-1.7B-Q4_K_M.gguf",
-  "ctx": 8192,
-  "margin_mib": { "CUDA0": 2300 },
-  "workers": [
-    { "name": "loop", "addr": "127.0.0.1:50052", "devices": ["CPU"], "local": true }
-  ]
-}

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/binary"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -99,8 +100,10 @@ func TestParseFit(t *testing.T) {
 	}
 }
 
-// A minimal GGUF header: a string, an array of strings to skip over, then the count.
-func TestBlockCount(t *testing.T) {
+// tinyGGUF writes a minimal GGUF header: a string, an array of strings to skip
+// over, then the layer count and a draft layer.
+func tinyGGUF(t *testing.T) string {
+	t.Helper()
 	var b bytes.Buffer
 	le := func(v any) { binary.Write(&b, binary.LittleEndian, v) }
 	str := func(s string) { le(uint64(len(s))); b.WriteString(s) }
@@ -129,6 +132,11 @@ func TestBlockCount(t *testing.T) {
 	if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	return path
+}
+
+func TestBlockCount(t *testing.T) {
+	path := tinyGGUF(t)
 	if n, err := blockCount(path); err != nil || n != 28 {
 		t.Errorf("blockCount = %d, %v; want 28", n, err)
 	}
@@ -149,6 +157,59 @@ func TestBlockCount(t *testing.T) {
 	}
 	if got := draftArgs(&Config{Model: path, Parallel: 4}); got != nil {
 		t.Errorf("draftArgs with parallel 4 = %v; want nil", got)
+	}
+}
+
+func decodeConfig(t *testing.T, path string) Config {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	var cfg Config
+	dec := json.NewDecoder(f)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&cfg); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+	return cfg
+}
+
+func TestInit(t *testing.T) {
+	model := tinyGGUF(t)
+	path := filepath.Join(t.TempDir(), "llmpool.json")
+	if err := cmdInit(path, model); err != nil {
+		t.Fatal(err)
+	}
+	if cfg := decodeConfig(t, path); cfg.Model != filepath.ToSlash(model) || cfg.Workers == nil {
+		t.Errorf("init wrote %+v; want the model path with forward slashes and an empty worker list", cfg)
+	}
+	if err := cmdInit(path, model); err == nil {
+		t.Error("init must not overwrite an existing settings file")
+	}
+	notModel := filepath.Join(t.TempDir(), "notes.txt")
+	os.WriteFile(notModel, []byte("not a model"), 0o644)
+	if err := cmdInit(filepath.Join(t.TempDir(), "other.json"), notModel); err == nil {
+		t.Error("init should refuse a file that is not a GGUF model")
+	}
+}
+
+func TestConfigErrorsSayWhatToDo(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := loadConfig(filepath.Join(dir, "missing.json")); err == nil || !strings.Contains(err.Error(), "llmpool init") {
+		t.Errorf("missing file: got %v; want a pointer to `llmpool init`", err)
+	}
+	pasted := filepath.Join(dir, "pasted.json")
+	os.WriteFile(pasted, []byte(`{"model": "C:\Users\me\model.gguf"}`), 0o644)
+	if _, err := loadConfig(pasted); err == nil || !strings.Contains(err.Error(), "forward slashes") {
+		t.Errorf("backslash path: got %v; want the forward-slash hint", err)
+	}
+}
+
+func TestExampleConfig(t *testing.T) {
+	if cfg := decodeConfig(t, "llmpool.example.json"); cfg.Model == "" || len(cfg.Workers) == 0 {
+		t.Errorf("the example should show a model and a worker, got %+v", cfg)
 	}
 }
 

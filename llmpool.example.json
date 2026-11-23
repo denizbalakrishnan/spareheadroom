@@ -1,0 +1,7 @@
+{
+  "model": "C:/models/your-model.gguf",
+  "ctx": 8192,
+  "workers": [
+    { "name": "macbook", "addr": "192.168.1.20:50052", "devices": ["MTL0"] }
+  ]
+}

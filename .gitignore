@@ -1,5 +1,9 @@
-# Built binaries
+# Built programs
 *.exe
 /llmpool
-/llmpool-macos-arm64
+/llmpool-*
 /dist/
+
+# Your own settings and model files
+/llmpool.json
+*.gguf

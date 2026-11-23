@@ -17,7 +17,6 @@ const (
 
 var ggufScalarSize = map[uint32]int{0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8}
 
-// blockCount reads the number of transformer blocks from a GGUF model file.
 func blockCount(path string) (int, error) {
 	n, ok, err := metaUint(path, ".block_count")
 	if err == nil && !ok {

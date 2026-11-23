@@ -2,9 +2,11 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -19,7 +21,7 @@ type Worker struct {
 }
 
 type Config struct {
-	LlamaDir   string         `json:"llama_dir"`   // folder holding llama-server and ggml-rpc-server
+	LlamaDir   string         `json:"llama_dir"`   // folder holding llama.cpp; default is where `llmpool setup` puts it
 	Model      string         `json:"model"`       // path to a .gguf file
 	Listen     string         `json:"listen"`      // where the OpenAI-style API is served
 	Ctx        int            `json:"ctx"`         // context size in tokens
@@ -31,15 +33,16 @@ type Config struct {
 
 const (
 	defaultMarginMiB = 1024
-	// A Mac's graphics memory is its RAM, and Metal reports about three quarters
-	// of that RAM as free whatever else is running. With 1 GB spare, a 16 GB
-	// MacBook worker was left with 1% of its memory free and swapped until it
-	// barely responded. With 3 GB spare it kept 12% free at the same speed.
+	// Metal reports about three quarters of a Mac's RAM as free whatever else is
+	// running, so a Mac needs more headroom than a graphics card.
 	metalMarginMiB = 3072
 )
 
 func loadConfig(path string) (*Config, error) {
 	f, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("%s was not found. Run `llmpool init MODEL.gguf` to create it, or pass -config FILE", path)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -49,14 +52,23 @@ func loadConfig(path string) (*Config, error) {
 	dec := json.NewDecoder(f)
 	dec.DisallowUnknownFields() // a misspelled key should be an error, not a silent default
 	if err := dec.Decode(cfg); err != nil {
+		if strings.Contains(err.Error(), "escape") {
+			return nil, fmt.Errorf("%s: %w\nJSON reads a backslash as a code. Write Windows paths with forward slashes: \"C:/models/file.gguf\"", path, err)
+		}
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 
-	if cfg.LlamaDir == "" || cfg.Model == "" {
-		return nil, fmt.Errorf("%s: llama_dir and model are required", path)
+	if cfg.Model == "" {
+		return nil, fmt.Errorf("%s: \"model\" is required: the path to a .gguf file", path)
 	}
 	if _, err := os.Stat(cfg.Model); err != nil {
-		return nil, fmt.Errorf("model: %w", err)
+		return nil, fmt.Errorf("model file not found: %s", cfg.Model)
+	}
+	if cfg.LlamaDir == "" {
+		cfg.LlamaDir = defaultLlamaDir()
+	}
+	if err := checkLlama(cfg.LlamaDir, "llama-server", "set \"llama_dir\" in "+path); err != nil {
+		return nil, err
 	}
 	if _, _, err := net.SplitHostPort(cfg.Listen); err != nil {
 		return nil, fmt.Errorf("listen: %w", err)
@@ -78,6 +90,30 @@ func loadConfig(path string) (*Config, error) {
 		seen[w.Addr] = true
 	}
 	return cfg, nil
+}
+
+// cmdInit writes a starting config, so nobody has to type a path into JSON by hand.
+func cmdInit(path, model string) error {
+	if _, err := os.Stat(path); err == nil {
+		return fmt.Errorf("%s already exists. Edit it, or pass -config FILE to write another", path)
+	}
+	model, err := filepath.Abs(model)
+	if err != nil {
+		return err
+	}
+	if _, err := os.Stat(model); err != nil {
+		return fmt.Errorf("model file not found: %s", model)
+	}
+	if _, err := blockCount(model); err != nil {
+		return err
+	}
+	data, _ := json.MarshalIndent(map[string]any{"model": filepath.ToSlash(model), "workers": []Worker{}}, "", "  ")
+	if err := os.WriteFile(path, append(data, '\n'), 0o644); err != nil {
+		return err
+	}
+	fmt.Printf("Wrote %s for %s.\n", path, filepath.Base(model))
+	fmt.Println("Each helper machine prints a line when you run `llmpool worker` on it. Paste those lines between the [ ] of \"workers\", with commas between them, then run `llmpool start`.")
+	return nil
 }
 
 func (c *Config) margin(label string) int {

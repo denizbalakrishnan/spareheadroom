@@ -6,7 +6,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -46,10 +45,7 @@ var (
 )
 
 func exe(cfg *Config, name string) string {
-	if runtime.GOOS == "windows" {
-		name += ".exe"
-	}
-	return filepath.Join(cfg.LlamaDir, name)
+	return filepath.Join(cfg.LlamaDir, exeName(name))
 }
 
 func rpcList(cfg *Config) string {
@@ -63,9 +59,8 @@ func rpcList(cfg *Config) string {
 func parseDevices(out string) []Device {
 	var devs []Device
 	for _, m := range deviceLine.FindAllStringSubmatch(out, -1) {
-		// macOS lists the BLAS maths library as a device with no memory. It
-		// cannot hold layers, and offering it to the fitter makes the fitter
-		// report that everything fits.
+		// macOS lists BLAS as a device with no memory. Offered to the fitter,
+		// it makes everything appear to fit.
 		if m[3] == "0" {
 			continue
 		}
@@ -75,11 +70,10 @@ func parseDevices(out string) []Device {
 	return devs
 }
 
-// listDevices asks llama.cpp what it can see and returns the devices in
-// priority order: the host's own first, then each worker's as listed in the config.
-//
-// llama.cpp silently drops a worker it cannot reach, so a worker showing fewer
-// devices than the config promises is an error here.
+// listDevices returns the devices in priority order: the host's own first,
+// then each worker's as the config lists them. llama.cpp silently drops a
+// worker it cannot reach, so a worker showing fewer devices than the config
+// promises is an error.
 func listDevices(cfg *Config) ([]Device, error) {
 	// --list-devices acts the moment it is parsed, so --rpc must come before it.
 	var args []string
@@ -138,13 +132,9 @@ func makePlan(cfg *Config, devs []Device) (Plan, error) {
 			break
 		}
 	}
-	// Layers left over run on the host's processor, the slowest place there is.
-	// llama.cpp's working buffers grow with its processing batch, 512 tokens by
-	// default. At 128 they free enough memory on the Mac + PC pool for three
-	// more layers on the fast devices, worth 7% to 20% in generation speed. The
-	// price is prompt reading: a 1,200-token prompt was read 16% slower. So the
-	// smaller batch is used only when it moves layers, and never over a "-ub"
-	// the config sets itself.
+	// A smaller processing batch shrinks llama.cpp's working buffers, which can
+	// move layers off the host's CPU, the slowest place for them. It also slows
+	// prompt reading, so it is kept only when it moves layers.
 	if p.HostLayers() > 0 && !slices.Contains(cfg.ServerArgs, "-ub") && !slices.Contains(cfg.ServerArgs, "--ubatch-size") {
 		if q, err := fit(cfg, devs, "-ub", smallBatch); err == nil && q.HostLayers() < p.HostLayers() {
 			q.Saved = p.HostLayers() - q.HostLayers()
@@ -157,19 +147,16 @@ func makePlan(cfg *Config, devs []Device) (Plan, error) {
 
 const smallBatch = "128"
 
-// memoryFlags are the server_args that change how much working memory a load
-// needs and that llama-fit-params accepts too. It rejects arguments it does
-// not know, so only these are passed on.
+// memoryFlags are the server_args that change how much memory a load needs.
+// The fitter rejects arguments it does not know, so only these reach it.
 var memoryFlags = map[string]bool{
 	"-ub": true, "--ubatch-size": true,
 	"-ctk": true, "--cache-type-k": true,
 	"-ctv": true, "--cache-type-v": true,
 }
 
-// fitterArgs returns the settings the fitter must be told about so that it
-// measures the same load the server will make. A smaller "-ub" in server_args,
-// for one, frees enough memory on the Mac + PC pool for three more layers on
-// the fast devices; the fitter only hands them out if it knows.
+// fitterArgs returns the settings the fitter needs in order to measure the
+// same load the server will make.
 func fitterArgs(cfg *Config) []string {
 	args := []string{"-np", strconv.Itoa(cfg.Parallel)}
 	for i := 0; i+1 < len(cfg.ServerArgs); i++ {

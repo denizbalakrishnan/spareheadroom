@@ -129,6 +129,8 @@ Memory the draft needs with one request slot, which llama.cpp's fitter does not 
 
 Stability: every run in the sets above completed. One seeded run on the Q4_0 file was far slower than the same settings an hour earlier (607 ms per trip against 451), right after the four-slot test had taken the Mac to 4% free; the next run was back to 459. The Mac's worker died once, when the PC restarted mid-transfer; llmpool now starts workers so that a vanished host no longer kills them, checked by killing the host mid-answer.
 
+The Mac restarted itself once. On 2026-11-21 it froze while the pool was being reloaded for a comparison test, and macOS restarted it: a kernel panic, its watchdog having had no answer for 94 seconds. The panic report shows 26 swap files and the memory compressor at 81% of its limit. The reload was the same stop, 3-second wait and start that about 45 earlier runs that day had done without trouble, with one new setting (`--cache-ram 0`), after hours of tests that had left about 24 GB of swap in use. The cause is not established, and no test has loaded the Mac since.
+
 Not tried: a wired link, closing other apps on either machine, `--no-op-offload`, `--cache-ram 0`, the pool without the GTX 1650, and repeat-based drafting (`ngram-mod`).
 
 **Mac alone, graphics memory + RAM, on battery** (2026-11-19). MacBook Pro, Apple M5, 16 GB, macOS 26.6.2, Low Power Mode off, battery 61% falling to 40%. Driven from the PC over SSH. Split chosen by llama.cpp's fitter: 43 layers on Metal, 23 in RAM. Metal reported 12.1 GB free before loading.

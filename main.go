@@ -1,25 +1,38 @@
 // llmpool runs one model across several machines. llama.cpp does the
-// inference; this program decides the split and starts and stops the pieces.
+// inference; llmpool decides the split and starts and stops the pieces.
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 )
 
+// version is set by the release build.
+var version = "dev"
+
 const usage = `llmpool - run one AI model across several computers (llama.cpp underneath)
 
+Once, on every machine:
+  llmpool setup  [-backend cuda|vulkan|cpu] [-force]
+                                           download the llama.cpp build llmpool uses
+
+On each helper machine (a worker):
+  llmpool worker -listen ADDRESS:PORT [-devices A,B] [-threads N] [-cache]
+                                           lend this machine; prints the line the host's config needs
+
 On the machine you use (the host):
+  llmpool init   [-config llmpool.json] MODEL.gguf
+                                           write a settings file for this model
   llmpool start  [-config llmpool.json]    start the pool and wait until it answers
   llmpool stop                             stop everything this machine started
   llmpool status                           show what is running
-  llmpool plan   [-config llmpool.json]    show how the model would be split; loads nothing
+  llmpool plan   [-config llmpool.json]    show how the model would be split, without loading it
   llmpool bench  [-n 3] [-max-tokens 200] [-json]
                                            measure the running pool
 
-On each other machine (a worker):
-  llmpool worker -llama DIR [-listen HOST:PORT] [-devices A,B] [-threads N] [-cache]
+  llmpool version
 `
 
 func main() {
@@ -32,6 +45,20 @@ func main() {
 
 	var err error
 	switch cmd {
+	case "setup":
+		dir := fs.String("dir", defaultLlamaDir(), "folder to put llama.cpp in")
+		backend := fs.String("backend", "", "cuda, vulkan or cpu (default: cuda if an NVIDIA card is found; Macs always use Metal)")
+		force := fs.Bool("force", false, "replace an existing install")
+		fs.Parse(args)
+		err = cmdSetup(*dir, *backend, *force)
+	case "init":
+		path := fs.String("config", "llmpool.json", "settings file to write")
+		fs.Parse(args)
+		if fs.NArg() != 1 {
+			err = errors.New("usage: llmpool init [-config llmpool.json] MODEL.gguf")
+			break
+		}
+		err = cmdInit(*path, fs.Arg(0))
 	case "start", "plan":
 		path := fs.String("config", "llmpool.json", "settings file")
 		fs.Parse(args)
@@ -55,17 +82,15 @@ func main() {
 		fs.Parse(args)
 		err = cmdBench(*runs, *maxTokens, *asJSON)
 	case "worker":
-		llamaDir := fs.String("llama", "", "folder holding ggml-rpc-server (required)")
+		llamaDir := fs.String("llama", defaultLlamaDir(), "folder holding llama.cpp")
 		listen := fs.String("listen", "127.0.0.1:50052", "address the host will connect to")
 		devices := fs.String("devices", "", "devices to lend, fastest first (default: all GPUs, or the CPU if none)")
 		threads := fs.Int("threads", 0, "CPU threads for the CPU device (0 = llama.cpp default)")
 		cache := fs.Bool("cache", false, "keep received model data on disk so later loads skip the network")
 		fs.Parse(args)
-		if *llamaDir == "" {
-			fmt.Fprintln(os.Stderr, "llmpool worker: -llama is required")
-			os.Exit(2)
-		}
 		err = cmdWorker(*llamaDir, *listen, *devices, *threads, *cache)
+	case "version":
+		fmt.Printf("llmpool %s (llama.cpp %s)\n", version, llamaBuild)
 	default:
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)

@@ -20,12 +20,12 @@ import (
 
 // Proc is a background process this machine started for the pool.
 type Proc struct {
-	Name string `json:"name"` // program name, checked before killing so a reused PID is never hit
+	Name string `json:"name"` // checked before killing, so a reused PID is never hit
 	PID  int    `json:"pid"`
 	Log  string `json:"log"`
 }
 
-// State is what `start` leaves behind so `stop`, `status` and `bench` can find the pool.
+// State is what start leaves on disk so stop, status and bench can find the pool.
 type State struct {
 	URL   string `json:"url"`
 	Model string `json:"model"`
@@ -42,7 +42,7 @@ func stateDir() string {
 
 func statePath() string { return filepath.Join(stateDir(), "state.json") }
 
-// loadState returns nil when the pool was never started or was stopped cleanly.
+// loadState returns nil when the pool is not running.
 func loadState() (*State, error) {
 	data, err := os.ReadFile(statePath())
 	if errors.Is(err, os.ErrNotExist) {
@@ -60,8 +60,8 @@ func (s *State) save() error {
 	return os.WriteFile(statePath(), data, 0o644)
 }
 
-// spawn starts a detached process logging to <logName>.log and records it at once,
-// so `stop` can clean up even if `start` is interrupted halfway.
+// spawn starts a detached process and records it at once, so stop can clean
+// up even after an interrupted start.
 func (s *State) spawn(logName, prog string, args ...string) error {
 	logPath := filepath.Join(stateDir(), logName+".log")
 	logFile, err := os.Create(logPath)
@@ -96,7 +96,7 @@ func (s *State) anyAlive() bool {
 	return false
 }
 
-// stopAll kills what this machine started, host first, then forgets the pool.
+// stopAll kills what this machine started, host first.
 func stopAll(s *State) {
 	for i := len(s.Procs) - 1; i >= 0; i-- {
 		p := s.Procs[i]
@@ -125,9 +125,8 @@ func waitPort(addr string, timeout time.Duration) error {
 	}
 }
 
-// waitHealthy blocks until the server answers. There is no time limit, because
-// a large model sent over a slow link can take many minutes; it gives up only
-// if the server process dies.
+// waitHealthy has no time limit: a large model sent over a slow link can take
+// many minutes. It gives up only if the server process dies.
 func waitHealthy(url string, host Proc) error {
 	client := &http.Client{Timeout: 2 * time.Second}
 	for {
@@ -145,8 +144,8 @@ func waitHealthy(url string, host Proc) error {
 	}
 }
 
-// bringUp starts local workers, checks every worker is reachable with the
-// devices the config promises, and works out the split.
+// bringUp starts local workers, checks that every worker is reachable and
+// works out the split.
 func bringUp(cfg *Config, st *State) ([]Device, Plan, error) {
 	if err := os.MkdirAll(stateDir(), 0o755); err != nil {
 		return nil, Plan{}, err
@@ -210,26 +209,10 @@ func refuseIfRunning() error {
 	return nil
 }
 
-// draftArgs returns the llama-server arguments that switch on speculative
-// decoding, or nil. Some model files carry a small draft layer of their own.
-// With it, llama-server guesses a few tokens ahead and the full model checks
-// the guesses in one pass, so one trip through the pool can yield several
-// tokens. On the Mac + PC pool this took Qwen3.8 27B from 3.6 to 4.9 tokens
-// per second on one day and from 2.9 to 5.2 on another. Guesses the draft is
-// less than half sure of are not sent for checking; with them the same test
-// gave 4.7 where this gave 5.2.
-//
-// Drafting is for one request at a time. The draft needs working memory of its
-// own on every device, which llama.cpp's fitter does not count, and more of it
-// for each request slot: with four slots it cost the host 2.2 GB of RAM against
-// 1.3 GB with one. With four requests running at once the pool also produced
-// more in total without drafting (8.0 tokens per second against 6.4), because
-// checking drafts and serving several requests compete for the same thing, the
-// host processor's time per token. So "parallel" above 1 turns drafting off.
-//
-// A "--spec-type" in server_args takes over ("none" turns it off). It has to
-// replace ours rather than follow it: llama-server kept drafting when "none"
-// came second.
+// draftArgs switches on speculative decoding when the model file carries its
+// own draft layer. Drafting is for one request at a time: with several slots it
+// costs more memory and the pool produces more without it. A --spec-type in
+// server_args replaces this choice, because llama-server ignores a second one.
 func draftArgs(cfg *Config) []string {
 	n, _, _ := metaUint(cfg.Model, ".nextn_predict_layers")
 	if n == 0 || cfg.Parallel > 1 || slices.Contains(cfg.ServerArgs, "--spec-type") {
@@ -254,23 +237,14 @@ func cmdStart(cfg *Config) error {
 	host, port, _ := net.SplitHostPort(cfg.Listen)
 	args := []string{"-m", cfg.Model, "--host", host, "--port", port}
 	if len(cfg.Workers) > 0 {
-		args = append(args, "--rpc", rpcList(cfg))
-		// llama-server snapshots its working memory while it reads a prompt. With
-		// layers on another machine every snapshot is pulled back over the
-		// network: about 250 MB for a 170-token prompt in our tests, which took
-		// minutes on Wi-Fi. server_args can turn it back on; later arguments win.
-		args = append(args, "--ctx-checkpoints", "0")
+		// With layers on another machine, every context checkpoint is pulled
+		// back over the network while a prompt is read.
+		args = append(args, "--rpc", rpcList(cfg), "--ctx-checkpoints", "0")
 	}
 	args = append(args, plan.Args...)
-	// llama-server opens four request slots unless told otherwise, and each one
-	// takes working memory on every device.
 	args = append(args, "-np", strconv.Itoa(cfg.Parallel))
-	// Layers that run on the host's processor are limited by memory speed when
-	// one token is computed and by arithmetic when several are (checking drafts,
-	// reading a prompt, several requests). On a 6-core, 12-thread PC the second
-	// kind ran 8% faster on all 12 threads and the first kind 5% slower, so only
-	// the batch thread count is raised. Not on a Mac, where the extra logical
-	// processors are slow efficiency cores.
+	// Batches (draft checks, prompts) are limited by arithmetic and gain from
+	// every logical core; single tokens are not. A Mac's extra cores are slow ones.
 	if runtime.GOOS != "darwin" {
 		args = append(args, "-tb", strconv.Itoa(runtime.NumCPU()))
 	}
@@ -293,8 +267,8 @@ func cmdStart(cfg *Config) error {
 	return nil
 }
 
-// cmdPlan shows the split without loading the model. Local workers are started
-// only long enough to ask them how much memory they have.
+// cmdPlan shows the split without loading the model. Local workers run only
+// long enough to report their memory.
 func cmdPlan(cfg *Config) error {
 	if err := refuseIfRunning(); err != nil {
 		return err
@@ -360,10 +334,11 @@ func cmdWorker(llamaDir, listen, devices string, threads int, cache bool) error 
 	if err != nil {
 		return fmt.Errorf("-listen: %w", err)
 	}
-	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
-		fmt.Fprintln(os.Stderr, "WARNING: llama.cpp's rpc-server has no password. Anyone who can reach",
-			listen, "can use this machine. Only do this on a network you trust.")
+	if err := checkLlama(llamaDir, "ggml-rpc-server", "pass -llama DIR"); err != nil {
+		return err
 	}
+	announce(llamaDir, listen, devices)
+
 	args := []string{"-H", host, "-p", port}
 	if devices != "" {
 		args = append(args, "-d", devices)
@@ -374,13 +349,89 @@ func cmdWorker(llamaDir, listen, devices string, threads int, cache bool) error 
 	if cache {
 		args = append(args, "-c")
 	}
-	// When the host disappears mid-transfer (it restarted, or the link dropped),
-	// the next write to its socket raises SIGPIPE, which kills rpc-server: a Mac
-	// worker died this way when the PC rebooted. An ignored signal stays ignored
-	// in the child, so rpc-server gets an ordinary write error instead, closes
-	// that connection and keeps listening.
+	// Without this, rpc-server dies of SIGPIPE when the host vanishes
+	// mid-transfer. An ignored signal stays ignored in the child.
 	signal.Ignore(syscall.SIGPIPE)
 	cmd := exec.Command(exe(&Config{LlamaDir: llamaDir}, "ggml-rpc-server"), args...)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	return cmd.Run()
+}
+
+// announce tells whoever started the worker how the host can reach it.
+func announce(llamaDir, listen, devices string) {
+	host, port, _ := net.SplitHostPort(listen)
+	ip := net.ParseIP(host)
+	addrs := lanAddrs()
+	if ip != nil && ip.IsLoopback() {
+		fmt.Println("This worker accepts connections from this machine only.")
+		if len(addrs) > 0 {
+			fmt.Printf("To lend it to another computer, start it with -listen ADDRESS:%s, where ADDRESS is this machine's: %s\n",
+				port, strings.Join(addrs, " or "))
+		}
+		return
+	}
+	fmt.Fprintln(os.Stderr, "WARNING: llama.cpp's rpc-server has no password. Anyone who can reach",
+		listen, "can use this machine. Only do this on a network you trust.")
+
+	devs := strings.Split(devices, ",")
+	if devices == "" {
+		devs = localDevices(llamaDir)
+	}
+	if len(devs) == 0 {
+		return
+	}
+	guessed := ip != nil && ip.IsUnspecified() && len(addrs) > 0
+	if guessed {
+		listen = net.JoinHostPort(addrs[0], port)
+	}
+	fmt.Printf("On the host, add this to \"workers\" in llmpool.json:\n  %s\n", workerEntry(hostName(), listen, devs))
+	if guessed && len(addrs) > 1 {
+		fmt.Printf("This machine has more than one address. If the host cannot connect, use %s in that line instead.\n", strings.Join(addrs[1:], " or "))
+	}
+}
+
+func workerEntry(name, addr string, devices []string) string {
+	entry, _ := json.Marshal(struct {
+		Name    string   `json:"name"`
+		Addr    string   `json:"addr"`
+		Devices []string `json:"devices"`
+	}{name, addr, devices})
+	return string(entry)
+}
+
+// localDevices names what this machine's rpc-server lends by default: its
+// GPUs, or the CPU if it has none. It returns nil if llama.cpp cannot be asked.
+func localDevices(llamaDir string) []string {
+	out, err := exec.Command(exe(&Config{LlamaDir: llamaDir}, "llama-server"), "--list-devices").CombinedOutput()
+	if err != nil {
+		return nil
+	}
+	var ids []string
+	for _, d := range parseDevices(string(out)) {
+		ids = append(ids, d.ID)
+	}
+	if len(ids) == 0 {
+		return []string{"CPU"}
+	}
+	return ids
+}
+
+func lanAddrs() []string {
+	var out []string
+	addrs, _ := net.InterfaceAddrs()
+	for _, a := range addrs {
+		if n, ok := a.(*net.IPNet); ok && n.IP.To4() != nil && n.IP.IsPrivate() {
+			out = append(out, n.IP.String())
+		}
+	}
+	return out
+}
+
+func hostName() string {
+	name, _ := os.Hostname()
+	name, _, _ = strings.Cut(strings.ToLower(name), ".")
+	if name == "" {
+		return "worker"
+	}
+	return name
 }

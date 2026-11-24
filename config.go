@@ -14,10 +14,10 @@ import (
 // its devices to the pool through llama.cpp's rpc-server.
 type Worker struct {
 	Name    string   `json:"name"`
-	Addr    string   `json:"addr"`    // host:port the host connects to
-	Devices []string `json:"devices"` // device names on the worker, fastest first (e.g. CUDA0, CPU)
-	Local   bool     `json:"local"`   // true: this machine starts and stops the worker itself
-	Threads int      `json:"threads"` // CPU threads for the worker's CPU device; 0 = llama.cpp default
+	Addr    string   `json:"addr"`              // host:port the host connects to
+	Devices []string `json:"devices"`           // device names on the worker, fastest first (e.g. CUDA0, CPU)
+	Local   bool     `json:"local,omitempty"`   // true: this machine starts and stops the worker itself
+	Threads int      `json:"threads,omitempty"` // CPU threads for the worker's CPU device; 0 = llama.cpp default
 }
 
 type Config struct {
@@ -93,7 +93,8 @@ func loadConfig(path string) (*Config, error) {
 }
 
 // cmdInit writes a starting config, so nobody has to type a path into JSON by hand.
-func cmdInit(path, model string) error {
+// find looks for workers; it runs only once the model has been checked.
+func cmdInit(path, model string, find func() []Worker) error {
 	if _, err := os.Stat(path); err == nil {
 		return fmt.Errorf("%s already exists. Edit it, or pass -config FILE to write another", path)
 	}
@@ -107,12 +108,24 @@ func cmdInit(path, model string) error {
 	if _, err := blockCount(model); err != nil {
 		return err
 	}
-	data, _ := json.MarshalIndent(map[string]any{"model": filepath.ToSlash(model), "workers": []Worker{}}, "", "  ")
+	workers := find()
+	if workers == nil {
+		workers = []Worker{}
+	}
+	data, _ := json.MarshalIndent(map[string]any{"model": filepath.ToSlash(model), "workers": workers}, "", "  ")
 	if err := os.WriteFile(path, append(data, '\n'), 0o644); err != nil {
 		return err
 	}
 	fmt.Printf("Wrote %s for %s.\n", path, filepath.Base(model))
-	fmt.Println("Each helper machine prints a line when you run `llmpool worker` on it. Paste those lines between the [ ] of \"workers\", with commas between them, then run `llmpool start`.")
+	if len(workers) == 0 {
+		fmt.Println("No workers answered on this network. Start `llmpool worker` on each helper machine and run `llmpool find`, or paste the line each worker prints between the [ ] of \"workers\". Then run `llmpool start`.")
+		return nil
+	}
+	fmt.Println("Found these workers on your network and added them:")
+	for _, w := range workers {
+		fmt.Printf("  %-18s %s   %s\n", w.Name, w.Addr, strings.Join(w.Devices, ","))
+	}
+	fmt.Println("Check that they are your machines. They are used in the order listed, so put the fastest first in the file, then run `llmpool start`.")
 	return nil
 }
 

@@ -65,14 +65,14 @@ This downloads the llama.cpp build llmpool is tested with and checks it against 
 llmpool worker -listen 0.0.0.0:50052 -cache
 ```
 
-It prints the line the host needs, like this one:
+Leave it running. The host looks for it on your network in the next step. It also prints a line for adding it by hand:
 
 ```
-On the host, add this to "workers" in llmpool.json:
+`llmpool init` on the host looks for this worker on the network. To add it by hand, put this in "workers" in llmpool.json:
   {"name":"macbook","addr":"192.168.1.20:50052","devices":["MTL0"]}
 ```
 
-Leave it running. A worker has no password, so do this only on a network you trust, such as your home network.
+A worker has no password, so do this only on a network you trust, such as your home network. Adding `-allow` with the host's address, for example `-allow 192.168.1.10`, makes the worker refuse every other machine.
 
 **4. Start the pool on the machine you sit at.** You need a model as a `.gguf` file, which is how models are shared on [Hugging Face](https://huggingface.co/models?library=gguf).
 
@@ -80,7 +80,7 @@ Leave it running. A worker has no password, so do this only on a network you tru
 llmpool init path/to/model.gguf
 ```
 
-That writes `llmpool.json`. Paste each worker's line between the `[ ]` of `"workers"`, then:
+That writes `llmpool.json` and adds the workers it finds on your network, listing them so you can check they are yours. If it finds none, a firewall on either machine is the usual reason: paste each worker's line between the `[ ]` of `"workers"` instead. Then:
 
 ```
 llmpool start
@@ -108,9 +108,10 @@ Open the chat page in a browser, or point any OpenAI-style program at the API ad
 | Command | What it does |
 |---|---|
 | `llmpool setup` | Downloads llama.cpp for this machine. `-backend cuda`, `vulkan` or `cpu` overrides the choice; `-force` replaces an install. |
-| `llmpool worker` | Lends this machine to a host and prints the line the host needs. Stop it with Ctrl+C. |
-| `llmpool init MODEL.gguf` | Writes a starting `llmpool.json` for that model. |
-| `llmpool plan` | Shows how the model would be split, without loading it. |
+| `llmpool worker` | Lends this machine to a host. `-allow ADDRESS` refuses every machine but that one. Stop it with Ctrl+C. |
+| `llmpool init MODEL.gguf` | Writes a starting `llmpool.json` for that model, with the workers found on the network. |
+| `llmpool find` | Lists the workers on the network, as lines for `llmpool.json`. |
+| `llmpool plan` | Shows how the model would be split, without loading it. If part of the model fits on no device, it says how much. |
 | `llmpool start` | Starts the pool and waits until it answers. |
 | `llmpool status` | Shows what is running and how much memory it holds. |
 | `llmpool bench` | Measures tokens per second and the wait for the first token. |
@@ -159,7 +160,7 @@ What decides the rest is how many layers end up on the host's processor, the slo
 
 ## Status
 
-Early. As of 2026-11-23:
+Early. As of 2026-11-24:
 
 | Works and is tested | Not tested yet |
 |---|---|
@@ -170,10 +171,11 @@ Early. As of 2026-11-23:
 | Chat page and OpenAI-style API on Windows | Long conversations and agent jobs on the pool |
 | `setup` on Windows with the processor-only download | `setup` with the NVIDIA download, on a Mac, or on Linux |
 | `init` on Windows, and the worker's hint when it listens on its own machine only | The worker's printed line for the host, on a real second machine |
+| The worker search and `-allow`, in tests on one machine | The worker search between two real machines, and what `-allow` costs in speed |
 
 ## Limits
 
-- **No security on workers.** llama.cpp's `rpc-server` has no password and its own documentation calls it fragile. Run workers only on a network you trust.
+- **No security on workers.** llama.cpp's `rpc-server` has no password and its own documentation calls it fragile. Run workers only on a network you trust. `-allow` narrows who can connect to the addresses you name. It encrypts nothing, and the traffic then passes through llmpool on its way to llama.cpp, at a cost in speed that has not been measured.
 - **A Mac's memory is the thing to watch.** A Mac's graphics memory is its RAM, and Metal reports about three quarters of it as free whatever else is running. llmpool therefore keeps 3 GB spare on a Mac. With 1 GB spare, a 16 GB MacBook ran out of memory and slowed the whole pool. On 2026-11-21 the test MacBook froze and restarted itself while a pool was being reloaded, after hours of tests with its memory nearly full. The cause is not established. Until it is, keep the default margin on a Mac and do not stop and start a pool back to back.
 - **Layers left on the host's processor are the slow part.** `plan` warns when layers fit on no device. A smaller model file or more graphics memory is the fix.
 - **Thinking models.** A reasoning model can spend thousands of tokens thinking before it answers. At pooled speeds that is minutes. Limit it with `server_args`.

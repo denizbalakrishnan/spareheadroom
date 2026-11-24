@@ -19,12 +19,13 @@ Once, on every machine:
                                            download the llama.cpp build llmpool uses
 
 On each helper machine (a worker):
-  llmpool worker -listen ADDRESS:PORT [-devices A,B] [-threads N] [-cache]
-                                           lend this machine; prints the line the host's config needs
+  llmpool worker -listen ADDRESS:PORT [-allow HOST_ADDRESS] [-devices A,B] [-threads N] [-cache]
+                                           lend this machine; -allow refuses every machine but the host
 
 On the machine you use (the host):
   llmpool init   [-config llmpool.json] MODEL.gguf
-                                           write a settings file for this model
+                                           write a settings file for this model, with the workers found on the network
+  llmpool find                             list the workers on the network
   llmpool start  [-config llmpool.json]    start the pool and wait until it answers
   llmpool stop                             stop everything this machine started
   llmpool status                           show what is running
@@ -58,7 +59,9 @@ func main() {
 			err = errors.New("usage: llmpool init [-config llmpool.json] MODEL.gguf")
 			break
 		}
-		err = cmdInit(*path, fs.Arg(0))
+		err = cmdInit(*path, fs.Arg(0), lanWorkers)
+	case "find":
+		err = cmdFind()
 	case "start", "plan":
 		path := fs.String("config", "llmpool.json", "settings file")
 		fs.Parse(args)
@@ -87,8 +90,9 @@ func main() {
 		devices := fs.String("devices", "", "devices to lend, fastest first (default: all GPUs, or the CPU if none)")
 		threads := fs.Int("threads", 0, "CPU threads for the CPU device (0 = llama.cpp default)")
 		cache := fs.Bool("cache", false, "keep received model data on disk so later loads skip the network")
+		allow := fs.String("allow", "", "accept connections only from these addresses, comma-separated (your host's)")
 		fs.Parse(args)
-		err = cmdWorker(*llamaDir, *listen, *devices, *threads, *cache)
+		err = cmdWorker(*llamaDir, *listen, *devices, *allow, *threads, *cache)
 	case "version":
 		fmt.Printf("llmpool %s (llama.cpp %s)\n", version, llamaBuild)
 	default:

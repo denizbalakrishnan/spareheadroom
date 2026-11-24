@@ -187,10 +187,20 @@ func printPlan(cfg *Config, devs []Device, p Plan) {
 	}
 	if n := p.HostLayers(); n > 0 {
 		fmt.Printf("  %-18s %3d layers   WARNING: these fit on no device and will run from this machine's RAM\n", "this machine's CPU", n)
+		if info, err := os.Stat(cfg.Model); err == nil {
+			fmt.Println("  " + spillAdvice(info.Size(), n, p.Total))
+		}
 	}
 	if p.Saved > 0 {
 		fmt.Printf("  A smaller processing batch (-ub %s) made room for %d more layers on the devices above. Long prompts are read a little slower.\n", smallBatch, p.Saved)
 	}
+}
+
+// spillAdvice says how much of the model fits on no device, taking every
+// layer as the same size.
+func spillAdvice(fileBytes int64, hostLayers, total int) string {
+	gb := float64(fileBytes) * float64(hostLayers) / float64(total) / 1e9
+	return fmt.Sprintf("About %.1f GB of the model fits on no device. A model file about that much smaller would leave nothing on the processor, and a smaller \"ctx\" makes some room too. `llmpool plan` shows the result of either without loading the model.", gb)
 }
 
 // apiURL is where this machine can reach the server it started.
@@ -329,15 +339,38 @@ func cmdStatus() error {
 }
 
 // cmdWorker runs rpc-server in the foreground on a helper machine. Ctrl+C stops it.
-func cmdWorker(llamaDir, listen, devices string, threads int, cache bool) error {
+func cmdWorker(llamaDir, listen, devices, allow string, threads int, cache bool) error {
 	host, port, err := net.SplitHostPort(listen)
 	if err != nil {
 		return fmt.Errorf("-listen: %w", err)
 	}
+	allowed, err := parseAllow(allow)
+	if err != nil {
+		return err
+	}
 	if err := checkLlama(llamaDir, "ggml-rpc-server", "pass -llama DIR"); err != nil {
 		return err
 	}
-	announce(llamaDir, listen, devices)
+	if devs := announce(llamaDir, listen, devices, allowed); devs != nil {
+		// A second worker on this machine finds the port taken and is simply
+		// not listed; the line it printed still works.
+		if conn, err := net.ListenPacket("udp4", fmt.Sprintf(":%d", discoveryPort)); err == nil {
+			go answerProbes(conn, workerEntry(hostName(), listen, devs), allowed)
+		}
+	}
+
+	var guard net.Listener
+	if allowed != nil {
+		// rpc-server cannot refuse a caller, so it listens on this machine only
+		// and llmpool passes on the connections it accepts.
+		if guard, err = net.Listen("tcp", listen); err != nil {
+			return err
+		}
+		host = "127.0.0.1"
+		if port, err = freePort(); err != nil {
+			return err
+		}
+	}
 
 	args := []string{"-H", host, "-p", port}
 	if devices != "" {
@@ -354,11 +387,24 @@ func cmdWorker(llamaDir, listen, devices string, threads int, cache bool) error 
 	signal.Ignore(syscall.SIGPIPE)
 	cmd := exec.Command(exe(&Config{LlamaDir: llamaDir}, "ggml-rpc-server"), args...)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-	return cmd.Run()
+	if guard == nil {
+		return cmd.Run()
+	}
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go func() {
+		backend := net.JoinHostPort(host, port)
+		if waitPort(backend, 20*time.Second) == nil {
+			serveGuard(guard, backend, allowed)
+		}
+	}()
+	return cmd.Wait()
 }
 
-// announce tells whoever started the worker how the host can reach it.
-func announce(llamaDir, listen, devices string) {
+// announce tells whoever started the worker how the host can reach it. It
+// returns the devices the worker lends, or nil when no other machine can use it.
+func announce(llamaDir, listen, devices string, allowed []net.IP) []string {
 	host, port, _ := net.SplitHostPort(listen)
 	ip := net.ParseIP(host)
 	addrs := lanAddrs()
@@ -368,26 +414,36 @@ func announce(llamaDir, listen, devices string) {
 			fmt.Printf("To lend it to another computer, start it with -listen ADDRESS:%s, where ADDRESS is this machine's: %s\n",
 				port, strings.Join(addrs, " or "))
 		}
-		return
+		return nil
 	}
-	fmt.Fprintln(os.Stderr, "WARNING: llama.cpp's rpc-server has no password. Anyone who can reach",
-		listen, "can use this machine. Only do this on a network you trust.")
+	if allowed == nil {
+		fmt.Fprintln(os.Stderr, "WARNING: llama.cpp's rpc-server has no password. Anyone who can reach",
+			listen, "can use this machine. Only do this on a network you trust, or pass -allow with your host's address.")
+	} else {
+		names := make([]string, len(allowed))
+		for i, a := range allowed {
+			names[i] = a.String()
+		}
+		fmt.Printf("Only this machine and %s can connect to this worker.\n", strings.Join(names, ", "))
+	}
 
 	devs := strings.Split(devices, ",")
 	if devices == "" {
 		devs = localDevices(llamaDir)
 	}
 	if len(devs) == 0 {
-		return
+		return nil
 	}
 	guessed := ip != nil && ip.IsUnspecified() && len(addrs) > 0
+	shown := listen
 	if guessed {
-		listen = net.JoinHostPort(addrs[0], port)
+		shown = net.JoinHostPort(addrs[0], port)
 	}
-	fmt.Printf("On the host, add this to \"workers\" in llmpool.json:\n  %s\n", workerEntry(hostName(), listen, devs))
+	fmt.Printf("`llmpool init` on the host looks for this worker on the network. To add it by hand, put this in \"workers\" in llmpool.json:\n  %s\n", workerEntry(hostName(), shown, devs))
 	if guessed && len(addrs) > 1 {
 		fmt.Printf("This machine has more than one address. If the host cannot connect, use %s in that line instead.\n", strings.Join(addrs[1:], " or "))
 	}
+	return devs
 }
 
 func workerEntry(name, addr string, devices []string) string {

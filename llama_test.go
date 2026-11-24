@@ -179,19 +179,36 @@ func decodeConfig(t *testing.T, path string) Config {
 func TestInit(t *testing.T) {
 	model := tinyGGUF(t)
 	path := filepath.Join(t.TempDir(), "llmpool.json")
-	if err := cmdInit(path, model); err != nil {
+	none := func() []Worker { return nil }
+	if err := cmdInit(path, model, none); err != nil {
 		t.Fatal(err)
 	}
 	if cfg := decodeConfig(t, path); cfg.Model != filepath.ToSlash(model) || cfg.Workers == nil {
 		t.Errorf("init wrote %+v; want the model path with forward slashes and an empty worker list", cfg)
 	}
-	if err := cmdInit(path, model); err == nil {
+	if err := cmdInit(path, model, none); err == nil {
 		t.Error("init must not overwrite an existing settings file")
 	}
 	notModel := filepath.Join(t.TempDir(), "notes.txt")
 	os.WriteFile(notModel, []byte("not a model"), 0o644)
-	if err := cmdInit(filepath.Join(t.TempDir(), "other.json"), notModel); err == nil {
+	if err := cmdInit(filepath.Join(t.TempDir(), "other.json"), notModel, none); err == nil {
 		t.Error("init should refuse a file that is not a GGUF model")
+	}
+
+	mac := Worker{Name: "mac", Addr: "192.168.1.20:50052", Devices: []string{"MTL0"}}
+	path = filepath.Join(t.TempDir(), "found.json")
+	if err := cmdInit(path, model, func() []Worker { return []Worker{mac} }); err != nil {
+		t.Fatal(err)
+	}
+	if cfg := decodeConfig(t, path); !reflect.DeepEqual(cfg.Workers, []Worker{mac}) {
+		t.Errorf("init wrote workers %+v; want the one found on the network", cfg.Workers)
+	}
+}
+
+func TestSpillAdvice(t *testing.T) {
+	// 18 of 66 layers of a 16.1 GB file: the split the test pair got on 2026-11-21.
+	if got := spillAdvice(16_100_000_000, 18, 66); !strings.Contains(got, "4.4 GB") {
+		t.Errorf("spillAdvice = %q; want it to name 4.4 GB", got)
 	}
 }
 

@@ -9,6 +9,7 @@
   <a href="https://github.com/denizbalakrishnan/llmpool/actions/workflows/ci.yml"><img src="https://github.com/denizbalakrishnan/llmpool/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
   <img src="https://img.shields.io/badge/llama.cpp-b12503-blue" alt="Uses llama.cpp build b12503">
   <img src="https://img.shields.io/badge/runs%20on-Windows%20%7C%20Apple%20Silicon-lightgrey" alt="Runs on Windows and Apple Silicon Macs">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-green" alt="Licence: Apache-2.0"></a>
 </p>
 
 llmpool joins ordinary computers, Macs and Windows PCs together, into one machine for a large language model. You start it with one command and use it like any local model: a chat page in the browser, or an address that works with any program that speaks the OpenAI API.
@@ -192,3 +193,7 @@ go build .
 ```
 
 `go test ./...` runs the tests in about a second.
+
+## Licence
+
+[Apache-2.0](LICENSE).

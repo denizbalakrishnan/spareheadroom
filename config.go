@@ -29,6 +29,9 @@ type Config struct {
 	Workers    []Worker       `json:"workers"`     // helpers, in priority order
 	Parallel   int            `json:"parallel"`    // requests answered at the same time; more than 1 turns drafting off
 	ServerArgs []string       `json:"server_args"` // extra llama-server arguments, passed through
+
+	guards []*memGuard // Macs whose memory is watched while the pool loads
+	notes  []string    // lines about those Macs, shown with the plan
 }
 
 const (

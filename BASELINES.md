@@ -2,7 +2,7 @@
 
 Model: Qwen3.8-27B, Q4_K_M, 16.8 GB (lmstudio-community build, checksum verified) unless a row names another file. 66 layers counting the output layer. Rows from 2026-11-21 use two files from `unsloth/Qwen3.8-27B-GGUF`, checksums verified: `Qwen3.8-27B-Q4_0.gguf` (16.1 GB) and `Qwen3.8-27B-UD-Q3_K_XL.gguf` (13.1 GB, a step below Q4 in quality).
 
-Method: `llmpool bench`, 3 runs unless a row says 5, about 120 prompt tokens (171 as llama-server counts them), 80 generated tokens per run, context 8192, prompt cache off. Speeds are llama-server's own timers. Thinking tokens count as generated tokens. llama.cpp build b12503. Splits are written as layers on the PC's graphics card / on the Mac / in the PC's RAM.
+Method: `llmpool bench`, 3 runs unless a row says 5, about 120 prompt tokens (171 as llama-server counts them), 80 generated tokens per run, context 8192, prompt cache off. Speeds are llama-server's own timers. Thinking tokens count as generated tokens. llama.cpp build b12503, or b12774 (released as v1.1.0) in rows dated 2026-11-27. Splits are written as layers on the PC's graphics card / on the Mac / in the PC's RAM.
 
 | Setup | Generation | Prompt reading | First token | Load time | Memory | Stability |
 |---|---|---|---|---|---|---|
@@ -12,6 +12,8 @@ Method: `llmpool bench`, 3 runs unless a row says 5, about 120 prompt tokens (17
 | Mac alone, everything on graphics memory, on battery | 0.09 tok/s (2 runs) | 4.0 to 4.5 tok/s | 43 s (1 run timed) | 30 s | Server 0.5 to 1.9 GB resident, swap in use 1.7 to 3.1 GB, 15% of memory free | 2 runs completed, not a full set of 3 |
 | Mac alone, smaller quant that fits | not measured | | | | | |
 | **Pooled, Q4_0 file (16.1 GB), llmpool's defaults as of 2026-11-21: drafting on, 7 GPU / 41 Mac / 18 PC RAM** | **6.19 tok/s median (5.65 to 6.55), 5 runs** | 29.0 to 31.6 tok/s | 5.5 s median (5.4 to 5.9) | 40 s | PC: server 8.9 GB in RAM, GPU 3.4 of 4 GB (all programs), 0.2 GB available. Mac: 9% of memory free | 5 of 5 runs |
+| Pooled, Q4_0 file, llmpool's defaults as of 2026-11-27: llama.cpp b12774, the Mac's share taken from its real free memory (7 / 43 / 16, then 7 / 42 / 17) | 5.56 tok/s median (4.89 to 6.17) and 5.35 (5.07 to 5.76), 5 runs each | 30.7 to 33.8 tok/s | 5.3 s and 5.4 s median | 48 s | PC: server 10.3 GB in RAM, GPU 3.4 of 4 GB (all programs), 0.2 GB available. Mac: 10 to 14% of memory free | 10 of 10 runs |
+| Pooled, same day and build, the 2026-11-21 defaults (fixed 3 GB spare on the Mac, 7 / 41 / 18) | 6.04 tok/s median (4.65 to 6.27), 5 runs | 29.3 to 31.9 tok/s | 5.6 s median | 46 s | Mac: 13 to 15% of memory free in the seeded runs on this split | 5 of 5 runs |
 | Pooled, Q4_0 file, 1 GB less kept spare on the Mac (7 / 45 / 14) | 6.45 tok/s median (6.03 to 6.80), 5 runs; 7.06 in the seeded test | 33.3 to 36.0 tok/s | 4.8 s median | 35 s | PC: server 10.4 GB in RAM, GPU 3.4 of 4 GB, 0.3 GB available. Mac: 4% of memory free | 5 of 5 runs |
 | Pooled, Q3_K_XL file (13.1 GB, lower quality), llmpool's defaults (8 / 50 / 8) | 6.87 tok/s median (6.16 to 7.34), 5 runs | 39.4 to 46.3 tok/s | 3.7 s median | 37 s | PC: server 9.6 GB in RAM, GPU 3.5 of 4 GB, 0.35 GB available. Mac: 9% of memory free | 5 of 5 runs |
 | Pooled, Q3_K_XL file, 1 GB less kept spare on the Mac (8 / 56 / 2) | 10.02 tok/s median (9.58 to 10.64), 5 runs | 51.8 to 65.1 tok/s | 2.6 s median | 41 s | PC: server 10.3 GB in RAM, GPU 3.5 of 4 GB, 0.4 GB available. Mac: 4% of memory free | 5 of 5 runs |
@@ -21,7 +23,7 @@ Method: `llmpool bench`, 3 runs unless a row says 5, about 120 prompt tokens (17
 | Pooled over 2.4 GHz Wi-Fi, 1 GB spare on the Mac (the default until later on 2026-11-19) | 3.45 tok/s median (3.43 to 3.60) on a freshly started Mac; 2.08 to 2.88 in later sets | 18.6 to 21.7 tok/s | 8.6 s median (8.0 to 9.2) | 57 s; 25 min 25 s the first time | PC: server 8.3 GB in RAM, GPU 3.1 of 4 GB, 0.7 GB available. Mac: worker 11.0 GB, 14.1 GB wired, 2% of memory free | 3 of 3 runs |
 | Pooled, same split, llama-server's context checkpoints left on | 3.27 tok/s median (3.01 to 3.51) | 0.82 to 0.86 tok/s | 206 s median (198 to 208) | 25 min 25 s (first load) | PC: server 7.4 GB in RAM, GPU 3.1 of 4 GB, 0.65 GB available. Mac: 14.1 GB wired, 2% of memory free | 3 of 3 runs |
 | Pooled 2.0.1, Mac + PC, its own Qwen3.8 27B (Q4_0) | did not run: by its own rules the room has 10 GB of the 16.5 GB it needs | | | | Mac would lend 8 GB, PC 2 GB | not run; an attempt with all margins removed was cut short when the Mac went to sleep |
-| mesh-llm, Mac + PC | not measured | | | | | |
+| mesh-llm, Mac + PC | not run: its documentation says each machine's share is sized on graphics memory alone, which leaves this pair short, as with Pooled | | | | | read from its docs on 2026-11-21, not tried |
 
 ## Notes on each row
 
@@ -131,7 +133,40 @@ Stability: every run in the sets above completed. One seeded run on the Q4_0 fil
 
 The Mac restarted itself once. On 2026-11-21 it froze while the pool was being reloaded for a comparison test, and macOS restarted it: a kernel panic, its watchdog having had no answer for 94 seconds. The panic report shows 26 swap files and the memory compressor at 81% of its limit. The reload was the same stop, 3-second wait and start that about 45 earlier runs that day had done without trouble, with one new setting (`--cache-ram 0`), after hours of tests that had left about 24 GB of swap in use. The cause is not established, and no test has loaded the Mac since.
 
-Not tried: a wired link, closing other apps on either machine, `--no-op-offload`, `--cache-ram 0`, the pool without the GTX 1650, and repeat-based drafting (`ngram-mod`).
+Not tried: a wired link, closing other apps on either machine, `--no-op-offload`, the pool without the GTX 1650, repeat-based drafting (`ngram-mod`), and the Mac as host.
+
+**The memory check, llama.cpp b12774 and the newer commands on two real machines** (2026-11-27). Hotspot link. The Mac was on battery with 73 to 76% of its memory free before every load; other programs were open on both machines. Eleven loads in one session, each started only after the Mac was back above 55% free. All completed, and the Mac's swap stayed near 1 GB.
+
+Seeded test, Q4_0 file, 4 runs of 200 tokens, drafting on:
+
+| Setup | Split | Generation | Per trip | Mac free after |
+|---|---|---|---|---|
+| b12503, fixed 3 GB spare on the Mac (the defaults of 2026-11-21) | 7 / 41 / 18 | 5.53 tok/s | 498 ms | 13% |
+| The same with `--cache-ram 0` | 7 / 41 / 18 | 5.67 | 484 ms | 14% |
+| The same with the worker behind `-allow` | 7 / 41 / 18 | 6.04 | 455 ms | 14% |
+| b12503, the Mac's share from its real free memory, planned to leave it 2.5 GB | 7 / 44 / 15 | 6.28 | 431 ms | 8% |
+| b12774, fixed 3 GB spare | 7 / 41 / 18 | 6.03 over 3 runs; the first request after installing the build ran at 3.44 | | 15% |
+| b12774, share from real memory, 3.25 GB kept back | 7 / 39 / 20 | 5.91 | 463 ms | 19% |
+| b12774, share from real memory, 2.75 GB kept back (the default now) | 7 / 43 / 16 | 6.76 | 433 ms | 12% |
+
+The three rows on the 2026-11-21 defaults are the same settings where speed is concerned, so 455 to 498 ms per trip is the spread of one setup within one session. Against that, the new default's 433 ms is 5 to 13% faster. `llmpool bench` cannot show a difference that small: its three sets on this day (top table) gave 6.04 for the old default and 5.56 and 5.35 for the new, with ranges that overlap. Its runs are unseeded and each generates different text, which moves the result by 15%.
+
+What the memory check does. A Mac worker now answers a question on the port it is found by: how much memory is really free, and how much swap is in use. The host keeps back enough of Metal's figure to leave the Mac 2 GB, plus an allowance for what a load takes beyond the fitter's count. That allowance was measured: 1.2 GB on b12503 and about 0.75 GB on b12774, whose drafting keeps less saved state. With 12.0 GB free the Mac was lent 43 layers and ended with 12% free, where the fixed margin lent 41. The host also waits for the Mac's free memory to return to where it started before each fitter pass and before the load, and refuses to load if it does not within a minute. No load was refused in these runs. A plan took 17 s.
+
+llama.cpp b12774 against b12503: the same speed within the day's spread, about 0.25 GB less on the Mac, nothing different on the PC. It is the build llama.cpp released as v1.1.0, and llmpool now installs it. The first request after a fresh install is slow once, while the Mac prepares its graphics programs.
+
+`--cache-ram 0`. With llama-server's default, every request in the seeded test after the first spent 2.4 to 3.1 s outside reading the prompt and generating; with `--cache-ram 0`, 2 ms. Generation did not change, and the host used 0.5 GB less RAM. The wait is llama-server saving the previous conversation, part of which is pulled back from the Mac. It happens when a request shares less than half its text with the slot's last one, which is why `llmpool bench`, with 80 generated tokens after a 171-token prompt, never showed it. The cache is worth having when a program returns to a conversation:
+
+| Step (two conversations of about 950 tokens) | Cache on | `--cache-ram 0` |
+|---|---|---|
+| First turn of A | 41.0 s | 40.8 s |
+| First turn of B | 41.2 s, of which 4.5 s saving A | 37.2 s |
+| Second turn of A | 21.3 s: 23 tokens read, 6.5 s saving B and restoring A | 43.0 s: 1,055 tokens read |
+| Second turn of B | 17.9 s | 37.1 s |
+
+So it is left on, and the README says when to turn it off.
+
+The commands added on 2026-11-23 and 24, run between two real machines for the first time: `llmpool setup` on the Mac (16 MB) and on the PC with the NVIDIA download (714 MB), both checked against the pinned checksums; `llmpool worker -listen 0.0.0.0:50052` printing the right line for the host; `llmpool find` and `llmpool init` on the PC finding the Mac over the hotspot; and `-allow` with the PC's address, through which the pool loaded and ran at 455 ms per trip. The first worker start after `setup` took more than 5 s to answer `find`, while macOS checked the new programs.
 
 **Mac alone, graphics memory + RAM, on battery** (2026-11-19). MacBook Pro, Apple M5, 16 GB, macOS 26.6.2, Low Power Mode off, battery 61% falling to 40%. Driven from the PC over SSH. Split chosen by llama.cpp's fitter: 43 layers on Metal, 23 in RAM. Metal reported 12.1 GB free before loading.
 

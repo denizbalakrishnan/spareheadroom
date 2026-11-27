@@ -172,6 +172,7 @@ func bringUp(cfg *Config, st *State) ([]Device, Plan, error) {
 	if err != nil {
 		return nil, Plan{}, err
 	}
+	cfg.notes = cfg.useMemory(devs, readMemory)
 	plan, err := makePlan(cfg, devs)
 	return devs, plan, err
 }
@@ -184,6 +185,9 @@ func printPlan(cfg *Config, devs []Device, p Plan) {
 			continue
 		}
 		fmt.Printf("  %-18s %3d layers   (%d MiB free, keeping %d MiB spare)\n", d.Label, p.Layers[i], d.FreeMiB, cfg.margin(d.Label))
+	}
+	for _, note := range cfg.notes {
+		fmt.Println("  " + note)
 	}
 	if n := p.HostLayers(); n > 0 {
 		fmt.Printf("  %-18s %3d layers   WARNING: these fit on no device and will run from this machine's RAM\n", "this machine's CPU", n)
@@ -263,6 +267,10 @@ func cmdStart(cfg *Config) error {
 		fmt.Println("This model file has a draft layer: speculative decoding is on.")
 	}
 	args = append(args, cfg.ServerArgs...)
+	if err := cfg.waitForMemory(); err != nil {
+		stopAll(st)
+		return err
+	}
 	if err := st.spawn("host", exe(cfg, "llama-server"), args...); err != nil {
 		stopAll(st)
 		return err
@@ -355,7 +363,7 @@ func cmdWorker(llamaDir, listen, devices, allow string, threads int, cache bool)
 		// A second worker on this machine finds the port taken and is simply
 		// not listed; the line it printed still works.
 		if conn, err := net.ListenPacket("udp4", fmt.Sprintf(":%d", discoveryPort)); err == nil {
-			go answerProbes(conn, workerEntry(hostName(), listen, devs), allowed)
+			go answerProbes(conn, workerEntry(hostName(), listen, devs), allowed, localMemory)
 		}
 	}
 

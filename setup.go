@@ -20,28 +20,29 @@ import (
 
 // Every machine in a pool must run the same llama.cpp build: a host and a
 // worker on different RPC protocol versions refuse each other.
-const llamaBuild = "b12503"
+// b12774 is the build llama.cpp released as v1.1.0.
+const llamaBuild = "b12774"
 
 const llamaDownloads = "https://github.com/ggml-org/llama.cpp/releases/download/" + llamaBuild
 
 type asset struct{ name, sha256 string }
 
 // llamaAssets lists the release files that make up one install, by
-// "os/arch/backend". Checksums are the ones llama.cpp published for b12503.
+// "os/arch/backend". Checksums are the ones llama.cpp published for b12774.
 var llamaAssets = map[string][]asset{
 	"windows/amd64/cuda": {
-		{"llama-b12503-bin-win-cuda-12.4-x64.zip", "9df9b6316051ce258debb234b3475762eecd8721e6bb41474f0743d54aad08aa"},
+		{"llama-b12774-bin-win-cuda-12.4-x64.zip", "7c2f8e99f7ffe244e5cba92e6c2b65f1d04fbabe8d4eb304d3fa200778ccf8f3"},
 		{"cudart-llama-bin-win-cuda-12.4-x64.zip", "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6"},
 	},
-	"windows/amd64/vulkan": {{"llama-b12503-bin-win-vulkan-x64.zip", "6c83027548f989a4d5c9502b31b580dc5e1254998bd49c1d78e85f316900d118"}},
-	"windows/amd64/cpu":    {{"llama-b12503-bin-win-cpu-x64.zip", "64bee9b6fece8e66c665c40290cbb84706af23c670041d024b56a71a39859d77"}},
-	"darwin/arm64/metal":   {{"llama-b12503-bin-macos-arm64.tar.gz", "e88d7e91198d0de6ceb3d33711ac01ee0d5b519cd9ba4e81854e3bba84f22214"}},
+	"windows/amd64/vulkan": {{"llama-b12774-bin-win-vulkan-x64.zip", "d29a16265d26ef7598209caaf1a544cbfa6abe2858c24b0ce4ae6bff87a76f22"}},
+	"windows/amd64/cpu":    {{"llama-b12774-bin-win-cpu-x64.zip", "44b70b20f3374eec3d16a002beceefef33cc3565678caeb3eea5f6cacba61836"}},
+	"darwin/arm64/metal":   {{"llama-b12774-bin-macos-arm64.tar.gz", "70311c4751ed3221e63f47769327dd088d7400f76dcfb81c66ec843db165814d"}},
 	"linux/amd64/cuda": {
-		{"llama-b12503-bin-ubuntu-cuda-12.8-x64.tar.gz", "019a670d67a887c66d17e1b5321e19b576c36ebcbd125d099eaa98da04dda25a"},
-		{"cudart-llama-b12503-bin-ubuntu-cuda-12.8-x64.tar.gz", "f7741ed78c6034ab67740eec6fe8498ec04e4a83ff92af4021255bc437681837"},
+		{"llama-b12774-bin-ubuntu-cuda-12.8-x64.tar.gz", "0b21de91989e04e7cca05a320b1c075046ce427b59256ba51038df61e52bd5fe"},
+		{"cudart-llama-b12774-bin-ubuntu-cuda-12.8-x64.tar.gz", "b8fd3ce0bf1a3f437bcd2b2df81e635828d58f3c9f0606faddbe813d56589590"},
 	},
-	"linux/amd64/vulkan": {{"llama-b12503-bin-ubuntu-vulkan-x64.tar.gz", "f39d2bc07eee32e438f08ee3fe2ef3d282e61674196e0dc2871160e2fadc5434"}},
-	"linux/amd64/cpu":    {{"llama-b12503-bin-ubuntu-x64.tar.gz", "0d585f8a78ffdfdc4f6303a089aaa1379c15323b33483b6548c85c774a376a9d"}},
+	"linux/amd64/vulkan": {{"llama-b12774-bin-ubuntu-vulkan-x64.tar.gz", "75b7044df1232bd5bc78ffc753f14a5a44d9f3b5c67228b6103705c57084d02d"}},
+	"linux/amd64/cpu":    {{"llama-b12774-bin-ubuntu-x64.tar.gz", "ab5837cca2317cfb7ecb5f85b550934e7355cd9df74cdde6e106581457034dbb"}},
 }
 
 func defaultLlamaDir() string { return filepath.Join(stateDir(), "llama") }

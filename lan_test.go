@@ -18,10 +18,10 @@ func TestFindWorkers(t *testing.T) {
 		return conn
 	}
 	mac, other := listen(), listen()
-	go answerProbes(mac, workerEntry("mac", "0.0.0.0:50052", []string{"MTL0"}), nil)
+	go answerProbes(mac, workerEntry("mac", "0.0.0.0:50052", []string{"MTL0"}), nil, localMemory)
 	// An answer is data from the network. It must not be able to mark itself
 	// as a worker the host starts on its own machine.
-	go answerProbes(other, `{"name":"pc","addr":"10.0.0.7:50052","devices":["CUDA0"],"local":true,"threads":9}`, nil)
+	go answerProbes(other, `{"name":"pc","addr":"10.0.0.7:50052","devices":["CUDA0"],"local":true,"threads":9}`, nil, localMemory)
 
 	macAddr, otherAddr := mac.LocalAddr().(*net.UDPAddr), other.LocalAddr().(*net.UDPAddr)
 	got := findWorkers(listen(), []*net.UDPAddr{macAddr, macAddr, otherAddr}, 300*time.Millisecond)

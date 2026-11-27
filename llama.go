@@ -171,6 +171,9 @@ func fitterArgs(cfg *Config) []string {
 // fit asks llama.cpp's own fitter how many layers each device can hold. The
 // fitter does real test allocations, so context and compute buffers are counted.
 func fit(cfg *Config, use []Device, extra ...string) (Plan, error) {
+	if err := cfg.waitForMemory(); err != nil {
+		return Plan{}, err
+	}
 	// The fitter fills the last device in the list first, so priority order goes in reversed.
 	n := len(use)
 	ids, margins := make([]string, n), make([]string, n)

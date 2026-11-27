@@ -19,8 +19,9 @@ const (
 	probeText     = "llmpool?"
 )
 
-// answerProbes replies to each question with this worker's config entry.
-func answerProbes(conn net.PacketConn, entry string, allowed []net.IP) {
+// answerProbes replies to "who is there" with this worker's config entry and
+// to "how much memory" with what mem reports, if it can tell.
+func answerProbes(conn net.PacketConn, entry string, allowed []net.IP, mem func() (Memory, bool)) {
 	buf := make([]byte, 64)
 	for {
 		n, from, err := conn.ReadFrom(buf)
@@ -29,10 +30,18 @@ func answerProbes(conn net.PacketConn, entry string, allowed []net.IP) {
 		}
 		// Windows reports an earlier reply that reached no one as an error on
 		// the next read; the socket is still good.
-		if err != nil || string(buf[:n]) != probeText || !permitted(allowed, from) {
+		if err != nil || !permitted(allowed, from) {
 			continue
 		}
-		conn.WriteTo([]byte(entry), from)
+		switch string(buf[:n]) {
+		case probeText:
+			conn.WriteTo([]byte(entry), from)
+		case memProbe:
+			if m, ok := mem(); ok {
+				reply, _ := json.Marshal(m)
+				conn.WriteTo(reply, from)
+			}
+		}
 	}
 }
 

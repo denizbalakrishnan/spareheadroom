@@ -168,6 +168,91 @@ So it is left on, and the README says when to turn it off.
 
 The commands added on 2026-11-23 and 24, run between two real machines for the first time: `llmpool setup` on the Mac (16 MB) and on the PC with the NVIDIA download (714 MB), both checked against the pinned checksums; `llmpool worker -listen 0.0.0.0:50052` printing the right line for the host; `llmpool find` and `llmpool init` on the PC finding the Mac over the hotspot; and `-allow` with the PC's address, through which the pool loaded and ran at 455 ms per trip. The first worker start after `setup` took more than 5 s to answer `find`, while macOS checked the new programs.
 
+**The PC's processor alone, by batch size** (2026-11-29). A run on the PC only, with the usual programs open: 3 to 7 GB of RAM available, and the GTX 1650 already holding 1.2 to 1.6 GB and 40% busy. llama.cpp b12774, which reports "built with Clang 22.1.8" and loads the AVX2 (`haswell`) processor code. Method: `llama-bench -n 0 -p 1,2,3,4,6,8,16,32,64 -r 10`, with each setting run twice in opposite order, so every figure is the median of 20 timings. The two passes agree within about 10% in most cells. Batches of 128 and 512 tokens were run once, 5 timings each. Raw output, command lines and load logs are in `%LOCALAPPDATA%\llmpool\bench\2026-11-29\`.
+
+What the load log shows. In the CUDA build, with the graphics card present, the processor's weights are not repacked into llama.cpp's faster processor layout. The loader prefers the card's pinned host buffer, cannot use it with a memory-mapped file, and falls back to a plain buffer ("cannot be used with preferred buffer type CUDA_Host, using CPU instead"). With `--no-host`, or with no graphics card, 736 of Qwen3-1.7B's 1,002 MiB are repacked (`CPU_REPACK`, `q4_0_8x8`), as are 67% of the 27B's layer weights. The 27B file's `q4_1` tensors (`ffn_down` in its first eight layers) and its `q5_K` tensors (`ssm_out` in every recurrent layer) are never repacked. llmpool passes no such flag, so the pool's processor layers run on the plain path. Separately, at batches of 32 tokens and more the default hands the processor's matrix work to the graphics card ("op offload") and copies the weights over PCIe for every batch.
+
+Qwen3-1.7B Q4_0, processor only (`-ngl 0`), ms per batch / ms per token:
+
+| Batch | Default (6 threads) | `-nopo 1` | `--no-host` | `--no-host -nopo 1` | `-t 12` | `-t 12 --no-host` |
+|---|---|---|---|---|---|---|
+| 1 | 30.1 | 28.4 | 26.8 | 27.2 | 29.8 | 31.7 |
+| 2 | 46.6 / 23.3 | 39.9 / 20.0 | 38.2 / 19.1 | 31.4 / 15.7 | 39.7 / 19.8 | 37.8 / 18.9 |
+| 4 | 71.2 / 17.8 | 63.0 / 15.8 | 47.0 / 11.7 | 39.0 / 9.8 | 56.3 / 14.1 | 42.9 / 10.7 |
+| 8 | 126 / 15.7 | 113 / 14.2 | 75.3 / 9.4 | 68.1 / 8.5 | 84.3 / 10.5 | 67.0 / 8.4 |
+| 16 | 237 / 14.8 | 206 / 12.9 | 125 / 7.8 | 111 / 6.9 | 158 / 9.9 | 104 / 6.5 |
+| 32 | 253 / 7.9 | 392 / 12.3 | 257 / 8.0 | 220 / 6.9 | 247 / 7.7 | 203 / 6.3 |
+| 64 | 334 / 5.2 | 767 / 12.0 | 496 / 7.7 | 431 / 6.7 | 333 / 5.2 | 398 / 6.2 |
+| 512 | 1,536 / 3.0 | 5,508 / 10.8 | 3,816 / 7.5 | 3,622 / 7.1 | 1,539 / 3.0 | 3,003 / 5.9 |
+
+On the default path an extra token costs about half as much as a single token (13 to 15 ms against 27 to 30), all the way to 16 tokens. The cost per token drops at 32 only because the graphics card takes the work over: with `-nopo 1` it stays at 12 ms. Repacked, an extra token costs 4 to 7 ms. With no graphics card at all (`-dev none`) the numbers match the `--no-host -nopo 1` column within the spread. Turning off the memory map (`-lm none`, pinned memory) changed nothing below 32 tokens and was 4 to 7% faster at 32 and 64. This model's matrices are 7 MB, small enough for the processor's 32 MB cache, so it shows the code path but not the memory effect.
+
+The 27B's own layers. A dense model of 4 to 9 GB could not have stayed in the 3 to 7 GB of RAM that was available without paging, and models small enough to fit (the 3B to 4B class) have 14 to 15 MB matrices, which fit in the cache. So instead of downloading a model, I copied the first 4, 8 and 12 layers of `Qwen3.8-27B-Q4_0.gguf` into three timing-only files: the same tensors byte for byte, with the layer count rewritten and the draft layer dropped. Their output text is meaningless. The script is `step2\gguf_tool.py`, and the copies were deleted afterwards. One layer's cost is the 12-layer time minus the 4-layer time, divided by 8, which cancels the embedding and output layers. Layers 4 to 11 are two attention and six recurrent layers, the model's own 1 : 3 mix. Four of them have the `q4_1` `ffn_down`, and the FFN matrices are 47.8 MiB, as in the whole model. These are the same kind of layers the pool puts on the processor (layers 0 to 17). What this test leaves out is the rest of the pool.
+
+One 27B layer, ms per batch / ms per token:
+
+| Batch | Default | `-t 12` (llmpool's batch threads) | `--no-host` | `-t 12 --no-host` | `--no-host -nopo 1` |
+|---|---|---|---|---|---|
+| 1 | 6.2 | 7.1 | 7.6 | 7.1 | 6.5 |
+| 2 | 9.2 / 4.6 | 8.4 / 4.2 | 10.4 / 5.2 | 8.1 / 4.1 | 8.1 / 4.1 |
+| 4 | 15.6 / 3.9 | 13.1 / 3.3 | 11.3 / 2.8 | 10.2 / 2.6 | 10.0 / 2.5 |
+| 8 | 28.4 / 3.6 | 21.3 / 2.7 | 21.3 / 2.7 | 18.1 / 2.3 | 19.2 / 2.4 |
+| 16 | 52.6 / 3.3 | 39.4 / 2.5 | 34.2 / 2.1 | 29.0 / 1.8 | 32.7 / 2.0 |
+| 32 | 58.7 / 1.8 | 59.1 / 1.8 | 60.9 / 1.9 | 48.4 / 1.5 | 63.9 / 2.0 |
+| 64 | 80.2 / 1.25 | 80.6 / 1.26 | 110 / 1.7 | 87.3 / 1.4 | 127 / 2.0 |
+| 512 (8-layer less 4-layer copy) | 372 / 0.73 | | | 604 / 1.18 | 1,113 / 2.17 |
+
+These are differences between two larger numbers, so a single cell is uncertain by about 1 ms at small batches. A single token should cost the same in every column, and it reads 6.2 to 7.6 ms. Default at 4 tokens: 14.2 and 16.0 ms in the two passes.
+
+What this means for the pool:
+
+- Measured: with llmpool's settings (6 threads for one token, 12 for batches, default buffers), one 27B layer costs 6.2 ms for one token and 13.1 ms for four. Each extra checked token therefore costs about 2.3 ms per layer, 37% of a single token. Per-token cost falls from the second token on. On the processor's own path there is no batch size where it suddenly gets cheap: the drop at 32 is the graphics card taking over.
+- Inferred: 16 processor layers at 2.3 ms come to about 37 ms per extra checked token. The pool measured 80 to 100 ms (the 2026-11-21 note), so the processor tier looks like well under half of what an extra drafted token costs, and the rest is on the Mac, the link or the graphics card. Only the pool's own cost curve can confirm that. It was not run in this session; see below.
+- Inferred: an extra token never cost the processor more than about half a single token, so the processor alone does not rule out deeper drafting.
+- Measured: the 1,202-token prompt reading at 39.7 tok/s comes from op offload, at 0.73 ms per layer per token at batch 512 with the weights copied to the card each batch. The processor on its own does no better than 1.2 ms (12 threads, repacked).
+- `--no-host` is the one setting that clearly helps checks: four tokens in 10.2 ms instead of 13.1 at 12 threads. The cost is that repacked weights cannot be handed to the card, so large batches go from 0.73 to 1.18 ms per layer per token. By arithmetic, not measurement, prompt reading on the pool would fall from about 40 to about 30 tok/s, and each 4-token trip would gain about 45 ms over 16 layers.
+
+Hand-off and threads, with the model split between processor and card (12-layer copy, `-ngl 5`: 8 layers on the processor, 4 layers and the output on the GTX 1650). The first column is ms per token in a 64-token generation; the others are ms per batch.
+
+| Setting | Generation | 2 tokens | 4 tokens | 8 tokens |
+|---|---|---|---|---|
+| Default | 71.1 | 96.8 | 153 | 284 |
+| `GGML_OP_OFFLOAD_MIN_BATCH=64` | 70.6 | 97.3 | 154 | 284 |
+| `-nopo 1` | 70.8 | 91.2 | 150 | 277 |
+| `-t 5` | 71.2 | 91.2 | 150 | 287 |
+| `-t 12` | 76.1 | 92.7 | 124 | 231 |
+| `--prio 1` | 71.1 | 96.7 | 156 | 291 |
+| `--no-host` | 69.2 | 93.8 | 127 | 224 |
+| `--no-host -nopo 1` | 68.3 | 85.4 | 116 | 227 |
+| `-t 12 --no-host` | 74.3 | 90.3 | 106 | 190 |
+| `-t 12 --no-host`, `MIN_BATCH=64` | 73.7 | 84.5 | 109 | 202 |
+
+On this PC the known hand-off bug costs under 1% per generated token and 0 to 6% on small batches. With `--no-host` it costs up to 9% at four tokens. That is not enough to change a default on its own, and `-nopo 1` would also stop prompt offload. Five threads match six. Twelve threads cost 7% per generated token but save 19% on four-token batches, so llmpool's `-t 6 -tb 12` is right. `--prio 1` made no difference. `--no-host` made generated tokens 3% faster and four-token checks 17% faster at 6 threads (14% at 12 threads). It is the candidate for llmpool's defaults once it has been tried on the pool, given the cost to prompt reading.
+
+Flags in b12774 for the pool test, read from `llama-server --help` without loading a model: `--spec-type` (includes `draft-mtp`, `draft-dflash2`, `ngram-map-k`, `ngram-simple`), `--spec-draft-n-max N` (default 3), `--spec-draft-n-min N` (0), `--spec-draft-p-min P` (0.00), `--spec-draft-p-split P` (0.10), `--spec-synth-len L` and `--spec-synth-rates P0,P1,...` (both marked benchmarking only), `--spec-draft-sampling {greedy,probabilistic}`, `--spec-draft-n-ubatch N`, `--spec-draft-device`. Also `-cmoe/--cpu-moe`, `-ncmoe/--n-cpu-moe N`, `--moe-cache-mib N`, `--moe-cache-cpu-share F`, `-ncffn/--n-cpu-ffn N` (dense FFN weights to the processor), `-lm/--load-mode {auto,none,mmap,mlock,mmap+mlock,dio}`, `--no-host` (no value; `--no-host 0|1` in llama-bench), `--repack`/`--no-repack`, `--op-offload`/`--no-op-offload` (`-nopo 0|1` in llama-bench), `-tb`, `--prio`, `--prio-batch`. `GGML_OP_OFFLOAD_MIN_BATCH` is in `ggml-cuda.dll` and `GGML_RPC_DEBUG` in `ggml-rpc.dll`. `llama-quantize` has `--target-size`, `--target-bpw`, `--target-exclude`, `--state-file` and `--dry-run`, and `llama-perplexity` has `--kl-divergence-base`. Of the report's commands, only `-mmp 0` is gone; `--load-mode none` replaces it. The old `--draft`, `--draft-max` and `--draft-min` are removed.
+
+Not tested or not representative: no other build of llama.cpp. This one is already Clang-built, and the AVX2 code it loads covers everything a Ryzen 5000 has, so a GCC build is not the obvious next step. Since small batches do get cheaper per token, the next steps are `--no-host` on the pool and the pool's cost curve. llama-bench computes logits for the last token of a batch only, while a draft check needs them for every token; on the pool the output layer is on the graphics card. Batches of 128 and 512 were run once. All figures were taken with other programs running.
+
+Not run in this session: the pool tests (the cost curve against draft length, `--no-host` on drafted generation, and a mixture-of-experts model on the pair). The Mac was not reachable.
+
+**A mixture-of-experts model on the PC alone** (2026-11-29, same session). `Qwen3.6-35B-A3B-UD-Q3_K_XL.gguf` from `unsloth/Qwen3.6-35B-A3B-GGUF`: 16.85 GB, checksum verified, now in `models`. Its size matches the dense 27B Q4_K_M file (16.8 GB) that ran at 0.13 tok/s on the PC alone. It has 40 layers, 256 experts with 8 used per token, and no draft layer. 13.3 GiB of the file is routed experts, so a token reads about 0.4 GiB of them. Method: `llama-server -c 8192 -np 1 -tb 12`, one server per setting, the `llmpool bench` prompt (129 tokens as the server counts them), 3 seeded runs of 120 tokens, prompt cache off. The chat template's thinking was left at its default for every setting, and generated tokens count whatever it produced. Memory was sampled every 3 s. Load took 5 to 7 s for every setting, but the file was still in Windows' cache from the download and checksum, so a cold load was not measured. Raw files are in `bench\2026-11-29\step5`.
+
+| Setting | Generation | Prompt reading | First token | Graphics memory in use (all programs) | Server's RAM after the runs |
+|---|---|---|---|---|---|
+| `--cpu-moe` (all experts in RAM, everything else on the GTX 1650), first set | 19.30 tok/s median (10.99 to 19.95) | 3.8 to 57.8 tok/s | 5.2 s median (2.2 to 34.4) | 3.5 of 4 GB | 9.6 GB |
+| The same after one uncounted warm-up request | 20.27 tok/s median (20.14 to 21.01) | 53.8 to 58.4 tok/s | 2.4 s median (2.2 to 2.4) | 3.4 GB | 9.9 GB |
+| No MoE flags (llama.cpp's fitter: all experts in RAM, 29 of 41 layers' other weights on the card, 1 GB kept free) | 15.34 tok/s median (15.16 to 16.24) | 25.2 to 54.9 tok/s | 2.4 s median (2.4 to 5.1) | 3.2 GB | 10.2 GB |
+| `--cpu-moe --moe-cache-mib 256` | 11.03 tok/s median (10.32 to 11.14) | 43.5 to 55.6 tok/s | 2.4 s median (2.3 to 3.0) | 3.6 GB | 10.0 GB |
+| The same with `--moe-cache-cpu-share 1` | 19.73 tok/s median (19.15 to 20.45) | 52.0 to 58.5 tok/s | 2.2 s median (2.2 to 2.5) | 3.6 GB | 9.8 GB |
+
+The model does not fit in RAM either. During the runs the server's working set grew from 3.9 GB after loading to 9.5 to 10.3 GB. Available memory fell to between 86 and 255 MB, and Windows read pages back from disk at a median of 11,000 to 47,000 pages per second over each set, with peaks of 167,000 to 183,000 (4 KB pages, so up to about 0.7 GB/s). Page-file use went from 11% before these tests to 15 to 18% during them, and was 15.5% afterwards: about 0.7 GB of other programs' memory was still in the page file. The first set's slow first run (34 s to the first token, 11 tok/s) was the model being read in. The warm-up request removed that from the later sets.
+
+The expert cache does what its name says. The load log reads "CUDA0 MoE cache size = 246.56 MiB for 13618.00 MiB of host experts, 0% of the misses on the CPU", which is under 2% of the experts. With the default, every miss is copied to the card, and generation fell to 11 tok/s. With misses computed on the processor (`--moe-cache-cpu-share 1`) it matched plain `--cpu-moe`. A 4 GB card has no room for a cache that would help.
+
+Against the dense 27B on the PC alone (0.13 tok/s, prompt 2.5 to 3.8 tok/s, first token after about 51 s, 2026-11-19), this file of the same size generates about 150 times faster and reads prompts about 15 times faster. That is a speed comparison only. The two models differ in size, design and quality, and this quantisation is about 3.8 bits per weight against the dense file's 4.8, so nothing here says the answers are as good.
+
+What it means for llmpool (inferred): the processor tier hurts a dense model because every token reads every overflow layer. With experts in RAM, a token reads about 3% of them. That is the report's second lever, and it holds even when the experts do not fit in RAM and Windows pages them. If llmpool runs such models, pass `--cpu-moe` on a small card rather than relying on the fitter, which keeps 1 GB free and moves dense weights to the processor first (about a quarter slower here). Leave `--moe-cache-mib` off on a 4 GB card. How this model runs on the pair, and how it behaves over a long conversation that touches more of the experts, was not tested.
+
 **Mac alone, graphics memory + RAM, on battery** (2026-11-19). MacBook Pro, Apple M5, 16 GB, macOS 26.6.2, Low Power Mode off, battery 61% falling to 40%. Driven from the PC over SSH. Split chosen by llama.cpp's fitter: 43 layers on Metal, 23 in RAM. Metal reported 12.1 GB free before loading.
 
 The server's own timers gave 0.08, 0.07 and 0.07 tok/s (80 tokens in 974 s, 1,144 s and 1,155 s). The three runs took 3,401 s in total.

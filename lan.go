@@ -62,24 +62,31 @@ func findWorkers(conn *net.UDPConn, dests []*net.UDPAddr, wait time.Duration) []
 		if err != nil {
 			continue
 		}
-		var w Worker
-		if json.Unmarshal(buf[:n], &w) != nil || w.Name == "" || len(w.Devices) == 0 {
+		var a struct {
+			Name    string   `json:"name"`
+			Addr    string   `json:"addr"`
+			Devices []string `json:"devices"`
+			Locked  bool     `json:"locked"`
+		}
+		if json.Unmarshal(buf[:n], &a) != nil || a.Name == "" || len(a.Devices) == 0 {
 			continue
 		}
-		host, port, err := net.SplitHostPort(w.Addr)
+		host, port, err := net.SplitHostPort(a.Addr)
 		if err != nil {
 			continue
 		}
 		// A worker listening on every address cannot know which one this
 		// machine can reach. The address its answer came from is one that works.
 		if ip := net.ParseIP(host); ip == nil || ip.IsUnspecified() {
-			w.Addr = net.JoinHostPort(from.IP.String(), port)
+			a.Addr = net.JoinHostPort(from.IP.String(), port)
 		}
 		// A machine on two networks answers twice; keep its first answer.
-		if key := w.Name + ":" + port; !seen[key] {
+		if key := a.Name + ":" + port; !seen[key] {
 			seen[key] = true
-			// The answer came off the network: only these three fields are taken from it.
-			found = append(found, Worker{Name: w.Name, Addr: w.Addr, Devices: w.Devices})
+			// The answer came off the network: only these fields are taken from it
+			// and the rest is ignored, so it can neither bring a secret nor mark
+			// the worker as one this machine starts.
+			found = append(found, Worker{Name: a.Name, Addr: a.Addr, Devices: a.Devices, locked: a.Locked})
 		}
 	}
 	slices.SortFunc(found, func(a, b Worker) int { return strings.Compare(a.Name, b.Name) })
@@ -129,7 +136,10 @@ func cmdFind() error {
 	}
 	fmt.Println("Workers on this network, as lines for \"workers\" in llmpool.json:")
 	for _, w := range found {
-		fmt.Printf("  %s\n", workerEntry(w.Name, w.Addr, w.Devices))
+		fmt.Printf("  %s\n", workerEntry(w.Name, w.Addr, w.Devices, "", false))
+		if w.locked {
+			fmt.Println("    asks for a secret: paste the line that worker printed instead")
+		}
 	}
 	return nil
 }
@@ -164,8 +174,9 @@ func permitted(allowed []net.IP, from net.Addr) bool {
 }
 
 // serveGuard passes connections from permitted addresses on to rpc-server,
-// which cannot refuse a caller itself, and drops the rest.
-func serveGuard(ln net.Listener, backend string, allowed []net.IP) {
+// which cannot refuse a caller itself, and drops the rest. With open, a
+// connection must also get through it first (the encrypted link and the secret).
+func serveGuard(ln net.Listener, backend string, allowed []net.IP, open func(net.Conn) (net.Conn, error)) {
 	for {
 		c, err := ln.Accept()
 		if err != nil {
@@ -176,20 +187,42 @@ func serveGuard(ln net.Listener, backend string, allowed []net.IP) {
 			c.Close()
 			continue
 		}
-		go relay(c, backend)
+		go func() {
+			conn := c
+			if open != nil {
+				s, err := open(c)
+				if err != nil {
+					c.Close()
+					// Closing before the handshake is the host checking that the port is up.
+					// Go's TLS server reports that as either kind of end of file.
+					if !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+						fmt.Fprintf(os.Stderr, "Refused a connection from %s: %v\n", c.RemoteAddr(), err)
+					}
+					return
+				}
+				conn = s
+			}
+			relay(conn, backend)
+		}()
 	}
 }
 
 func relay(c net.Conn, backend string) {
-	defer c.Close()
 	b, err := net.Dial("tcp", backend)
 	if err != nil {
+		c.Close()
 		return
 	}
+	pipe(c, b)
+}
+
+// pipe copies both ways until either side closes, then closes both.
+func pipe(a, b net.Conn) {
+	defer a.Close()
 	defer b.Close()
 	done := make(chan struct{}, 2)
-	go func() { io.Copy(b, c); done <- struct{}{} }()
-	go func() { io.Copy(c, b); done <- struct{}{} }()
+	go func() { io.Copy(a, b); done <- struct{}{} }()
+	go func() { io.Copy(b, a); done <- struct{}{} }()
 	<-done
 }
 

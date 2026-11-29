@@ -22,11 +22,12 @@ type Device struct {
 
 // Plan says how many layers each device gets.
 type Plan struct {
-	Devices []Device // devices in use, highest priority first
-	Layers  []int    // layers on each of Devices
-	Total   int      // layers in the model, counting the output layer
-	Args    []string // llama-server arguments that produce exactly this split
-	Saved   int      // layers kept off the host's processor by using a smaller batch
+	Devices    []Device // devices in use, highest priority first
+	Layers     []int    // layers on each of Devices
+	Total      int      // layers in the model, counting the output layer
+	Args       []string // llama-server arguments that produce exactly this split
+	Saved      int      // layers kept off the host's processor by using a smaller batch
+	CPUExperts int      // layers whose expert weights the fitter keeps in the host's RAM
 }
 
 // HostLayers is how many layers fit on no device and fall back to the host's CPU.
@@ -42,6 +43,8 @@ var (
 	deviceLine = regexp.MustCompile(`(?m)^\s+(\S+): (.+) \((\d+) MiB, (\d+) MiB free\)\s*$`)
 	nglArg     = regexp.MustCompile(`-ngl (-?\d+)`)
 	tsArg      = regexp.MustCompile(`-ts ([\d,]+)`)
+	otArg      = regexp.MustCompile(`-ot "([^"]+)"`)
+	otLayer    = regexp.MustCompile(`blk\\\.(\d+)\\\.`)
 )
 
 func exe(cfg *Config, name string) string {
@@ -51,7 +54,7 @@ func exe(cfg *Config, name string) string {
 func rpcList(cfg *Config) string {
 	addrs := make([]string, len(cfg.Workers))
 	for i, w := range cfg.Workers {
-		addrs[i] = w.Addr
+		addrs[i] = w.rpcAddr()
 	}
 	return strings.Join(addrs, ",")
 }
@@ -99,7 +102,7 @@ func orderDevices(cfg *Config, found []Device) ([]Device, error) {
 	for _, w := range cfg.Workers {
 		n := 0
 		for _, d := range found {
-			if strings.HasPrefix(d.ID, "RPC") && d.Desc == w.Addr {
+			if strings.HasPrefix(d.ID, "RPC") && d.Desc == w.rpcAddr() {
 				if n < len(w.Devices) {
 					d.Label = w.Name + "/" + w.Devices[n]
 					devs = append(devs, d)
@@ -108,8 +111,14 @@ func orderDevices(cfg *Config, found []Device) ([]Device, error) {
 			}
 		}
 		if n != len(w.Devices) {
-			return nil, fmt.Errorf("worker %q at %s offers %d devices but the config lists %d (%s)",
-				w.Name, w.Addr, n, len(w.Devices), strings.Join(w.Devices, ","))
+			// A worker started with -secret turns away a host that has none, and
+			// llama.cpp then just drops it.
+			hint := ""
+			if n == 0 && w.Secret == "" {
+				hint = `. If it was started with -secret, paste the line it printed, with its "secret", into llmpool.json`
+			}
+			return nil, fmt.Errorf("worker %q at %s offers %d devices but the config lists %d (%s)%s",
+				w.Name, w.Addr, n, len(w.Devices), strings.Join(w.Devices, ","), hint)
 		}
 	}
 	if len(devs) == 0 {
@@ -208,7 +217,8 @@ func fit(cfg *Config, use []Device, extra ...string) (Plan, error) {
 	return p, nil
 }
 
-// parseFit reads the fitter's answer, a line such as "-c 8192 -ngl 29 -ts 21,8".
+// parseFit reads the fitter's answer, a line such as "-c 8192 -ngl 29 -ts 21,8",
+// plus the -ot list it adds for a mixture-of-experts model.
 // The -ts numbers are layers per device, in the reversed order fit passed them.
 func parseFit(stdout string, blocks int, use []Device) (Plan, error) {
 	p := Plan{Devices: use, Layers: make([]int, len(use))}
@@ -240,6 +250,29 @@ func parseFit(stdout string, blocks int, use []Device) (Plan, error) {
 			weights[i] = d.FreeMiB
 		}
 	}
+
+	// For a mixture-of-experts model the fitter also says which layers' experts
+	// stay in the host's RAM. Without that list the experts of every offloaded
+	// layer would go to the card.
+	if m = otArg.FindStringSubmatch(stdout); m != nil {
+		p.Args = append(p.Args, "-ot", m[1])
+		for _, rule := range strings.Split(m[1], ",") {
+			if !strings.Contains(rule, "exps") || !strings.HasSuffix(rule, "=CPU") {
+				continue
+			}
+			if !strings.Contains(rule, `blk\.`) {
+				p.CPUExperts = blocks // a pattern with no layer number covers them all
+				break
+			}
+			// The list runs one past the last block, the output layer, which has no experts.
+			if lm := otLayer.FindStringSubmatch(rule); lm != nil {
+				if n, _ := strconv.Atoi(lm[1]); n < blocks {
+					p.CPUExperts++
+				}
+			}
+		}
+	}
+
 	sum := 0
 	for _, w := range weights {
 		sum += w

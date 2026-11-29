@@ -38,6 +38,26 @@ func TestOrderDevices(t *testing.T) {
 	}
 }
 
+// A worker reached through an encrypted tunnel is known to llama.cpp by the
+// tunnel's address, but the label and the error messages still use the worker's.
+func TestOrderDevicesTunnel(t *testing.T) {
+	cfg := &Config{Workers: []Worker{{Name: "mac", Addr: "192.168.1.20:50052", Devices: []string{"MTL0"}, via: "127.0.0.1:50999"}}}
+	if got := rpcList(cfg); got != "127.0.0.1:50999" {
+		t.Errorf("rpcList = %q, want the tunnel's address", got)
+	}
+	devs, err := orderDevices(cfg, parseDevices("Available devices:\n  RPC0: 127.0.0.1:50999 (12123 MiB, 9000 MiB free)\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(devs) != 1 || devs[0].Label != "mac/MTL0" {
+		t.Errorf("got %+v, want one device labelled mac/MTL0", devs)
+	}
+	_, err = orderDevices(cfg, parseDevices(listOutput))
+	if err == nil || !strings.Contains(err.Error(), "192.168.1.20:50052") {
+		t.Errorf("want an error that names the worker's own address, got %v", err)
+	}
+}
+
 // Seen on an M5 MacBook with b12503: BLAS is listed next to the GPU with no
 // memory. The description text is assumed; the device names and sizes are real.
 func TestParseDevicesSkipsMemoryless(t *testing.T) {
@@ -62,6 +82,10 @@ func TestOrderDevicesMissingWorker(t *testing.T) {
 	_, err := orderDevices(cfg, parseDevices(listOutput))
 	if err == nil || !strings.Contains(err.Error(), `worker "mac"`) {
 		t.Errorf("want an error naming the missing worker, got %v", err)
+	}
+	// The worker may be one that wants a secret, which this config does not give.
+	if err == nil || !strings.Contains(err.Error(), `-secret, paste the line it printed, with its "secret"`) {
+		t.Errorf("want the hint about -secret for a worker without a secret, got %v", err)
 	}
 }
 
@@ -97,6 +121,40 @@ func TestParseFit(t *testing.T) {
 
 	if _, err := parseFit("garbage", blocks, []Device{gpu}); err == nil {
 		t.Error("garbage fitter output should be an error")
+	}
+}
+
+// For a mixture-of-experts model the fitter's answer carries tensor overrides
+// next to -ngl. They must reach llama-server as one argument, quotes removed.
+func TestParseFitExperts(t *testing.T) {
+	const blocks = 28
+	const some = `blk\.18\.ffn_(up|down|gate_up|gate)_(ch|)exps=CPU,blk\.19\.ffn_(up|down|gate_up|gate)_(ch|)exps=CPU,blk\.20\.ffn_(up|down)_exps=RPC0,blk\.28\.ffn_(up|down|gate_up|gate)_(ch|)exps=CPU`
+	const every = `\.ffn_(up|down|gate|gate_up)_(ch|)exps=CPU`
+	gpu := Device{ID: "CUDA0", FreeMiB: 3296}
+
+	cases := []struct {
+		name        string
+		stdout      string
+		wantLayers  []int
+		wantHost    int
+		wantExperts int
+		wantArgs    []string
+	}{
+		// The RPC0 rule is passed on but is not experts kept in this machine's RAM.
+		// Block 28 is the output layer, which the fitter lists but which has no experts.
+		{"some layers", `-c 8192 -ngl 24 -ot "` + some + `"` + "\n", []int{24}, 5, 2, []string{"-ngl", "24", "-ot", some}},
+		{"every layer", `-c 8192 -ngl -1 -ot "` + every + `"` + "\n", []int{29}, 0, blocks, []string{"-ngl", "29", "-ot", every}},
+	}
+	for _, c := range cases {
+		p, err := parseFit(c.stdout, blocks, []Device{gpu})
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		if !reflect.DeepEqual(p.Layers, c.wantLayers) || p.HostLayers() != c.wantHost || p.CPUExperts != c.wantExperts || !reflect.DeepEqual(p.Args, c.wantArgs) {
+			t.Errorf("%s: layers %v host %d experts %d args %q; want %v, %d, %d, %q",
+				c.name, p.Layers, p.HostLayers(), p.CPUExperts, p.Args, c.wantLayers, c.wantHost, c.wantExperts, c.wantArgs)
+		}
 	}
 }
 
@@ -202,6 +260,33 @@ func TestInit(t *testing.T) {
 	}
 	if cfg := decodeConfig(t, path); !reflect.DeepEqual(cfg.Workers, []Worker{mac}) {
 		t.Errorf("init wrote workers %+v; want the one found on the network", cfg.Workers)
+	}
+
+	// A worker that asks for a secret is listed for the user but never written:
+	// the secret is not sent over the network, so the entry would not work.
+	vault := Worker{Name: "vault", Addr: "192.168.1.21:50052", Devices: []string{"CUDA0"}, locked: true}
+	path = filepath.Join(t.TempDir(), "locked.json")
+	if err := cmdInit(path, model, func() []Worker { return []Worker{vault, mac} }); err != nil {
+		t.Fatal(err)
+	}
+	if cfg := decodeConfig(t, path); !reflect.DeepEqual(cfg.Workers, []Worker{mac}) {
+		t.Errorf("init wrote workers %+v; want only the one that asks for no secret", cfg.Workers)
+	}
+}
+
+func TestCheckWorkers(t *testing.T) {
+	const secret = "00112233445566778899aabbccddeeff"
+	ok := Worker{Name: "mac", Addr: "192.168.1.20:50052", Devices: []string{"MTL0"}, Secret: secret}
+	if err := checkWorkers("llmpool.json", []Worker{ok}); err != nil {
+		t.Errorf("a worker with a valid secret was refused: %v", err)
+	}
+	bad, local := ok, ok
+	bad.Secret = "abc"
+	local.Local = true
+	for name, w := range map[string]Worker{"bad secret": bad, "local with a secret": local} {
+		if err := checkWorkers("llmpool.json", []Worker{w}); err == nil || !strings.Contains(err.Error(), `worker "mac"`) {
+			t.Errorf("%s: got %v; want an error naming the worker", name, err)
+		}
 	}
 }
 

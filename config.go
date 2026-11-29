@@ -18,6 +18,18 @@ type Worker struct {
 	Devices []string `json:"devices"`           // device names on the worker, fastest first (e.g. CUDA0, CPU)
 	Local   bool     `json:"local,omitempty"`   // true: this machine starts and stops the worker itself
 	Threads int      `json:"threads,omitempty"` // CPU threads for the worker's CPU device; 0 = llama.cpp default
+	Secret  string   `json:"secret,omitempty"`  // set: the link is encrypted and only a host with this secret can use the worker
+
+	via    string // 127.0.0.1 address of the tunnel llama.cpp uses instead of Addr
+	locked bool   // from the network: the worker wants a secret
+}
+
+// rpcAddr is the address llama.cpp is given for this worker.
+func (w Worker) rpcAddr() string {
+	if w.via != "" {
+		return w.via
+	}
+	return w.Addr
 }
 
 type Config struct {
@@ -79,20 +91,36 @@ func loadConfig(path string) (*Config, error) {
 	if cfg.Parallel < 1 {
 		return nil, fmt.Errorf("%s: parallel must be 1 or more", path)
 	}
-	seen := map[string]bool{}
-	for _, w := range cfg.Workers {
-		if w.Name == "" || len(w.Devices) == 0 {
-			return nil, fmt.Errorf("worker at %q needs a name and at least one device", w.Addr)
-		}
-		if _, _, err := net.SplitHostPort(w.Addr); err != nil {
-			return nil, fmt.Errorf("worker %q addr: %w", w.Name, err)
-		}
-		if seen[w.Addr] {
-			return nil, fmt.Errorf("two workers share the address %s", w.Addr)
-		}
-		seen[w.Addr] = true
+	if err := checkWorkers(path, cfg.Workers); err != nil {
+		return nil, err
 	}
 	return cfg, nil
+}
+
+func checkWorkers(path string, ws []Worker) error {
+	seen := map[string]bool{}
+	for _, w := range ws {
+		if w.Name == "" || len(w.Devices) == 0 {
+			return fmt.Errorf("worker at %q needs a name and at least one device", w.Addr)
+		}
+		if _, _, err := net.SplitHostPort(w.Addr); err != nil {
+			return fmt.Errorf("worker %q addr: %w", w.Name, err)
+		}
+		if seen[w.Addr] {
+			return fmt.Errorf("two workers share the address %s", w.Addr)
+		}
+		seen[w.Addr] = true
+		if w.Secret == "" {
+			continue
+		}
+		if _, err := parseSecret(w.Secret); err != nil {
+			return fmt.Errorf("%s: worker %q: %w", path, w.Name, err)
+		}
+		if w.Local {
+			return fmt.Errorf("worker %q is started by this machine and needs no secret", w.Name)
+		}
+	}
+	return nil
 }
 
 // cmdInit writes a starting config, so nobody has to type a path into JSON by hand.
@@ -111,24 +139,33 @@ func cmdInit(path, model string, find func() []Worker) error {
 	if _, err := blockCount(model); err != nil {
 		return err
 	}
-	workers := find()
-	if workers == nil {
-		workers = []Worker{}
+	// A worker that wants a secret cannot be added: the secret is not sent over the network.
+	workers, locked := []Worker{}, []Worker{}
+	for _, w := range find() {
+		if w.locked {
+			locked = append(locked, w)
+		} else {
+			workers = append(workers, w)
+		}
 	}
 	data, _ := json.MarshalIndent(map[string]any{"model": filepath.ToSlash(model), "workers": workers}, "", "  ")
 	if err := os.WriteFile(path, append(data, '\n'), 0o644); err != nil {
 		return err
 	}
 	fmt.Printf("Wrote %s for %s.\n", path, filepath.Base(model))
-	if len(workers) == 0 {
+	if len(workers) > 0 {
+		fmt.Println("Found these workers on your network and added them:")
+		for _, w := range workers {
+			fmt.Printf("  %-18s %s   %s\n", w.Name, w.Addr, strings.Join(w.Devices, ","))
+		}
+		fmt.Println("Check that they are your machines. They are used in the order listed, so put the fastest first in the file, then run `llmpool start`.")
+	}
+	for _, w := range locked {
+		fmt.Printf("  %-18s %s   asks for a secret: paste the line it printed between the [ ] of \"workers\"\n", w.Name, w.Addr)
+	}
+	if len(workers)+len(locked) == 0 {
 		fmt.Println("No workers answered on this network. Start `llmpool worker` on each helper machine and run `llmpool find`, or paste the line each worker prints between the [ ] of \"workers\". Then run `llmpool start`.")
-		return nil
 	}
-	fmt.Println("Found these workers on your network and added them:")
-	for _, w := range workers {
-		fmt.Printf("  %-18s %s   %s\n", w.Name, w.Addr, strings.Join(w.Devices, ","))
-	}
-	fmt.Println("Check that they are your machines. They are used in the order listed, so put the fastest first in the file, then run `llmpool start`.")
 	return nil
 }
 

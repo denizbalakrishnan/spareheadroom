@@ -19,8 +19,8 @@ Once, on every machine:
                                            download the llama.cpp build llmpool uses
 
 On each helper machine (a worker):
-  llmpool worker -listen ADDRESS:PORT [-allow HOST_ADDRESS] [-devices A,B] [-threads N] [-cache]
-                                           lend this machine; -allow refuses every machine but the host
+  llmpool worker -listen ADDRESS:PORT [-allow HOST_ADDRESS] [-secret] [-devices A,B] [-threads N] [-cache]
+                                           lend this machine; -allow refuses every machine but the host; -secret encrypts the link
 
 On the machine you use (the host):
   llmpool init   [-config llmpool.json] MODEL.gguf
@@ -91,8 +91,14 @@ func main() {
 		threads := fs.Int("threads", 0, "CPU threads for the CPU device (0 = llama.cpp default)")
 		cache := fs.Bool("cache", false, "keep received model data on disk so later loads skip the network")
 		allow := fs.String("allow", "", "accept connections only from these addresses, comma-separated (your host's)")
+		secret := fs.Bool("secret", false, "encrypt the link and accept only a host that has this worker's secret")
 		fs.Parse(args)
-		err = cmdWorker(*llamaDir, *listen, *devices, *allow, *threads, *cache)
+		err = cmdWorker(*llamaDir, *listen, *devices, *allow, *threads, *cache, *secret)
+	case "tunnel": // started by `llmpool start` for each worker with a secret
+		listen := fs.String("listen", "", "local address llama.cpp connects to")
+		to := fs.String("to", "", "address of the worker")
+		fs.Parse(args)
+		err = cmdTunnel(*listen, *to, os.Getenv("LLMPOOL_SECRET"))
 	case "version":
 		fmt.Printf("llmpool %s (llama.cpp %s)\n", version, llamaBuild)
 	default:

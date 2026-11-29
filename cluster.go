@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -61,8 +62,8 @@ func (s *State) save() error {
 }
 
 // spawn starts a detached process and records it at once, so stop can clean
-// up even after an interrupted start.
-func (s *State) spawn(logName, prog string, args ...string) error {
+// up even after an interrupted start. env adds variables to this process's own.
+func (s *State) spawn(logName string, env []string, prog string, args ...string) error {
 	logPath := filepath.Join(stateDir(), logName+".log")
 	logFile, err := os.Create(logPath)
 	if err != nil {
@@ -72,6 +73,9 @@ func (s *State) spawn(logName, prog string, args ...string) error {
 
 	cmd := exec.Command(prog, args...)
 	cmd.Stdout, cmd.Stderr = logFile, logFile
+	if env != nil {
+		cmd.Env = append(os.Environ(), env...)
+	}
 	detach(cmd)
 	if err := cmd.Start(); err != nil {
 		return err
@@ -150,14 +154,14 @@ func bringUp(cfg *Config, st *State) ([]Device, Plan, error) {
 	if err := os.MkdirAll(stateDir(), 0o755); err != nil {
 		return nil, Plan{}, err
 	}
-	for _, w := range cfg.Workers {
+	for i, w := range cfg.Workers {
 		if w.Local {
 			host, port, _ := net.SplitHostPort(w.Addr)
 			args := []string{"-H", host, "-p", port, "-d", strings.Join(w.Devices, ",")}
 			if w.Threads > 0 {
 				args = append(args, "-t", strconv.Itoa(w.Threads))
 			}
-			if err := st.spawn("worker-"+w.Name, exe(cfg, "ggml-rpc-server"), args...); err != nil {
+			if err := st.spawn("worker-"+w.Name, nil, exe(cfg, "ggml-rpc-server"), args...); err != nil {
 				return nil, Plan{}, fmt.Errorf("worker %q: %w", w.Name, err)
 			}
 		}
@@ -167,6 +171,35 @@ func bringUp(cfg *Config, st *State) ([]Device, Plan, error) {
 			}
 			return nil, Plan{}, fmt.Errorf("worker %q at %s is not reachable. Start it on that machine with `llmpool worker`", w.Name, w.Addr)
 		}
+		if w.Secret == "" {
+			continue
+		}
+		// Try the secret from here: a wrong one would otherwise show up only as a
+		// worker that offers no devices. loadConfig has checked that it is well formed.
+		key, _ := parseSecret(w.Secret)
+		c, err := dialSecure(w.Addr, key)
+		if err != nil {
+			return nil, Plan{}, fmt.Errorf("worker %q at %s: %w", w.Name, w.Addr, err)
+		}
+		c.Close()
+		// llama.cpp cannot encrypt, so it talks to a local process that does.
+		self, err := os.Executable()
+		if err != nil {
+			return nil, Plan{}, fmt.Errorf("worker %q: %w", w.Name, err)
+		}
+		port, err := freePort()
+		if err != nil {
+			return nil, Plan{}, fmt.Errorf("worker %q: %w", w.Name, err)
+		}
+		via := net.JoinHostPort("127.0.0.1", port)
+		// The secret goes in the environment: a command line can be read by other users.
+		if err := st.spawn("tunnel-"+w.Name, []string{"LLMPOOL_SECRET=" + w.Secret}, self, "tunnel", "-listen", via, "-to", w.Addr); err != nil {
+			return nil, Plan{}, fmt.Errorf("worker %q: %w", w.Name, err)
+		}
+		if err := waitPort(via, 20*time.Second); err != nil {
+			return nil, Plan{}, fmt.Errorf("the encrypted link to worker %q did not start; see %s", w.Name, filepath.Join(stateDir(), "tunnel-"+w.Name+".log"))
+		}
+		cfg.Workers[i].via = via
 	}
 	devs, err := listDevices(cfg)
 	if err != nil {
@@ -191,9 +224,13 @@ func printPlan(cfg *Config, devs []Device, p Plan) {
 	}
 	if n := p.HostLayers(); n > 0 {
 		fmt.Printf("  %-18s %3d layers   WARNING: these fit on no device and will run from this machine's RAM\n", "this machine's CPU", n)
-		if info, err := os.Stat(cfg.Model); err == nil {
+		// The advice takes every layer as the same size, which a mixture-of-experts model is not.
+		if info, err := os.Stat(cfg.Model); err == nil && p.CPUExperts == 0 {
 			fmt.Println("  " + spillAdvice(info.Size(), n, p.Total))
 		}
+	}
+	if p.CPUExperts > 0 {
+		fmt.Printf("  %-18s %3d layers' experts, from RAM. Each token reads only a few experts, so these cost far less than whole layers.\n", "this machine's CPU", p.CPUExperts)
 	}
 	if p.Saved > 0 {
 		fmt.Printf("  A smaller processing batch (-ub %s) made room for %d more layers on the devices above. Long prompts are read a little slower.\n", smallBatch, p.Saved)
@@ -271,7 +308,7 @@ func cmdStart(cfg *Config) error {
 		stopAll(st)
 		return err
 	}
-	if err := st.spawn("host", exe(cfg, "llama-server"), args...); err != nil {
+	if err := st.spawn("host", nil, exe(cfg, "llama-server"), args...); err != nil {
 		stopAll(st)
 		return err
 	}
@@ -347,7 +384,7 @@ func cmdStatus() error {
 }
 
 // cmdWorker runs rpc-server in the foreground on a helper machine. Ctrl+C stops it.
-func cmdWorker(llamaDir, listen, devices, allow string, threads int, cache bool) error {
+func cmdWorker(llamaDir, listen, devices, allow string, threads int, cache, secret bool) error {
 	host, port, err := net.SplitHostPort(listen)
 	if err != nil {
 		return fmt.Errorf("-listen: %w", err)
@@ -356,21 +393,36 @@ func cmdWorker(llamaDir, listen, devices, allow string, threads int, cache bool)
 	if err != nil {
 		return err
 	}
+	var key []byte
+	if secret {
+		if key, err = workerSecret(filepath.Join(stateDir(), "worker-secret")); err != nil {
+			return err
+		}
+	}
 	if err := checkLlama(llamaDir, "ggml-rpc-server", "pass -llama DIR"); err != nil {
 		return err
 	}
-	if devs := announce(llamaDir, listen, devices, allowed); devs != nil {
+	if devs := announce(llamaDir, listen, devices, allowed, hex.EncodeToString(key)); devs != nil {
 		// A second worker on this machine finds the port taken and is simply
 		// not listed; the line it printed still works.
 		if conn, err := net.ListenPacket("udp4", fmt.Sprintf(":%d", discoveryPort)); err == nil {
-			go answerProbes(conn, workerEntry(hostName(), listen, devs), allowed, localMemory)
+			// The answer says that a secret is needed, never what it is.
+			go answerProbes(conn, workerEntry(hostName(), listen, devs, "", key != nil), allowed, localMemory)
 		}
 	}
 
 	var guard net.Listener
-	if allowed != nil {
-		// rpc-server cannot refuse a caller, so it listens on this machine only
-		// and llmpool passes on the connections it accepts.
+	var open func(net.Conn) (net.Conn, error)
+	if allowed != nil || key != nil {
+		// rpc-server can neither refuse a caller nor encrypt, so it listens on
+		// this machine only and llmpool passes on the connections it accepts:
+		// those from -allow addresses, and with -secret only over the encrypted
+		// link and only from a host that knows the secret.
+		if key != nil {
+			if open, err = secureServer(key); err != nil {
+				return err
+			}
+		}
 		if guard, err = net.Listen("tcp", listen); err != nil {
 			return err
 		}
@@ -404,7 +456,7 @@ func cmdWorker(llamaDir, listen, devices, allow string, threads int, cache bool)
 	go func() {
 		backend := net.JoinHostPort(host, port)
 		if waitPort(backend, 20*time.Second) == nil {
-			serveGuard(guard, backend, allowed)
+			serveGuard(guard, backend, allowed, open)
 		}
 	}()
 	return cmd.Wait()
@@ -412,7 +464,8 @@ func cmdWorker(llamaDir, listen, devices, allow string, threads int, cache bool)
 
 // announce tells whoever started the worker how the host can reach it. It
 // returns the devices the worker lends, or nil when no other machine can use it.
-func announce(llamaDir, listen, devices string, allowed []net.IP) []string {
+// secret is the worker's secret in hex, or "" without -secret.
+func announce(llamaDir, listen, devices string, allowed []net.IP, secret string) []string {
 	host, port, _ := net.SplitHostPort(listen)
 	ip := net.ParseIP(host)
 	addrs := lanAddrs()
@@ -424,15 +477,19 @@ func announce(llamaDir, listen, devices string, allowed []net.IP) []string {
 		}
 		return nil
 	}
-	if allowed == nil {
+	if allowed == nil && secret == "" {
 		fmt.Fprintln(os.Stderr, "WARNING: llama.cpp's rpc-server has no password. Anyone who can reach",
-			listen, "can use this machine. Only do this on a network you trust, or pass -allow with your host's address.")
-	} else {
+			listen, "can use this machine. Only do this on a network you trust, or pass -secret to encrypt the link, or -allow with your host's address.")
+	}
+	if allowed != nil {
 		names := make([]string, len(allowed))
 		for i, a := range allowed {
 			names[i] = a.String()
 		}
 		fmt.Printf("Only this machine and %s can connect to this worker.\n", strings.Join(names, ", "))
+	}
+	if secret != "" {
+		fmt.Println("The link to this worker is encrypted, and only a host with its secret can use it.")
 	}
 
 	devs := strings.Split(devices, ",")
@@ -447,19 +504,23 @@ func announce(llamaDir, listen, devices string, allowed []net.IP) []string {
 	if guessed {
 		shown = net.JoinHostPort(addrs[0], port)
 	}
-	fmt.Printf("`llmpool init` on the host looks for this worker on the network. To add it by hand, put this in \"workers\" in llmpool.json:\n  %s\n", workerEntry(hostName(), shown, devs))
+	fmt.Printf("`llmpool init` on the host looks for this worker on the network. To add it by hand, put this in \"workers\" in llmpool.json:\n  %s\n", workerEntry(hostName(), shown, devs, secret, false))
 	if guessed && len(addrs) > 1 {
 		fmt.Printf("This machine has more than one address. If the host cannot connect, use %s in that line instead.\n", strings.Join(addrs[1:], " or "))
 	}
 	return devs
 }
 
-func workerEntry(name, addr string, devices []string) string {
+// workerEntry is the line for "workers" in llmpool.json. locked is for the
+// answer to a network search, which says a secret is needed but never what it is.
+func workerEntry(name, addr string, devices []string, secret string, locked bool) string {
 	entry, _ := json.Marshal(struct {
 		Name    string   `json:"name"`
 		Addr    string   `json:"addr"`
 		Devices []string `json:"devices"`
-	}{name, addr, devices})
+		Secret  string   `json:"secret,omitempty"`
+		Locked  bool     `json:"locked,omitempty"`
+	}{name, addr, devices, secret, locked})
 	return string(entry)
 }
 

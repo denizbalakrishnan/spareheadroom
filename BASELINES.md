@@ -253,6 +253,26 @@ Against the dense 27B on the PC alone (0.13 tok/s, prompt 2.5 to 3.8 tok/s, firs
 
 What it means for llmpool (inferred): the processor tier hurts a dense model because every token reads every overflow layer. With experts in RAM, a token reads about 3% of them. That is the report's second lever, and it holds even when the experts do not fit in RAM and Windows pages them. If llmpool runs such models, pass `--cpu-moe` on a small card rather than relying on the fitter, which keeps 1 GB free and moves dense weights to the processor first (about a quarter slower here). Leave `--moe-cache-mib` off on a 4 GB card. How this model runs on the pair, and how it behaves over a long conversation that touches more of the experts, was not tested.
 
+**Two fixes, checked on the PC alone** (2026-11-29, a later session). Same PC, same programs open, llama.cpp b12774. The Mac was not reachable, so nothing in this note ran on the pair.
+
+*Mixture-of-experts models through llmpool.* For such a model `llama-fit-params` answers with a list of tensor overrides (`-ot`) as well as `-ngl`: which layers keep their experts in the host's RAM. llmpool read only `-ngl` and `-ts`, so it would have started llama-server with 24 whole layers of Qwen3.6-35B-A3B on the GTX 1650, experts included. llama.cpp's own estimate for those arguments (`llama-fit-params -fit off -ngl 24 -fitp on`) is 9,766 MiB on a card with 3,296 MiB free, so the model could not have loaded through llmpool. llmpool now passes the list on. Method: `llmpool start` with only `model` set, then `llmpool bench -max-tokens 120` (its usual prompt, unseeded, prompt cache off): one uncounted warm-up run, then sets of 5. The file was still in Windows' file cache, so the loads of 10 to 12 s are warm loads.
+
+| Setting | Split | Generation | Prompt reading | First token | Card memory in use (all programs) |
+|---|---|---|---|---|---|
+| llmpool's defaults (1,024 MiB kept spare on the card; `-ub 128` chosen) | 30 of 41 layers on the card, with the experts of 28 of them in RAM; the other 11 layers wholly in RAM | 16.57 tok/s median (15.57 to 16.73); 16.16 (14.48 to 17.16) in a second set | 47 to 57 tok/s | 2.3 to 2.4 s median | 3.1 GB |
+| The same with `"margin_mib": { "CUDA0": 400 }` | all 41 layers on the card, with the experts of 38 in RAM | 21.06 tok/s median (20.12 to 21.27) | 39 to 60 tok/s | 2.3 s median | 3.7 GB, 276 MiB free |
+
+The second row matches the earlier session's `--cpu-moe` run (20.27). So the gap between `--cpu-moe` and llama.cpp's fitter in the note above came from the spare memory, not from where the fitter puts experts: given the same room, the fitter keeps the other weights on the card and the experts in RAM, as `--cpu-moe` does. llmpool keeps its 1,024 MiB default, because this card also drives the display and 276 MiB free leaves nothing for other programs. At the end of every set the PC had 150 to 180 MB of RAM available and was paging, as in the earlier session's runs.
+
+*An encrypted link to a worker.* `llmpool worker -secret` with the worker's `"secret"` in the host's settings, host and worker on the same PC. Qwen3-1.7B Q4_0 was split 9 layers on the GTX 1650 and 20 on the worker's processor (the card's margin set high to force the split). `llmpool bench -max-tokens 120`, one uncounted warm-up run, then the runs shown.
+
+| Link | Generation | First token |
+|---|---|---|
+| Plain worker, as before | 44.32 tok/s median (43.96 to 44.68), 5 runs | 1.32 s median |
+| Through llmpool's TLS tunnel on the host and the worker's guard | 44.59 tok/s median (41.73 to 45.09), 5 runs; 44.70 (44.31 to 45.31) in a second set of 3 | 1.31 s and 1.30 s median |
+
+No difference beyond the spread. The worker accepted about 126 connections from llama.cpp while the pool was planned and loaded and none while it generated, so the link's handshakes fall on planning and loading. Over Wi-Fi each handshake costs extra round trips; how much longer that makes a plan was not measured. A wrong secret stopped `plan` with "the worker closed the link, most likely because "secret" in llmpool.json is not the one it printed", and a host with no secret was told to paste the worker's line. On one machine this measures what the tunnel costs in processing, not on a network: the link between two machines is untested.
+
 **Mac alone, graphics memory + RAM, on battery** (2026-11-19). MacBook Pro, Apple M5, 16 GB, macOS 26.6.2, Low Power Mode off, battery 61% falling to 40%. Driven from the PC over SSH. Split chosen by llama.cpp's fitter: 43 layers on Metal, 23 in RAM. Metal reported 12.1 GB free before loading.
 
 The server's own timers gave 0.08, 0.07 and 0.07 tok/s (80 tokens in 974 s, 1,144 s and 1,155 s). The three runs took 3,401 s in total.

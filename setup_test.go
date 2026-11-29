@@ -192,8 +192,18 @@ func TestInstallRefusals(t *testing.T) {
 }
 
 func TestWorkerEntry(t *testing.T) {
-	got := workerEntry("mac", "192.168.1.20:50052", []string{"MTL0"})
-	if want := `{"name":"mac","addr":"192.168.1.20:50052","devices":["MTL0"]}`; got != want {
-		t.Errorf("workerEntry = %s, want %s", got, want)
+	const secret = "00112233445566778899aabbccddeeff"
+	for _, c := range []struct {
+		secret string
+		locked bool
+		want   string
+	}{
+		{"", false, `{"name":"mac","addr":"192.168.1.20:50052","devices":["MTL0"]}`},
+		{secret, false, `{"name":"mac","addr":"192.168.1.20:50052","devices":["MTL0"],"secret":"` + secret + `"}`},
+		{"", true, `{"name":"mac","addr":"192.168.1.20:50052","devices":["MTL0"],"locked":true}`},
+	} {
+		if got := workerEntry("mac", "192.168.1.20:50052", []string{"MTL0"}, c.secret, c.locked); got != c.want {
+			t.Errorf("workerEntry = %s, want %s", got, c.want)
+		}
 	}
 }

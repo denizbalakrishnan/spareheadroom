@@ -17,15 +17,18 @@ func TestFindWorkers(t *testing.T) {
 		t.Cleanup(func() { conn.Close() })
 		return conn
 	}
-	mac, other := listen(), listen()
-	go answerProbes(mac, workerEntry("mac", "0.0.0.0:50052", []string{"MTL0"}), nil, localMemory)
+	mac, other, locked := listen(), listen(), listen()
+	go answerProbes(mac, workerEntry("mac", "0.0.0.0:50052", []string{"MTL0"}, "", false), nil, localMemory)
 	// An answer is data from the network. It must not be able to mark itself
 	// as a worker the host starts on its own machine.
 	go answerProbes(other, `{"name":"pc","addr":"10.0.0.7:50052","devices":["CUDA0"],"local":true,"threads":9}`, nil, localMemory)
+	// Nor can it hand over a secret: it can only say that one is needed.
+	go answerProbes(locked, `{"name":"locked","addr":"10.0.0.8:50052","devices":["MTL0"],"locked":true,"secret":"00112233445566778899aabbccddeeff"}`, nil, localMemory)
 
-	macAddr, otherAddr := mac.LocalAddr().(*net.UDPAddr), other.LocalAddr().(*net.UDPAddr)
-	got := findWorkers(listen(), []*net.UDPAddr{macAddr, macAddr, otherAddr}, 300*time.Millisecond)
+	macAddr, otherAddr, lockedAddr := mac.LocalAddr().(*net.UDPAddr), other.LocalAddr().(*net.UDPAddr), locked.LocalAddr().(*net.UDPAddr)
+	got := findWorkers(listen(), []*net.UDPAddr{macAddr, macAddr, otherAddr, lockedAddr}, 300*time.Millisecond)
 	want := []Worker{
+		{Name: "locked", Addr: "10.0.0.8:50052", Devices: []string{"MTL0"}, locked: true},
 		{Name: "mac", Addr: "127.0.0.1:50052", Devices: []string{"MTL0"}},
 		{Name: "pc", Addr: "10.0.0.7:50052", Devices: []string{"CUDA0"}},
 	}
@@ -79,7 +82,7 @@ func TestGuardRelays(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer guard.Close()
-	go serveGuard(guard, backend.Addr().String(), []net.IP{net.ParseIP("192.168.1.10")})
+	go serveGuard(guard, backend.Addr().String(), []net.IP{net.ParseIP("192.168.1.10")}, nil)
 
 	c, err := net.Dial("tcp", guard.Addr().String())
 	if err != nil {

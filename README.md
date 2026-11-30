@@ -49,7 +49,7 @@ llmpool ranks the devices: the host's own graphics card first, then each worker'
 
 ## Quick start
 
-**1. Put llmpool on every machine.** Each [release](https://github.com/denizbalakrishnan/llmpool/releases) carries one file per system: Windows, Apple Silicon Mac and Linux. Rename it to `llmpool` (`llmpool.exe` on Windows); on a Mac or Linux also run `chmod +x llmpool`. Until the first release is published, [build it from source](#build-from-source), which is one command.
+**1. Put llmpool on every machine.** Each [release](https://github.com/denizbalakrishnan/llmpool/releases) carries one file per system: Windows, Apple Silicon Mac and Linux. Rename it to `llmpool` (`llmpool.exe` on Windows); on a Mac or Linux also run `chmod +x llmpool`. The files are not signed: Windows may ask before the first run, and a Mac needs `xattr -d com.apple.quarantine llmpool` once if the file came through a browser. Or [build it from source](#build-from-source), which is one command.
 
 **2. Let it fetch llama.cpp.** On every machine:
 

@@ -14,6 +14,10 @@ Method: `llmpool bench`, 3 runs unless a row says 5, about 120 prompt tokens (17
 | **Pooled, Q4_0 file (16.1 GB), llmpool's defaults as of 2026-11-21: drafting on, 7 GPU / 41 Mac / 18 PC RAM** | **6.19 tok/s median (5.65 to 6.55), 5 runs** | 29.0 to 31.6 tok/s | 5.5 s median (5.4 to 5.9) | 40 s | PC: server 8.9 GB in RAM, GPU 3.4 of 4 GB (all programs), 0.2 GB available. Mac: 9% of memory free | 5 of 5 runs |
 | Pooled, Q4_0 file, llmpool's defaults as of 2026-11-27: llama.cpp b12774, the Mac's share taken from its real free memory (7 / 43 / 16, then 7 / 42 / 17) | 5.56 tok/s median (4.89 to 6.17) and 5.35 (5.07 to 5.76), 5 runs each | 30.7 to 33.8 tok/s | 5.3 s and 5.4 s median | 48 s | PC: server 10.3 GB in RAM, GPU 3.4 of 4 GB (all programs), 0.2 GB available. Mac: 10 to 14% of memory free | 10 of 10 runs |
 | Pooled, same day and build, the 2026-11-21 defaults (fixed 3 GB spare on the Mac, 7 / 41 / 18) | 6.04 tok/s median (4.65 to 6.27), 5 runs | 29.3 to 31.9 tok/s | 5.6 s median | 46 s | Mac: 13 to 15% of memory free in the seeded runs on this split | 5 of 5 runs |
+| Pooled, Q4_0 file, llmpool's defaults as of 2026-11-30 (commit e51371d, before that day's changes; 7 / 43 / 16) | 5.41 tok/s median (4.95 to 5.78), 5 runs | 25.2 to 31.6 tok/s | 5.9 s median (5.4 to 6.8) | 64 s | PC: server 9.3 GB in RAM, GPU 3.5 of 4 GB (all programs), 0.85 GB available. Mac: on mains, 17% free, swap 2.6 GB | 5 of 5 runs |
+| Pooled, Q4_0 file, llmpool's defaults after the 2026-11-30 changes (`--no-host`, no draft gate; 7 / 46 / 13) | 7.25 tok/s median (5.69 to 7.51), 5 runs. The old defaults on the same split, next load: 5.40 (5.16 to 5.93) | 25.3 to 28.9 tok/s | 6.0 s median (5.9 to 6.9) | 68 s | PC: server 9.9 GB in RAM (7.7 GB private), GPU 3.5 of 4 GB (all programs), 0.56 GB available. Mac: on mains, 14% free | 5 of 5 runs |
+| Pooled, Qwen3.6-35B-A3B UD-Q3_K_XL (16.9 GB, mixture of experts), llmpool's defaults: 14 layers on the card, 27 on the Mac, the experts of 11 in the PC's RAM | 10.54 tok/s median (9.68 to 11.84), 5 runs after one warm-up | 77 to 101 tok/s | 1.4 s median | 252 s the first time, sending the Mac its share | PC: server 10.3 GB, GPU 2.9 GB, 0.2 GB available. Mac: on mains, 19% free | 5 of 5 runs |
+| The same model on the PC alone, in the same session (30 on the card, 11 in RAM, the experts of 28 in RAM) | 16.68 tok/s median (15.58 to 17.04), 5 runs after one warm-up | 52 to 57 tok/s | 2.3 s median | 10 s (file cached) | Server 10.5 GB, GPU 3.2 GB | 5 of 5 runs |
 | Pooled, Q4_0 file, 1 GB less kept spare on the Mac (7 / 45 / 14) | 6.45 tok/s median (6.03 to 6.80), 5 runs; 7.06 in the seeded test | 33.3 to 36.0 tok/s | 4.8 s median | 35 s | PC: server 10.4 GB in RAM, GPU 3.4 of 4 GB, 0.3 GB available. Mac: 4% of memory free | 5 of 5 runs |
 | Pooled, Q3_K_XL file (13.1 GB, lower quality), llmpool's defaults (8 / 50 / 8) | 6.87 tok/s median (6.16 to 7.34), 5 runs | 39.4 to 46.3 tok/s | 3.7 s median | 37 s | PC: server 9.6 GB in RAM, GPU 3.5 of 4 GB, 0.35 GB available. Mac: 9% of memory free | 5 of 5 runs |
 | Pooled, Q3_K_XL file, 1 GB less kept spare on the Mac (8 / 56 / 2) | 10.02 tok/s median (9.58 to 10.64), 5 runs | 51.8 to 65.1 tok/s | 2.6 s median | 41 s | PC: server 10.3 GB in RAM, GPU 3.5 of 4 GB, 0.4 GB available. Mac: 4% of memory free | 5 of 5 runs |
@@ -272,6 +276,111 @@ The second row matches the earlier session's `--cpu-moe` run (20.27). So the gap
 | Through llmpool's TLS tunnel on the host and the worker's guard | 44.59 tok/s median (41.73 to 45.09), 5 runs; 44.70 (44.31 to 45.31) in a second set of 3 | 1.31 s and 1.30 s median |
 
 No difference beyond the spread. The worker accepted about 126 connections from llama.cpp while the pool was planned and loaded and none while it generated, so the link's handshakes fall on planning and loading. Over Wi-Fi each handshake costs extra round trips; how much longer that makes a plan was not measured. A wrong secret stopped `plan` with "the worker closed the link, most likely because "secret" in llmpool.json is not the one it printed", and a host with no secret was told to paste the worker's line. On one machine this measures what the tunnel costs in processing, not on a network: the link between two machines is untested.
+
+**The pair again: what a trip costs, repacked weights, draft depth, a mixture-of-experts model, the encrypted link, long conversations and a lost worker** (2026-11-30). The Mac on the PC's 5 GHz hotspot, on mains and fully charged throughout, with 72 to 84% of its memory free and 0.4 to 2.9 GB of swap before each load; other programs open on both machines, as usual. llama.cpp b12774, llmpool built from commit e51371d on both machines, the Mac's worker started with `-listen` on its hotspot address and `-cache`. 40 loads, all of which completed. Raw outputs, configs, scripts and the session's notes are kept outside the repository, beside those of 2026-11-29.
+
+Method. A seeded client (`pool_bench.py`) instead of `llmpool bench` wherever settings were compared: a fixed prompt, seeds 1 to N, prompt cache off, llama-server's own timers, and its `/metrics` for drafts. A trip through the pool is one check by the full model; trips are counted as generated tokens minus accepted drafts. The Mac's free memory moved between 11.7 and 13.6 GB during the session, which moved llmpool's own split between 41 and 50 Mac layers, so for comparisons the split was pinned with `-ngl` and `-ts` in `server_args`. Each pinned load gave the Mac no more layers than `llmpool plan` gave it just before; once that check refused a load and the pin was lowered.
+
+*Baseline and the worker search.* `llmpool find` on the PC found the Mac in 2.1 s, at its hotspot address. llmpool's defaults then gave 5.41 tok/s (top table), inside the earlier 5.4 to 6.2.
+
+*What a trip costs.* Synthetic acceptance (`--spec-synth-rates 1,...,1`, `--spec-draft-p-min 0`) makes every trip check exactly K + 1 tokens and keep them all. Relay prompt, 3 runs of 240 tokens per depth, one load per depth, depths in mixed order:
+
+| Drafted tokens K (tokens per check) | 1 (2) | 2 (3) | 3 (4) | 4 (5) | 5 (6) | 6 (7) | 7 (8) | 8 (9) |
+|---|---|---|---|---|---|---|---|---|
+| Q4_0, 7 / 41 / 18, ms per trip, median (range) | 410 (398 to 410) | 516 (514 to 538) | 466 (465 to 486) | 540 (524 to 546) | 542 (533 to 551) | 659 (631 to 668) | 702 (693 to 755) | 900 (887 to 908) |
+| Q4_0, 7 / 42 / 17 | 382 (358 to 415) | 471 (468 to 488) | 439 (436 to 457) | | | | | |
+| Q3_K_XL, 6 / 56 / 4 | 266 (261 to 266) | | | 345 (344 to 348) | | | | 575 (559 to 585) |
+
+A straight line through all 24 Q4_0 runs is 261 ms plus 62 ms per checked token. The curve is not a straight line, and the extra cost does not fall as K grows. Three checked tokens cost more than four, on both splits; the 2026-11-29 processor timings show the same thing, and so does this session's (below). Nine cost far more than eight, on both files. On Q3_K_XL, with 4 layers on the processor, a checked token cost 28 ms between 2 and 5 tokens. On Q4_0, between even sizes, it cost 29 ms from 2 to 4, 40 from 4 to 6 and 85 from 6 to 8.
+
+Where the cost is, from timing-only copies of the first 4 and 12 layers of the Q4_0 file (as on 2026-11-29), `llama-bench -p 1..9 -r 10`, two passes in opposite order, one layer = (12-layer copy minus 4-layer copy) / 8, ms per batch:
+
+| Tokens in the batch | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|---|---|---|---|---|---|---|---|---|---|
+| Mac, Metal, one layer | 1.81 | 2.07 | 2.09 | 2.10 | 2.10 | 2.16 | 2.17 | 2.18 | 3.60 |
+| PC processor, 12 threads, one layer | 7.75 | 12.5 | 14.1 | 10.9 | 17.9 | 17.5 | 24.2 | 28.3 | 24.2 |
+| The same with `--no-host` | 6.89 | 8.52 | 9.87 | 9.59 | 12.9 | 15.2 | 15.7 | 17.8 | 19.4 |
+| GTX 1650, the whole 4-layer copy (lookup, 4 layers, output) | 16.2 | 16.9 | 18.6 | 20.5 | 21.7 | 23.7 | 25.5 | 27.8 | 48.9 |
+
+The processor row is noisy: the two passes differ by up to 30% at 2 and 8 tokens, with the PC in use. Copying the two files to the Mac took 132 s for 6.6 GiB, 51 MB/s over the hotspot; the copies were deleted afterwards. A 1-layer copy would not run on the card (it has no attention layer).
+
+What this means (inferred from the two tables): the Mac's 41 layers take about 74 ms for one token and only 11 to 15 ms more for two to eight, so the Mac is not where extra drafted tokens cost. The processor's 18 layers cost about 37 to 53 ms per extra token (by the 2026-11-29 timings and by this session's), and the draft layer and output on the card about 10 ms per drafted token (estimated from the 4-layer copy). Together that is about the 62 ms measured. The PC-only prediction of 37 ms was right about the processor and left out the drafting itself. Above eight tokens both graphics backends switch to slower code: 1.42 ms more per Mac layer and about 21 ms more on the card's four layers. So eight checked tokens, seven drafted, is the ceiling on this hardware.
+
+*`--no-host` on the pool.* Seeded relay prompt, 5 runs of 200 tokens, llmpool's drafting (up to 3 tokens, 50% gate), and a 1,030-token prompt read 3 times. Two back-to-back pairs with the same split in each pair:
+
+| Pair | Split | Default: ms per trip, tok/s (total), prompt | `--no-host`: ms per trip, tok/s (total), prompt |
+|---|---|---|---|
+| 1 | 7 / 42 / 17 | 448.8 (442.5 to 468.9), 6.32, 35.8 tok/s | 403.6 (392.1 to 435.9), 6.81, 29.3 tok/s |
+| 2 (3 h 45 min later) | 7 / 41 / 18 | 498.5 (489.2 to 512.4), 5.76, 32.6 tok/s | 455.0 (448.9 to 476.6), 6.08, 26.6 tok/s |
+
+Each trip 44 to 45 ms shorter, generation 6 to 8% faster (totals: tokens over time across the 5 runs), prompts read 18 to 19% slower. llama-server's private memory went from 5.7 GB to 8.6 to 9.5 GB; the PC had 0.2 to 0.4 GB available either way. The second pair is slower overall than the first because the PC slowed by about 5% over the session as its page file filled, which is also why comparing loads hours apart misled: against a plain load two hours earlier the second `--no-host` load looked only 4% faster. With the code and prose prompts below, the second `--no-host` load gave 7.68 and 3.99 tok/s, against 7.62 and 4.18 on that earlier plain load. llmpool now passes `--no-host` when drafting is on and layers are left on the host's processor. By the timings above, it also makes three-token checks cheap: 9.9 ms per processor layer instead of 14.1.
+
+*Draft depth.* Real drafting with llmpool's 50% gate, thinking off, 3 runs of 200 tokens, on a code rewrite (output close to the input) and on a short story:
+
+| File and split | Depth | Code, tok/s | Prose, tok/s | Code, accepted | Prose, accepted |
+|---|---|---|---|---|---|
+| Q4_0, 7 / 41 / 18 | 3 | 7.62 (7.54 to 7.80) | 4.18 (3.93 to 4.31) | 94% | 52% |
+| | 5 | 9.03 (8.51 to 9.08) | 3.62 (3.33 to 3.87) | | |
+| Q3_K_XL, 6 / 56 / 4 | 3 | 10.15 (9.68 to 10.27) | 4.85 (4.33 to 5.27) | 91% | 49% |
+| | 4 | 11.86 (11.59 to 12.36) | 4.69 (4.66 to 4.70) | 88% | 44% |
+| | 5 | 12.86 (11.42 to 13.31) | 4.54 (4.49 to 4.59) | 84% | 40% |
+| | 7 | 13.15 (12.16 to 14.17) | 4.43 (4.13 to 4.56) | 78% | 36% |
+
+With 4 layers on the processor, five drafted tokens made code 27% faster and prose 6% slower; with 18, code 18% faster and prose 13% slower. Taking code and prose together (geometric mean), five was 9% better than three with 4 layers on the processor and 1% better with 18. llmpool now drafts five when no more than four layers are left on the host's processor and keeps llama.cpp's three otherwise. Between 4 and 18 nothing was measured, and neither was a split with no layers on the processor.
+
+Two things make real drafting slower than the synthetic curve. A rejected draft itself costs little: with every draft rejected (`--spec-synth-rates 0,0,0,0`) a 5-token trip took 349 to 357 ms against 344.5 with every draft kept. But the 50% gate stops drafts at different lengths, and llama.cpp can reuse the previous trip's compute graph only when the length repeats. In the server's own counts, code trips reused it about 45 times in 57, prose trips about 32 times in 105, and prose trips took about 90 ms more than the synthetic line predicts for their size. That a new graph costs extra over the network is an inference from those counts, not something measured directly.
+
+So the gate was tested last (one load each, 1.5 to 3 hours after the gated runs, while the PC slowed by about 5%): `--spec-draft-p-min 0`, which makes every draft its full length.
+
+| File and depth | Code, gate 50% / none | Prose, gate 50% / none | ms per trip, prose, gate / none |
+|---|---|---|---|
+| Q3_K_XL, 6 / 56 / 4, depth 5 | 12.86 / 13.71 (12.69 to 13.77) | 4.54 / 5.80 (5.66 to 5.85) | 425.5 / 355.4 |
+| Q4_0, 7 / 41 / 18, depth 3 | 7.62 / 7.79 (7.56 to 8.11) | 4.18 / 4.47 (4.15 to 4.89) | 448.9 / 478.2 |
+
+On the 13 GB layout prose got 28% faster and its trips 16% shorter, though each checked six tokens: the graph was reused. On the 16 GB layout the trips got longer, as the processor checks more tokens, but prose still gained 7% and code 2%. This file records no test of the 50% gate, adopted on 2026-11-20, against no gate; its only recorded comparison was against 70%. llmpool now drafts without it. The gate and the deeper drafting were each measured against the old settings, not together.
+
+*A mixture-of-experts model on the pair* (top table). `plan` took 14 s and put 27 whole layers on the Mac and 14 on the card, with the experts of 11 of the card's layers in the PC's RAM. llama-server then hands over to the PC once per token, inside layer 26. Commit e51371d's passing of the fitter's `-ot` list worked with a worker present at the first try. The first load, sending the Mac its share over the hotspot, took 252 s from `start` to ready. Pooled, the model generated 37% slower than on the PC alone in the same session and read prompts about 70% faster. With little to read per token, the network's share of each token dominates. A smaller card margin would not keep the Mac in the pool: with 400 MiB the whole model fits the card with its experts in RAM, and llmpool then uses no worker at all (the 21 tok/s of 2026-11-29). `plan` now says that such a model can be faster on the host alone.
+
+*The encrypted link and `-allow` over Wi-Fi.* Q4_0 at 7 / 41 / 18, seeded, 5 runs of 200 tokens each, back to back. With the same seeds, all three loads drafted the same counts in every run.
+
+| Link | `plan` | Load | ms per trip | tok/s |
+|---|---|---|---|---|
+| Plain | 14.6 s | 41 s | 472.4 (464.9 to 499.7) | 5.91 (5.33 to 6.81) |
+| `-secret` | 15.5 s | 47 s | 470.0 (457.2 to 505.7) | 6.02 (5.36 to 6.85) |
+| `-allow` with the PC's hotspot address | 13.6 s | 42 s | 472.1 (469.4 to 481.4) | 6.02 (5.37 to 6.67) |
+
+A wrong secret was refused at once with `the worker closed the link, most likely because "secret" in llmpool.json is not the one it printed`. With no secret, the refusal said the worker offers 0 devices and to paste the line it printed, with its `"secret"`. The Mac ran the worker's side of the link for the first time.
+
+*Long conversations.* One conversation per setting, 5 turns of about 390 new tokens each, Q4_0 at 7 / 41 / 18. With thinking off the model answered in 69 to 83 tokens. With thinking on it was given 400 tokens, and the client sent back only the answer, as most programs do. Time to the first token per turn, and the prompt tokens llama-server actually read:
+
+| Setting | Turns 1 to 5, first token | Tokens read per turn |
+|---|---|---|
+| Checkpoints off (llmpool's default), thinking off | 16.1, 11.9, 11.6, 11.7, 11.7 s | 388, 387, 385, 392, 387 |
+| `--ctx-checkpoints 8`, thinking off | 26.6, 25.3, 26.0, 29.9, 25.5 s | the same |
+| `--ctx-checkpoints 1`, thinking off | 30.1, 25.3, 27.9, 27.0, 27.9 s | the same |
+| Checkpoints off, thinking on | 19.3, 27.1, 38.8, 50.8, 63.7 s | 428, 815, 1,271, 1,663, 2,050 (the whole conversation) |
+| `--ctx-checkpoints 8`, thinking on | 26.8, 37.4, 36.5, 37.4, 34.8 s | 428, 391, 482, 396, 391 |
+| `--ctx-checkpoints 1`, thinking on | 30.1, 33.6, 39.3, 34.1, 34.6 s | the same as with 8 |
+
+The first turn of each set also waited 4 to 6 s while llama-server saved the previous request's state. Without checkpoints a conversation is re-read only when the history sent back differs from what the model produced. Dropping a thinking model's reasoning is enough to cause that. Checkpoints cost about 14 s on every prompt, whether one is kept or eight. llama-server took about three per prompt, each 163 MiB, part of it pulled back from the Mac. Generation was also about 10% slower with them (3.5 to 4.3 tok/s against 4.2 to 4.6 with thinking off). They paid from the third turn of the thinking conversation. No rule llmpool can apply by itself follows from this: whether a program sends back the reasoning cannot be seen from the host. So checkpoints stay off, and the README says when to turn them on.
+
+*A worker that disappears.* With a 600-token answer in progress, the Mac's `ggml-rpc-server` was killed (`pkill -9`; the Mac itself was left alone). The `llmpool worker` around it then exited with "signal: killed". llama-server on the PC ended within about 3 s. The last lines of its log were `recv returned 0 (peer closed?)` and `Remote RPC server crashed or returned malformed response`. The program asking saw only its connection reset. `llmpool status` showed "NOT RUNNING" and the address not answering; the build with this session's change adds that a worker stopped answering and what to do, and `llmpool bench` says the same. `llmpool stop` cleaned up, and nothing was left running. After the worker was started again, `plan` and a fresh `start` were ready in 47 s, with the Mac back at 13.0 GB free, and two bench runs gave 5.27 and 4.25 tok/s. A worker that goes to sleep was not tried.
+
+Also seen: the first request after a load on a freshly started worker can wait about a minute while Metal prepares its programs for quantisation types it has not used since it started (66 s before the first token of the first Q3_K_XL request; normal from the second).
+
+*The new defaults as one set* (over 40 minutes). Plain configs, no `server_args`, the split as llmpool chose it, back to back: the build from e51371d (A: 50% gate, depth 3, no `--no-host`) against this session's build (B). Each load: `llmpool bench -n 5 -max-tokens 80`, then the code and prose prompts (3 runs of 200 tokens, thinking off), then the 1,030-token prompt. The arguments were read from the running llama-server's command line. The Mac was on mains with 80 to 83% free before each load and 8 to 14% after.
+
+| Load | Split | Drafting arguments | Bench, tok/s | Code, tok/s | Prose, tok/s | Long prompt, tok/s |
+|---|---|---|---|---|---|---|
+| Q4_0, A | 7 / 48 / 11 | gate 0.5, depth 3 | 5.88 (5.56 to 6.51) | 9.58 (9.53 to 9.82), 365 ms/trip | 4.18 (3.57 to 4.41), 465 ms/trip | 38.6, 39.4 |
+| Q4_0, B | 7 / 46 / 13 | gate 0, depth 3, `--no-host` | 7.25 (5.69 to 7.51) | 10.26 (10.18 to 10.64), 346 ms/trip | 5.40 (5.28 to 5.61), 359 ms/trip | 31.0, 30.9 |
+| Q4_0, A again | 7 / 46 / 13 | gate 0.5, depth 3 | 5.40 (5.16 to 5.93) | 8.17 (8.01 to 8.20), 441 ms/trip | 4.12 (3.80 to 4.44), 465 ms/trip | 36.8, 37.7 |
+| Q3_K_XL, A | 8 / 57 / 1 | gate 0.5, depth 3 | 7.20 (6.26 to 8.29) | 12.22 (12.11 to 12.33), 283 ms/trip | 5.08 (4.86 to 5.20), 358 ms/trip | 55.6 |
+| Q3_K_XL, B | 8 / 58 / 0 | gate 0, depth 5 | 9.41 (9.18 to 11.03) | 17.82 (17.71 to 17.90), 267 ms/trip | 7.89 (7.17 to 8.52), 269 ms/trip | 96.3 |
+
+Medians with ranges, 5 runs for the bench and 3 for code and prose. On Q4_0 the second A had B's split. Against it, B was 34% faster on the bench, 26% on code and 31% on prose, and read the long prompt 17% slower. That slower reading is `--no-host`'s cost, as measured earlier. On Q3_K_XL llmpool gave B one more Mac layer than A, which left nothing on the processor and so no `--no-host`. B was 31% faster on the bench, 46% on code and 55% on prose. Its faster prompt reading is more likely that split than the drafting. llama-server kept 7.7 GB of its own memory in the Q4_0 B load against 5.6 GB in A, and the PC had 0.56 GB available. This is one set per arm, in one session.
+
+Not tested in this session: `--no-host` together with drafts of five (llmpool chooses that pair only with one to four layers on the processor), drafts deeper than three on the Q4_0 file with `--no-host`, a worker that sleeps, the Mac as host, and anything on a cable.
 
 **Mac alone, graphics memory + RAM, on battery** (2026-11-19). MacBook Pro, Apple M5, 16 GB, macOS 26.6.2, Low Power Mode off, battery 61% falling to 40%. Driven from the PC over SSH. Split chosen by llama.cpp's fitter: 43 layers on Metal, 23 in RAM. Metal reported 12.1 GB free before loading.
 

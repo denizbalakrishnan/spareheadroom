@@ -24,9 +24,9 @@ One model, Qwen3.8-27B at Q4 quality, a 16 GB file. Neither machine can hold it 
 |---|---|---|
 | Windows PC alone (Ryzen 5 5600X, 16 GB RAM, GTX 1650 4 GB) | 0.13 tokens per second | 51 s |
 | MacBook Pro alone (M5, 16 GB) | 0.07 tokens per second | 44 s |
-| **Both, pooled with llmpool over Wi-Fi** | **about 6 tokens per second** | **5.5 s** |
+| **Both, pooled with llmpool over Wi-Fi** | **about 5.5 tokens per second** | **5.5 s** |
 
-The pooled figure is the middle of four benchmark sets on two days, which ranged from 5.4 to 6.2. That is one pair of machines and short tests, with other programs open on both. The single-machine rows used a slightly larger file of the same model. Every figure, the method and the things that went wrong are in [BASELINES.md](BASELINES.md).
+The pooled figure is the middle of five benchmark sets on three days, which ranged from 5.4 to 6.2, all with older settings. With the current settings, described below, one set on 2026-11-30 gave 7.25 tokens per second, where the older settings on the same split gave 5.40 in the next set. That is one pair of machines and short tests, with other programs open on both. The single-machine rows used a slightly larger file of the same model. Every figure, the method and the things that went wrong are in [BASELINES.md](BASELINES.md).
 
 ## How it works
 
@@ -152,12 +152,14 @@ Open the chat page in a browser, or point any OpenAI-style program at the API ad
 
 These are chosen at `start`, from measurements on the test pair:
 
-- **Drafting.** If the model file carries its own draft layer, llama-server guesses up to three tokens ahead and the full model checks them in one trip through the pool. This was the largest gain: 3.6 to 5.6 tokens per second. It needs about 1.3 GB more RAM on the host.
+- **Drafting.** If the model file carries its own draft layer, llama-server guesses three tokens ahead and the full model checks them in one trip through the pool. This was the largest gain: 3.6 to 5.6 tokens per second. It needs about 1.3 GB more RAM on the host. It always guesses the full number, however unsure it is. When the number changes from one trip to the next, llama.cpp cannot reuse its plan for the trip, and on the pool that cost more than the extra checks: against stopping at guesses it was less than 50% sure of, prose was 7 to 28% faster and code 2 to 7%.
+- **Drafting further when checking is cheap.** Each guessed token is checked by every layer, and layers on the host's processor are where that costs most: about 62 ms per extra token with 18 of them there, about 28 ms with 4. So when no more than four layers are left on the host's processor, llmpool lets llama-server guess five tokens instead of three. With the 13 GB file that made code 27% faster and prose 6% slower; with the 16 GB file and 18 layers on the processor, prose lost 13%, so three stays there. Both were measured with the 50% cut-off llmpool used before. Nine tokens in one check cost far more than eight on both graphics backends, so depths beyond seven do not pay on this hardware.
 - **Batch threads.** Work on several tokens at once uses every logical processor on the host. Worth 9% with drafting.
+- **Repacked weights on the host's processor.** With a graphics card present, llama.cpp leaves the processor's share of the model in a layout that is slow for small batches. When drafting is on and layers are left on the host's processor, llmpool passes `--no-host`, which lets llama.cpp repack them. In two back-to-back comparisons each trip through the pool took 44 to 45 ms less (about 10%) and generation was 6 to 8% faster. Prompts are read about 18% slower, and the server keeps about 2.9 GB more of its own memory. Setting your own `--spec-type` in `server_args` leaves both drafting and this to you.
 - **A smaller processing batch when it helps.** If layers are left on the host's processor, llmpool tries a batch of 128 and keeps it when that moves layers onto faster devices. Long prompts are then read up to 16% slower.
-- **Context checkpoints off in a pool.** llama-server's snapshots of its working memory would cross the network on every prompt: minutes on slow Wi-Fi. On a fast link, `"--ctx-checkpoints", "8"` in `server_args` is worth it once conversations pass roughly 300 tokens.
+- **Context checkpoints off in a pool.** llama-server's snapshots of its working memory cross the network: on the test pair's 5 GHz link every prompt took about 14 s longer with them, one or eight, and generation was about 10% slower. Without them a conversation is still not read again as long as the program sends back what the model wrote. A thinking model's reasoning is the usual exception: most programs drop it from the history, and then every turn reads the whole conversation again. In a five-turn chat of about 400 tokens per turn, the wait for the first word grew from 19 s to 64 s without checkpoints and stayed near 35 s with `"--ctx-checkpoints", "1"` in `server_args`, which paid from the third turn.
 - **A Mac's share from its real free memory.** Metal reports the same free figure whatever else the Mac is running. llmpool asks the Mac itself, lends more when it is idle and less when it is busy, and waits for memory to come back between the steps that use it.
-- **Mixture-of-experts models.** In such a model most of the file is experts, and each token reads only a few of them. llama.cpp's fitter keeps the experts of the layers that do not fit in the host's RAM, and llmpool passes that placement on. Qwen3.6-35B-A3B, a 16.9 GB file, ran at about 16.5 tokens per second on the test PC alone. With `"margin_mib": { "CUDA0": 400 }` it ran at 21, with the 4 GB card almost full.
+- **Mixture-of-experts models.** In such a model most of the file is experts, and each token reads only a few of them. llama.cpp's fitter keeps the experts of the layers that do not fit in the host's RAM, and llmpool passes that placement on. Qwen3.6-35B-A3B, a 16.9 GB file, ran at about 16.5 tokens per second on the test PC alone. With `"margin_mib": { "CUDA0": 400 }` it ran at 21, with the 4 GB card almost full. Pooled with the Mac it generated at 10.5 tokens per second, because each token's trip over Wi-Fi costs more than the few experts it saves reading, though it read prompts faster (77 to 101 tokens per second against 52 to 57). `plan` says so when it spreads such a model over workers; a copy of `llmpool.json` with no workers runs it on the host alone.
 
 What decides the rest is how many layers end up on the host's processor, the slowest place for them. Each one moved to a graphics device was worth about 4%. A smaller model file, or more free graphics memory, is what moves them.
 
@@ -165,7 +167,7 @@ One setting is left to you because it depends on how the pool is used. llama-ser
 
 ## Status
 
-Early. As of 2026-11-29:
+Early. As of 2026-11-30:
 
 | Works and is tested | Not tested yet |
 |---|---|
@@ -173,25 +175,26 @@ Early. As of 2026-11-29:
 | Apple Silicon Mac as a worker (macOS 26), over Wi-Fi | More than two machines |
 | Apple Silicon Mac on its own | Linux |
 | A worker on the same PC | A wired link between machines |
-| Chat page and OpenAI-style API on Windows | Long conversations and agent jobs on the pool |
+| Chat page and OpenAI-style API on Windows | Agent jobs on the pool |
 | `setup` on Windows (processor-only and NVIDIA downloads) and on a Mac | `setup` on Linux |
 | `init` and `find` on a Windows host finding a Mac worker over Wi-Fi, and the line the worker prints for the host | The worker search across a firewall |
 | `-allow` between the two test machines: the pool ran through it at the same speed | `-allow` turning away a third machine on a real network (covered by a test on one machine) |
-| Two conversations taking turns on the pool | A mixture-of-experts model on the pool |
-| A mixture-of-experts model on a Windows host alone, its experts in RAM | `-secret` between two machines, over Wi-Fi, and on a Mac |
-| `-secret` between a host and a worker on the same PC: same speed, wrong or missing secret refused | |
+| `-secret` between the two test machines over Wi-Fi: same speed, wrong or missing secret refused with a message | A worker that goes to sleep |
+| Two conversations taking turns on the pool, and one five-turn conversation past 2,000 tokens | |
+| A mixture-of-experts model on a Windows host alone, its experts in RAM, and on the pool (slower there) | |
+| A worker that stops mid-answer: `status` and `bench` say so, and `stop` then `start` recover | |
 
 ## Limits
 
-- **A worker without `-secret` trusts its network.** llama.cpp's `rpc-server` has no password and its own documentation calls it fragile. With `-secret`, llmpool puts TLS 1.3 at both ends of the link and each side proves it knows the worker's secret over that very session, so llama.cpp only ever talks to llmpool on its own machine. That has been run on one PC, where it cost no speed that could be measured; it has not yet crossed a real network. `-allow` narrows who can connect to the addresses you name and encrypts nothing; on the test pair it too cost no measurable speed. Without either, run workers only on a network you trust.
+- **A worker without `-secret` trusts its network.** llama.cpp's `rpc-server` has no password and its own documentation calls it fragile. With `-secret`, llmpool puts TLS 1.3 at both ends of the link and each side proves it knows the worker's secret over that very session, so llama.cpp only ever talks to llmpool on its own machine. Between the test PC and the Mac over Wi-Fi it cost no generation speed that could be measured; planning took about 1 s longer and loading about 6 s, for the handshakes. `-allow` narrows who can connect to the addresses you name and encrypts nothing; on the test pair it too cost no measurable speed. Without either, run workers only on a network you trust.
 - **A Mac's memory is the thing to watch.** A Mac's graphics memory is its RAM, and Metal reports about three quarters of it as free whatever else is running. With 1 GB spare by that figure, a 16 GB MacBook ran out of memory and slowed the whole pool. On 2026-11-21 the test MacBook froze and restarted itself while a pool was being reloaded, after hours of tests with its memory nearly full. The cause is not established. llmpool now asks a Mac worker how much memory it really has, leaves it about 2 GB, waits for memory to come back before each step that uses it, and refuses to load if it does not. Eleven loads in a row ran that way on 2026-11-27 without trouble. A `margin_mib` you set for a Mac replaces the first of those protections, so set one only on a Mac you are not using for anything else.
 - **Layers left on the host's processor are the slow part.** `plan` warns when layers fit on no device. A smaller model file or more graphics memory is the fix.
 - **Thinking models.** A reasoning model can spend thousands of tokens thinking before it answers. At pooled speeds that is minutes. Limit it with `server_args`.
-- **Drafting's memory is not planned for.** llama.cpp's fitter does not count it. The default margins covered it in our tests, and on a Mac llmpool allows 0.75 GB for it; a small `margin_mib` on a graphics card may not.
+- **Drafting's memory is not planned for.** llama.cpp's fitter does not count it. The default margins covered it in our tests, and on a Mac llmpool allows 0.75 GB for it; a small `margin_mib` on a graphics card may not. With layers on the host's processor, drafting also brings `--no-host`, whose repacked copy of those layers took about 2.9 GB more of the host's RAM: the test PC ran with 0.2 to 0.4 GB available.
 - **The first load is slow.** The host sends each worker its share of the model: 25 minutes for 10 GB over slow Wi-Fi. With `-cache`, later loads read that share from the worker's own disk and took under a minute.
 - **Every machine needs the same llama.cpp build.** `llmpool setup` takes care of that; a hand-installed copy must match (`llmpool version` shows the build).
 - Workers are started by hand on each machine, and `bench` cannot see memory on other machines.
-- **A worker that disappears is not handled.** llama.cpp's RPC code ends the server when a worker's connection breaks, and llmpool neither notices nor plans again without that worker; `llmpool status` then shows the server as not running. A worker that goes to sleep has not been tested.
+- **A worker that disappears ends the pool.** llama.cpp's RPC code ends the server as soon as a worker stops answering: on the test pair, within 3 s, with the answer in progress cut off. llmpool does not plan again without that worker. `llmpool status` and `llmpool bench` say what happened and what to do: start the worker again, then `llmpool stop` and `llmpool start`. A worker that goes to sleep has not been tested.
 
 ## Build from source
 

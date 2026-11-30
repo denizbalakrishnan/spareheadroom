@@ -184,6 +184,9 @@ func cmdBench(runs, maxTokens int, asJSON bool) error {
 	}
 	fmt.Println("note: memory on other machines is not visible from here; measure it there.")
 	if res.Completed < runs {
+		if why := st.lostWorker(); why != "" {
+			return fmt.Errorf("%d of %d runs failed. %s", runs-res.Completed, runs, why)
+		}
 		return fmt.Errorf("%d of %d runs failed", runs-res.Completed, runs)
 	}
 	return nil

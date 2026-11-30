@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -232,6 +233,9 @@ func printPlan(cfg *Config, devs []Device, p Plan) {
 	if p.CPUExperts > 0 {
 		fmt.Printf("  %-18s %3d layers' experts, from RAM. Each token reads only a few experts, so these cost far less than whole layers.\n", "this machine's CPU", p.CPUExperts)
 	}
+	if note := moeAdvice(p); note != "" {
+		fmt.Println("  " + note)
+	}
 	if p.Saved > 0 {
 		fmt.Printf("  A smaller processing batch (-ub %s) made room for %d more layers on the devices above. Long prompts are read a little slower.\n", smallBatch, p.Saved)
 	}
@@ -242,6 +246,24 @@ func printPlan(cfg *Config, devs []Device, p Plan) {
 func spillAdvice(fileBytes int64, hostLayers, total int) string {
 	gb := float64(fileBytes) * float64(hostLayers) / float64(total) / 1e9
 	return fmt.Sprintf("About %.1f GB of the model fits on no device. A model file about that much smaller would leave nothing on the processor, and a smaller \"ctx\" makes some room too. `llmpool plan` shows the result of either without loading the model.", gb)
+}
+
+// moeAdvice is for a mixture-of-experts model spread over workers. Such a model
+// reads little per token, so the trip over the network can cost more than the
+// layers it moves: Qwen3.6-35B-A3B generated at 10.5 tokens per second on the
+// test pair and 16.7 on the PC alone (2026-11-30), though the pair read
+// prompts faster.
+func moeAdvice(p Plan) string {
+	if p.CPUExperts == 0 {
+		return ""
+	}
+	for i, d := range p.Devices {
+		// A worker's device can be in the plan with no layers on it.
+		if strings.Contains(d.Label, "/") && i < len(p.Layers) && p.Layers[i] > 0 {
+			return "A mixture-of-experts model can generate faster on this machine alone, where no token waits on the network, though it then reads prompts more slowly. A copy of llmpool.json with no workers tries that."
+		}
+	}
+	return ""
 }
 
 // apiURL is where this machine can reach the server it started.
@@ -264,12 +286,39 @@ func refuseIfRunning() error {
 // own draft layer. Drafting is for one request at a time: with several slots it
 // costs more memory and the pool produces more without it. A --spec-type in
 // server_args replaces this choice, because llama-server ignores a second one.
-func draftArgs(cfg *Config) []string {
+func draftArgs(cfg *Config, p Plan) []string {
 	n, _, _ := metaUint(cfg.Model, ".nextn_predict_layers")
 	if n == 0 || cfg.Parallel > 1 || slices.Contains(cfg.ServerArgs, "--spec-type") {
 		return nil
 	}
-	return []string{"--spec-type", "draft-mtp", "--spec-draft-p-min", "0.5"}
+	// No confidence gate: drafts of one length let llama.cpp reuse the previous
+	// trip's compute graph, which a pool needs more than it needs fewer checks.
+	// Against a 50% gate on the test pair: prose 7 to 28% faster, code 2 to 7%
+	// (2026-11-30).
+	args := []string{"--spec-type", "draft-mtp", "--spec-draft-p-min", "0"}
+	// Each extra drafted token is checked by every layer, and the host's processor
+	// is where that costs most. Drafting 5 instead of llama.cpp's 3, on the test
+	// pair: with 4 layers on the processor, code 27% faster and prose 6% slower;
+	// with 18 there, code 18% faster and prose 13% slower (2026-11-30).
+	if p.HostLayers() <= deepDraftHostLayers {
+		args = append(args, "--spec-draft-n-max", "5")
+	}
+	return args
+}
+
+const deepDraftHostLayers = 4
+
+// noHostArgs lets llama.cpp repack the weights of the layers on this machine's
+// processor into its faster layout, which it skips when a graphics card is
+// present. Drafting checks several tokens per trip, and that is what the repack
+// speeds up: on the test pair, with 17 layers on the processor, each trip took
+// 404 ms instead of 449 and generation was 8% faster, but prompts were read 18%
+// slower and the server kept 2.9 GB more of its own memory (2026-11-30).
+func noHostArgs(cfg *Config, p Plan, drafting bool) []string {
+	if !drafting || p.HostLayers() == 0 || slices.Contains(cfg.ServerArgs, "--no-host") {
+		return nil
+	}
+	return []string{"--no-host"}
 }
 
 func cmdStart(cfg *Config) error {
@@ -299,10 +348,12 @@ func cmdStart(cfg *Config) error {
 	if runtime.GOOS != "darwin" {
 		args = append(args, "-tb", strconv.Itoa(runtime.NumCPU()))
 	}
-	if d := draftArgs(cfg); d != nil {
+	d := draftArgs(cfg, plan)
+	if d != nil {
 		args = append(args, d...)
 		fmt.Println("This model file has a draft layer: speculative decoding is on.")
 	}
+	args = append(args, noHostArgs(cfg, plan, d != nil)...)
 	args = append(args, cfg.ServerArgs...)
 	if err := cfg.waitForMemory(); err != nil {
 		stopAll(st)
@@ -368,6 +419,9 @@ func cmdStatus() error {
 			fmt.Printf("  %-18s NOT RUNNING; see %s\n", p.Name, p.Log)
 		}
 	}
+	if why := st.lostWorker(); why != "" {
+		fmt.Println("  " + why)
+	}
 	client := &http.Client{Timeout: 2 * time.Second}
 	resp, err := client.Get(st.URL + "/health")
 	if err != nil {
@@ -381,6 +435,39 @@ func cmdStatus() error {
 		fmt.Printf("  %s is still loading\n", st.URL)
 	}
 	return nil
+}
+
+// rpcGaveUp is what llama.cpp's RPC client prints before it ends llama-server,
+// which it does as soon as a worker stops answering.
+const rpcGaveUp = "Remote RPC server crashed or returned malformed response"
+
+// lostWorker explains a pool that stopped because a worker went away, or
+// returns "" if llama-server is running or ended for another reason.
+func (s *State) lostWorker() string {
+	for _, p := range s.Procs {
+		if p.Name != "llama-server" || alive(p) {
+			continue
+		}
+		if logTailHas(p.Log, rpcGaveUp) {
+			return "llama-server stopped because a worker stopped answering. Start `llmpool worker` again on any helper machine where it is no longer running, then run `llmpool stop` and `llmpool start`."
+		}
+	}
+	return ""
+}
+
+// logTailHas reports whether text appears in the last 64 KiB of a log.
+func logTailHas(path, text string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	const window = 64 << 10
+	if info, err := f.Stat(); err == nil && info.Size() > window {
+		f.Seek(-window, io.SeekEnd)
+	}
+	tail, _ := io.ReadAll(f)
+	return strings.Contains(string(tail), text)
 }
 
 // cmdWorker runs rpc-server in the foreground on a helper machine. Ctrl+C stops it.

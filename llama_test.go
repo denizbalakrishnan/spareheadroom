@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -206,15 +207,40 @@ func TestBlockCount(t *testing.T) {
 	}
 
 	// A file with a draft layer switches speculative decoding on, unless the
-	// config already says what to do about it.
-	if got := draftArgs(&Config{Model: path}); len(got) == 0 || got[1] != "draft-mtp" {
-		t.Errorf("draftArgs = %v; want draft-mtp switched on", got)
+	// config already says what to do about it. It drafts further when few
+	// layers are left on the host's processor.
+	q40 := Plan{Total: 66, Layers: []int{7, 41}}  // 18 on the processor
+	q3 := Plan{Total: 66, Layers: []int{6, 56}}   // 4
+	fits := Plan{Total: 66, Layers: []int{6, 60}} // none
+	got := draftArgs(&Config{Model: path}, q40)
+	if len(got) == 0 || got[1] != "draft-mtp" || slices.Contains(got, "--spec-draft-n-max") {
+		t.Errorf("draftArgs with 18 layers on the processor = %v; want draft-mtp at llama.cpp's own depth", got)
 	}
-	if got := draftArgs(&Config{Model: path, ServerArgs: []string{"--spec-type", "none"}}); got != nil {
+	for _, p := range []Plan{q3, fits} {
+		if got := strings.Join(draftArgs(&Config{Model: path}, p), " "); !strings.HasSuffix(got, "--spec-draft-n-max 5") {
+			t.Errorf("draftArgs with %d layers on the processor = %q; want a depth of 5", p.HostLayers(), got)
+		}
+	}
+	if got := draftArgs(&Config{Model: path, ServerArgs: []string{"--spec-type", "none"}}, q3); got != nil {
 		t.Errorf("draftArgs with --spec-type in server_args = %v; want nil", got)
 	}
-	if got := draftArgs(&Config{Model: path, Parallel: 4}); got != nil {
+	if got := draftArgs(&Config{Model: path, Parallel: 4}, q3); got != nil {
 		t.Errorf("draftArgs with parallel 4 = %v; want nil", got)
+	}
+
+	// --no-host only where it was measured to help: drafting, with layers on the processor.
+	cfg := &Config{Model: path}
+	if got := noHostArgs(cfg, q40, true); !reflect.DeepEqual(got, []string{"--no-host"}) {
+		t.Errorf("noHostArgs with drafting and processor layers = %v; want --no-host", got)
+	}
+	if got := noHostArgs(cfg, fits, true); got != nil {
+		t.Errorf("noHostArgs with nothing on the processor = %v; want nil", got)
+	}
+	if got := noHostArgs(cfg, q40, false); got != nil {
+		t.Errorf("noHostArgs without drafting = %v; want nil", got)
+	}
+	if got := noHostArgs(&Config{Model: path, ServerArgs: []string{"--no-host"}}, q40, true); got != nil {
+		t.Errorf("noHostArgs with --no-host already in server_args = %v; want nil", got)
 	}
 }
 
@@ -294,6 +320,49 @@ func TestSpillAdvice(t *testing.T) {
 	// 18 of 66 layers of a 16.1 GB file: the split the test pair got on 2026-11-21.
 	if got := spillAdvice(16_100_000_000, 18, 66); !strings.Contains(got, "4.4 GB") {
 		t.Errorf("spillAdvice = %q; want it to name 4.4 GB", got)
+	}
+}
+
+func TestMoEAdvice(t *testing.T) {
+	card, mac := Device{ID: "CUDA0", Label: "CUDA0"}, Device{ID: "RPC0", Label: "mac/MTL0"}
+	if moeAdvice(Plan{Devices: []Device{card, mac}, Layers: []int{14, 27}, CPUExperts: 11}) == "" {
+		t.Error("a mixture-of-experts model spread to a worker should get the advice")
+	}
+	if got := moeAdvice(Plan{Devices: []Device{card}, Layers: []int{30}, CPUExperts: 28}); got != "" {
+		t.Errorf("on this machine alone: got %q, want no advice", got)
+	}
+	if got := moeAdvice(Plan{Devices: []Device{card, mac}, Layers: []int{41, 0}, CPUExperts: 38}); got != "" {
+		t.Errorf("a worker in the plan with no layers: got %q, want no advice", got)
+	}
+	if got := moeAdvice(Plan{Devices: []Device{card, mac}, Layers: []int{7, 43}}); got != "" {
+		t.Errorf("a dense model: got %q, want no advice", got)
+	}
+}
+
+// When a worker stops answering, llama.cpp ends llama-server; status and bench
+// should say so instead of only "NOT RUNNING".
+func TestLostWorker(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, text string) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	const gone = 1 << 30 // no such process
+	crashed := write("crashed.log", "slot print_timing: id  0 | task 3 | n_gen = 40\n"+rpcGaveUp+"\n")
+	quit := write("quit.log", "srv  server_run_i: model loaded\n")
+	old := write("old.log", rpcGaveUp+"\n"+strings.Repeat("x", 70<<10))
+
+	for name, c := range map[string]struct {
+		log  string
+		want bool
+	}{"worker gone": {crashed, true}, "other end": {quit, false}, "only far back": {old, false}, "no log": {filepath.Join(dir, "none.log"), false}} {
+		st := &State{Procs: []Proc{{Name: "llama-server", PID: gone, Log: c.log}}}
+		if got := st.lostWorker(); (got != "") != c.want || (c.want && !strings.Contains(got, "llmpool worker")) {
+			t.Errorf("%s: lostWorker = %q; want a message: %v", name, got, c.want)
+		}
 	}
 }
 

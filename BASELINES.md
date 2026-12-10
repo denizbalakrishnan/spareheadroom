@@ -382,6 +382,32 @@ Medians with ranges, 5 runs for the bench and 3 for code and prose. On Q4_0 the 
 
 Not tested in this session: `--no-host` together with drafts of five (llmpool chooses that pair only with one to four layers on the processor), drafts deeper than three on the Q4_0 file with `--no-host`, a worker that sleeps, the Mac as host, and anything on a cable.
 
+**A draft depth chosen by measurement, and a smaller attention cache** (2026-12-01). The pair over the hotspot, llama.cpp b12774, the Mac on mains, splits pinned. Each load: `llmpool bench` 5 runs of 80 tokens, then the code and prose prompts (3 runs of 200 tokens, thinking off). Medians, with ranges for code and prose. Code × prose is their geometric mean.
+
+*Draft depth.* A calibration step, since removed from llmpool, timed trips on the pair and picked a draft depth. Its choice was compared with llmpool's rule.
+
+| File, split | Setting | Bench, tok/s | Code, tok/s | Prose, tok/s | Code × prose |
+|---|---|---|---|---|---|
+| Q4_0, 7 / 41 / 18 | llmpool's rule: depth 3, `--no-host` | 6.70 | 8.45 (8.36 to 9.23) | 4.92 (4.59 to 5.07) | 6.45 |
+| | the rule again, next load | 6.23 | 8.46 (8.40 to 9.29) | 4.66 (4.59 to 4.91) | 6.28 |
+| | calibrated choice: depth 5, `--no-host` | 5.96 | 10.03 (9.61 to 10.34) | 4.02 (3.75 to 4.15) | 6.35 |
+| | the rule again | 6.15 | 8.61 (8.49 to 9.03) | 4.99 (4.60 to 5.03) | 6.55 |
+| Q3_K_XL, 8 / 54 / 4 | llmpool's rule: depth 5, `--no-host` | 8.04 | 13.77 (13.46 to 13.85) | 6.05 (5.56 to 6.64) | 9.13 |
+| | calibrated choice: depth 3, no `--no-host` | 8.46 | 11.75 (11.45 to 11.91) | 6.42 (6.24 to 6.81) | 8.69 |
+
+The rule was loaded three times on Q4_0 and gave 6.15 to 6.70 on the bench (9% apart), 4.66 to 4.99 on prose (7%) and 6.28 to 6.55 on code × prose (4%). That is the spread of one setup in that session. The calibrated choice was inside it on Q4_0 (6.35) and 5% slower on Q3_K_XL (8.69 against 9.13). On Q4_0 with `--no-host`, depth 5 against depth 3 traded code for prose (10.03 against 8.45 to 8.61, and 4.02 against 4.66 to 4.99), as it did on 2026-11-30. The calibration was dropped.
+
+*A smaller attention cache.* `llmpool plan` on Q4_0, back to back, with the Mac at 12.6 GB really free and nothing loaded. The default (f16 cache, context 8192) gave 7 / 46 / 13. `-ctk q8_0 -ctv q8_0` moved no layer off the processor, `-ctk q4_0 -ctv q4_0` moved one (7 / 47 / 12), `"ctx": 4096` none, q8_0 together with `"ctx": 4096` one, and `-ub 64` none. The card never gained a layer. Speed, with each split pinned to what its plan gave:
+
+| Cache, split | Bench, tok/s | Code, tok/s | Prose, tok/s | ms per trip, code / prose | 1,030-token prompt |
+|---|---|---|---|---|---|
+| f16, 7 / 46 / 13 | 7.49 | 10.75 (10.27 to 10.91) | 5.52 (5.46 to 6.00) | 337.7 / 347.0 | 35.4 tok/s |
+| q4_0, 7 / 47 / 12 | 8.08 | 10.65 (10.26 to 11.08) | 5.92 (5.90 to 6.26) | 333.6 / 336.3 | 35.7 tok/s |
+
+Trips were 1 to 3% shorter with the one layer moved. Code did not change, and the bench and prose differences (8% and 7%) are the size of the spread between the three loads of the rule above. Quality, by `llama-perplexity` through the pool at 7 / 41 / 18 on one local English text of a few thousand tokens: with 4,096-token windows (2 chunks), f16 7.018, q8_0 7.016, q4_0 7.051 (0.46% higher); with 512-token windows (6 chunks), 11.267, 11.269 and 11.228.
+
+What the session showed: nothing tried came out ahead by more than repeated loads of the same settings differed from one another. No default changed.
+
 **Mac alone, graphics memory + RAM, on battery** (2026-11-19). MacBook Pro, Apple M5, 16 GB, macOS 26.6.2, Low Power Mode off, battery 61% falling to 40%. Driven from the PC over SSH. Split chosen by llama.cpp's fitter: 43 layers on Metal, 23 in RAM. Metal reported 12.1 GB free before loading.
 
 The server's own timers gave 0.08, 0.07 and 0.07 tok/s (80 tokens in 974 s, 1,144 s and 1,155 s). The three runs took 3,401 s in total.

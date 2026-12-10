@@ -12,35 +12,38 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-green" alt="Licence: Apache-2.0"></a>
 </p>
 
-llmpool joins ordinary computers, Macs and Windows PCs together, into one machine for a large language model. You start it with one command and use it like any local model: a chat page in the browser, or an address that works with any program that speaks the OpenAI API.
+llmpool lets ordinary computers, such as a Windows PC and a Mac, share the work of one AI language model that none of them has the memory to run alone, using [llama.cpp](https://github.com/ggml-org/llama.cpp) to run it.
 
-It does not do the inference itself. [llama.cpp](https://github.com/ggml-org/llama.cpp) does, through its RPC mode. llmpool is the part llama.cpp leaves out: it downloads the right llama.cpp build for each machine, works out which machine holds which layers, picks the speed settings, starts and stops everything, and refuses to start when a machine is missing.
-
-**Visual guide:** [docs/index.html](docs/index.html) explains every part of the pictures below, every command and every setting in plain words, with a first run on a Mac and a Windows PC and how to remove llmpool afterwards. It is one file that makes no network requests: download it and open it in a browser.
-
-## What it did on two 16 GB machines
-
-One model, Qwen3.8-27B at Q4 quality, a 16 GB file. Neither machine can hold it alone.
-
-| Setup | Speed | Wait for the first word |
-|---|---|---|
-| Windows PC alone (Ryzen 5 5600X, 16 GB RAM, GTX 1650 4 GB) | 0.13 tokens per second | 51 s |
-| MacBook Pro alone (M5, 16 GB) | 0.07 tokens per second | 44 s |
-| **Both, pooled with llmpool over Wi-Fi** | **about 5.5 tokens per second** | **5.5 s** |
-
-The pooled figure is the middle of five benchmark sets on three days, which ranged from 5.4 to 6.2, all with older settings. With the current settings, described below, one set on 2026-11-30 gave 7.25 tokens per second, where the older settings on the same split gave 5.40 in the next set. That is one pair of machines and short tests, with other programs open on both. The single-machine rows used a slightly larger file of the same model. Every figure, the method and the things that went wrong are in [BASELINES.md](BASELINES.md).
+**Alone, two 16 GB computers ran Qwen3.8-27B at 0.13 and 0.07 tokens per second. Pooled with llmpool, they ran it at 5.35 to 7.25.** A token is a piece of a word. On its own, each machine was out of memory and kept reading the model back from its disk: the Windows PC made 0.13 and the MacBook 0.07 (2026-11-19, the 16.8 GB file). Pooled over Wi-Fi, a 16.1 GB file of the same model made 7.25 with the current settings and 5.40 with the earlier ones, back to back on 2026-11-30; the earlier settings ranged from 5.35 to 6.19 over six benchmark sets from 2026-11-21 to 2026-11-30. That is one pair of machines on one Wi-Fi link, and "alone" means a machine without the memory for this model.
 
 ![Bar charts of tokens per second: each machine alone against the pool, and the pool before and after the drafting settings of 2026-11-30](docs/img/results.svg)
 
-## How it works
+## What you get
 
-![The host runs llama-server and keeps the layers that fit on its graphics card, the rest in its RAM; a Mac worker runs rpc-server and holds its share; you use one OpenAI-style address on the host](docs/img/overview.svg)
+- **A model too big for any one of your machines.** Each machine holds the parts of the model that fit in its fast memory, and what is left runs from the ordinary RAM of the host, the machine you sit at.
+- **One command per machine, and a normal address.** After installing and one `llmpool init`, `llmpool worker` starts each helper and `llmpool start` starts the pool. You get a chat page in the browser and an address that works with any program that speaks the OpenAI API.
+- **Memory planned from what each machine really has free.** llmpool asks a Mac how much memory is really free, leaves it about 2 GB, and refuses to load if that memory does not come back.
+- **An optional encrypted link.** `llmpool worker -secret` encrypts the link and admits only a host that has the worker's secret. Between the test machines it cost no speed that could be measured (2026-11-30).
 
-A model is a stack of layers that run in order. The host keeps the layers that fit on its graphics card, each worker keeps the layers that fit in its graphics memory, and anything left over runs from the host's ordinary RAM. The model itself crosses the network once, when it loads. After that, only a short list of numbers crosses for each step.
+## How the speed was earned
 
-llmpool ranks the devices: the host's own graphics card first, then each worker's in the order the settings file lists them. It adds devices one at a time until the whole model fits and asks llama.cpp's own fitter how many layers each can hold. A model that fits on one device is never spread across the network.
+| Date | Change | Before | After |
+|---|---|---|---|
+| 2026-11-19 | Pooling the two machines, before drafting (16.8 GB file, `llmpool bench`) | 0.13, the PC alone | 2.99 |
+| 2026-11-20 and 21 | Drafting: a small draft layer in the model file guesses three tokens ahead, and the whole pool checks the guesses in one trip over the network (16.1 GB file, seeded test) | 3.64 and 3.72 | 5.60 |
+| 2026-11-30 | The current settings: drafts no longer cut short when unsure, and the host processor's share of the model repacked into a faster layout (`--no-host`); same file and split (`llmpool bench`) | 5.40 | 7.25 |
+| 2026-11-30 | The same settings, on a code rewrite (seeded test) | 8.17 | 10.26 |
+| 2026-11-30 | The same settings, on a short story (seeded test) | 4.12 | 5.40 |
+
+Tokens per second. A seeded test repeats the same prompt with fixed random seeds, so that two settings write comparable text; `llmpool bench` does not. The tests differ from row to row, so compare before and after within a row. The 2026-11-30 settings read a 1,030-token prompt more slowly: 31.0 and 30.9 tokens per second, against 36.8 and 37.7.
+
+## What limits it now
+
+The layers that fit on no graphics device run on the host's processor, and they set the ceiling: 13 of the model's 66 layers were there in the 7.25 run. Checking one more drafted token in a trip cost about 62 ms with 18 layers on the processor and about 28 ms with 4 (2026-11-30). The same session a 13.1 GB file of the same model, a step lower in quality, left none there and ran at 9.41 tokens per second where the 16.1 GB file ran at 7.25. Changes to llmpool's own settings stopped helping on 2026-12-01: nothing tried that session came out ahead by more than repeated loads of the same settings differed from one another. So what would raise the ceiling is a smaller file, a graphics card that other programs are not also using, or more graphics memory.
 
 ## Quick start
+
+**Visual guide:** [docs/index.html](docs/index.html) explains every part of the pictures below, every command and every setting in plain words, with a first run on a Mac and a Windows PC and how to remove llmpool afterwards. It is one file that makes no network requests: download it and open it in a browser.
 
 **1. Install llmpool on every machine.** On Windows, in PowerShell:
 
@@ -113,6 +116,16 @@ Ready after 48s
 
 Open the chat page in a browser, or point any OpenAI-style program at the API address. `llmpool stop` shuts everything down.
 
+## How it works
+
+![The host runs llama-server and keeps the layers that fit on its graphics card, the rest in its RAM; a Mac worker runs rpc-server and holds its share; you use one OpenAI-style address on the host](docs/img/overview.svg)
+
+llmpool does not do the inference itself. llama.cpp does, through its RPC mode. llmpool is the part llama.cpp leaves out: it downloads the right llama.cpp build for each machine, works out which machine holds which layers, picks the speed settings, starts and stops everything, and refuses to start when a machine is missing.
+
+A model is a stack of layers that run in order. The host keeps the layers that fit on its graphics card, each worker keeps the layers that fit in its graphics memory, and anything left over runs from the host's ordinary RAM. The model itself crosses the network once, when it loads. After that, only a short list of numbers crosses for each step.
+
+llmpool ranks the devices: the host's own graphics card first, then each worker's in the order the settings file lists them. It adds devices one at a time until the whole model fits and asks llama.cpp's own fitter how many layers each can hold. A model that fits on one device is never spread across the network.
+
 ## Commands
 
 | Command | What it does |
@@ -179,6 +192,16 @@ These are chosen at `start`, from measurements on the test pair:
 What decides the rest is how many layers end up on the host's processor, the slowest place for them. Each one moved to a graphics device was worth about 4%. A smaller model file, or more free graphics memory, is what moves them.
 
 One setting is left to you because it depends on how the pool is used. llama-server keeps finished conversations in the host's RAM so it can return to one without reading it again. When a request shares less than half its text with the one before, saving the old conversation first took 2.4 to 4.5 s here, because part of it comes back over the network. Returning to a 1,000-token conversation then took 21 s where reading it again took 43 s. If your requests are unrelated one-offs, `"--cache-ram", "0"` in `server_args` removes the wait and frees about 0.5 GB on the host.
+
+## The test pair
+
+| Setup | Speed | Wait for the first word |
+|---|---|---|
+| Windows PC alone (Ryzen 5 5600X, 16 GB RAM, GTX 1650 4 GB) | 0.13 tokens per second | 51 s |
+| MacBook Pro alone (M5, 16 GB) | 0.07 tokens per second | 44 s |
+| **Both, pooled with llmpool over Wi-Fi** | **5.35 to 7.25 tokens per second** | **5.3 to 6.0 s** |
+
+The single-machine rows are from 2026-11-19, with the 16.8 GB Q4_K_M file of Qwen3.8-27B. The pooled row covers seven benchmark sets from 2026-11-21 to 2026-11-30, each the median of five runs, with the 16.1 GB Q4_0 file and llmpool's settings of the day; the first-word wait was recorded for six of them. That is one pair of machines and short tests, with other programs open on both. Every figure, the method and the things that went wrong are in [BASELINES.md](BASELINES.md).
 
 ## Status
 

@@ -251,6 +251,7 @@ footer{padding:28px 0 40px;color:var(--ink-2);font-size:.9rem}
 <main id="main" class="wrap">
 <h1>Run one AI model across the computers you already own</h1>
 <p class="lede">llmpool joins ordinary computers, such as a Windows PC and a MacBook, into one machine for a large language model that is too big for any one of them. You use the result like any local model: a chat page in the browser, or one address that any program speaking the OpenAI API can use.</p>
+<p><strong>Alone, two 16 GB computers ran Qwen3.8-27B at 0.13 and 0.07 tokens per second. Pooled with llmpool, they ran it at 5.35 to 7.25.</strong> On its own, each machine was out of memory and kept reading the model back from its disk (2026-11-19, the 16.8 GB file). Pooled over Wi-Fi, a 16.1 GB file of the same model made 7.25 with the current settings and 5.40 with the earlier ones, back to back on 2026-11-30. One pair of machines, one Wi-Fi link. <a href="#results">The measurements</a>.</p>
 <p>It does not do the AI work itself. <button class="tip" type="button" data-tip="llamacpp">llama.cpp</button> does. llmpool is the part around it: it downloads the right llama.cpp for each machine, works out which machine holds which part of the model, picks the speed settings, and starts and stops everything. This page describes llmpool v0.1.0.</p>
 <div class="hint" role="note">
   <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>

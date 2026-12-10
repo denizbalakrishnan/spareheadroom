@@ -42,15 +42,31 @@ llmpool ranks the devices: the host's own graphics card first, then each worker'
 
 ## Quick start
 
-**1. Put llmpool on every machine.** Each [release](https://github.com/denizbalakrishnan/llmpool/releases) carries one file per system: Windows, Apple Silicon Mac and Linux, and a `SHA256SUMS` file to check them against: `certutil -hashfile llmpool-windows-amd64.exe SHA256` on Windows, `shasum -a 256 llmpool-macos-arm64` on a Mac. Rename the file to `llmpool` (`llmpool.exe` on Windows); on a Mac or Linux also run `chmod +x llmpool`. The files are not signed: Windows may ask before the first run, and a Mac needs `xattr -d com.apple.quarantine llmpool` once if the file came through a browser. Or [build it from source](#build-from-source), which is one command.
+**1. Install llmpool on every machine.** On Windows, in PowerShell:
 
-**2. Let it fetch llama.cpp.** On every machine:
-
-```
-llmpool setup
+```powershell
+irm https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.ps1 | iex
 ```
 
-This downloads the llama.cpp build llmpool is tested with and checks it against published checksums. The download is 16 MB on a Mac, 24 MB for a PC without a graphics card and about 715 MB for a Windows PC with an NVIDIA card.
+On an Apple Silicon Mac or Linux, in a terminal:
+
+```sh
+curl -fsSL https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.sh | sh
+```
+
+Each downloads the release file for that system, checks it against the release's `SHA256SUMS`, puts it in a folder for your user only, adds that folder to your PATH (the folders a terminal searches for commands) if needed, and runs `llmpool setup`, without asking for administrator rights; read [install.ps1](install.ps1) or [install.sh](install.sh) first if you like. `llmpool setup` downloads the llama.cpp build llmpool is tested with and checks it against published checksums: 16 MB on a Mac, 24 MB for a PC without a graphics card and about 715 MB for a Windows PC with an NVIDIA card. Then open a new terminal.
+
+To do it by hand instead, download the file for your system and `SHA256SUMS` from the [releases](https://github.com/denizbalakrishnan/llmpool/releases), check, rename and run `llmpool setup`: [INSTALL.md](INSTALL.md) gives every step, how to upgrade and remove it, and the usual errors. Or [build it from source](#build-from-source), which is one command.
+
+**Install with an AI assistant.** Paste this into one:
+
+```
+Read https://github.com/denizbalakrishnan/llmpool/blob/main/INSTALL.md and install llmpool on this computer, explaining each step before you do it.
+```
+
+A chat assistant can only walk you through the steps; a coding assistant that can use your terminal can run them for you.
+
+**2. Check it.** On every machine, `llmpool version` shows the llmpool version and the llama.cpp build it found.
 
 **3. Start a worker on each helper machine.**
 
@@ -203,7 +219,7 @@ Early. As of 2026-11-30:
 | A worker's copy of its share of the model, with `-cache` | llama.cpp's own cache folder, `~/Library/Caches/llama.cpp/rpc` on a Mac; the `LLAMA_CACHE` setting moves it. It keeps every model's share and grew past 30 GB on the test Mac. |
 | Settings | `llmpool.json`, where you ran `init` |
 
-To remove llmpool, stop it, then delete these folders, `llmpool.json` and the `llmpool` program.
+The installers put the program in `%LOCALAPPDATA%\llmpool\bin` on Windows and `~/.local/bin` on a Mac or Linux. To remove llmpool, stop it, then delete these folders, `llmpool.json` and the `llmpool` program, and take its folder off your PATH: [INSTALL.md](INSTALL.md#removing-everything) has the steps.
 
 ## Build from source
 

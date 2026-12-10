@@ -31,3 +31,88 @@ jobs:
           fi
       - run: go vet ./...
       - run: go test ./...
+
+  # Runs the installers against binaries built here, served from a local
+  # folder, and checks that a tampered file is refused.
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, goos: linux, goarch: amd64, asset: llmpool-linux-amd64 }
+          - { os: macos-latest, goos: darwin, goarch: arm64, asset: llmpool-macos-arm64 }
+          - { os: windows-latest, goos: windows, goarch: amd64, asset: llmpool-windows-amd64.exe }
+    runs-on: ${{ matrix.os }}
+    env:
+      LLMPOOL_NO_SETUP: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build release files
+        shell: bash
+        env:
+          CGO_ENABLED: "0"
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          good="$RUNNER_TEMP/good" bad="$RUNNER_TEMP/bad"
+          mkdir -p "$good" "$bad"
+          go build -trimpath -ldflags "-s -w -X main.version=ci" -o "$good/${{ matrix.asset }}" .
+          (cd "$good" && sha256sum "${{ matrix.asset }}" > SHA256SUMS)
+          cp "$good"/* "$bad"/
+          printf x >> "$bad/${{ matrix.asset }}"
+
+      - name: install.sh
+        if: runner.os != 'Windows'
+        env:
+          LLMPOOL_NO_MODIFY_PATH: "1"
+        run: |
+          set -eu
+          dir="$RUNNER_TEMP/sh/bin"
+          for run in first again; do
+            LLMPOOL_DOWNLOAD_BASE="$RUNNER_TEMP/good" LLMPOOL_INSTALL_DIR="$dir" sh < install.sh
+          done
+          "$dir/llmpool" version
+          if LLMPOOL_DOWNLOAD_BASE="$RUNNER_TEMP/bad" LLMPOOL_INSTALL_DIR="$RUNNER_TEMP/sh-bad/bin" sh < install.sh; then
+            echo "a tampered file was installed"; exit 1
+          fi
+          test ! -e "$RUNNER_TEMP/sh-bad"
+      - name: install.sh adds one PATH line
+        if: runner.os != 'Windows'
+        run: |
+          set -eu
+          export HOME="$RUNNER_TEMP/home" SHELL=/bin/bash
+          mkdir -p "$HOME"
+          for run in first again; do
+            LLMPOOL_DOWNLOAD_BASE="$RUNNER_TEMP/good" sh < install.sh
+          done
+          cat "$HOME"/.bash*
+          test "$(cat "$HOME"/.bash* | grep -c 'added by the llmpool installer')" = 1
+          "$HOME/.local/bin/llmpool" version
+
+      - name: install.ps1 in Windows PowerShell 5.1
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          LLMPOOL_NO_MODIFY_PATH: "1"
+        run: ./.github/test-install.ps1
+      - name: install.ps1 in PowerShell 7
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          LLMPOOL_NO_MODIFY_PATH: "1"
+        run: ./.github/test-install.ps1
+      - name: install.ps1 adds the folder to the user PATH once
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:LLMPOOL_DOWNLOAD_BASE = "$env:RUNNER_TEMP\good"
+          $env:LLMPOOL_INSTALL_DIR = "$env:RUNNER_TEMP\path-test\bin"
+          $src = Get-Content -Raw install.ps1
+          $src | Invoke-Expression
+          $src | Invoke-Expression
+          $user = [Environment]::GetEnvironmentVariable('Path', 'User') -split ';'
+          if (@($user | Where-Object { $_ -eq $env:LLMPOOL_INSTALL_DIR }).Count -ne 1) { throw "user PATH: $user" }
+          llmpool version

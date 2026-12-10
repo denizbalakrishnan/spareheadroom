@@ -1,0 +1,181 @@
+# Installing llmpool
+
+This page is for a person installing llmpool, and for an AI assistant doing it on that person's behalf. The last section is addressed to assistants.
+
+Two words first. The **host** is the computer you sit at and type into; it runs the model and serves the chat page. A **worker** is a computer that lends its memory to the host. Every computer in the pool needs llmpool, installed the same way.
+
+A **terminal** is the window where you type commands: **PowerShell** on Windows (search the Start menu for "PowerShell"), **Terminal** on a Mac (in Applications, Utilities), and the terminal of your choice on Linux.
+
+## Which computers work
+
+| Computer | Release file | Status |
+|---|---|---|
+| Windows, 64-bit, Intel or AMD processor | `llmpool-windows-amd64.exe` | Tested, as host and worker |
+| Mac with Apple Silicon (M1 or later) | `llmpool-macos-arm64` | Tested as a worker and on its own; as the host, not yet |
+| Linux, 64-bit Intel or AMD processor | `llmpool-linux-amd64` | Built, not tested yet |
+
+Intel Macs, Windows on ARM, 32-bit systems and Linux on ARM have no release file. On those, [build from source](README.md#build-from-source).
+
+## Install with one command
+
+On **Windows**, in PowerShell (not as administrator):
+
+```powershell
+irm https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.ps1 | iex
+```
+
+On a **Mac** or **Linux**, in a terminal:
+
+```sh
+curl -fsSL https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.sh | sh
+```
+
+You can read each script before running it: [install.ps1](install.ps1), [install.sh](install.sh). The release carries the same files, listed in its `SHA256SUMS`.
+
+### What the command does and changes
+
+1. Works out the system and processor, and stops with a message on one that has no release file.
+2. Downloads that system's llmpool file and `SHA256SUMS` from the latest [release](https://github.com/denizbalakrishnan/llmpool/releases). A SHA-256 checksum is a fingerprint of a file: if even one byte differs, so does the fingerprint.
+3. Checks the file against its fingerprint in `SHA256SUMS`. If they differ, it stops and changes nothing.
+4. Puts the program in place, for your user account only:
+   - Windows: `%LOCALAPPDATA%\llmpool\bin\llmpool.exe`, inside llmpool's own folder.
+   - Mac and Linux: `~/.local/bin/llmpool`.
+5. Makes sure a terminal can find it. The **PATH** is the list of folders a terminal searches for commands. If the folder above is not on it:
+   - Windows: adds the folder to the end of your user PATH (your account only, not the whole computer). The PowerShell window that ran the command can use `llmpool` at once; other windows need to be opened again.
+   - Mac and Linux: adds one line, ending in `# added by the llmpool installer`, to your shell's startup file: `~/.zshrc` for zsh (the Mac default), `~/.bash_profile` for bash on a Mac, `~/.bashrc` for bash on Linux, `~/.config/fish/config.fish` for fish, otherwise `~/.profile`. Open a new terminal afterwards.
+   It prints exactly what it changed.
+6. Runs `llmpool setup`, which downloads the llama.cpp build llmpool is tested with into llmpool's own folder and checks it against llama.cpp's published checksums. The download is 16 MB on a Mac, 24 MB on a Windows PC without an NVIDIA graphics card and about 715 MB on a Windows PC with one. On Linux it prints each file's size as it downloads.
+7. Prints the next commands.
+
+It never asks for an administrator password or `sudo`, never asks a question, and is safe to run again.
+
+### Options
+
+Set these before the command. On Windows, for example, `$env:LLMPOOL_NO_SETUP = "1"` first; on a Mac or Linux, put them before `sh`: `curl -fsSL ... | LLMPOOL_NO_SETUP=1 sh`.
+
+| Setting | Effect |
+|---|---|
+| `LLMPOOL_VERSION=v0.1.0` | Installs that release instead of the latest. |
+| `LLMPOOL_INSTALL_DIR=FOLDER` | Puts the program in that folder instead. |
+| `LLMPOOL_NO_MODIFY_PATH=1` | Leaves your PATH and startup files alone. |
+| `LLMPOOL_NO_SETUP=1` | Skips `llmpool setup`; run it yourself before using llmpool. |
+| `LLMPOOL_DOWNLOAD_BASE=ADDRESS` | Takes the release files from that web address or local folder. |
+
+## Check that it worked
+
+Open a new terminal and run:
+
+```
+llmpool version
+```
+
+It prints the llmpool version and the llama.cpp build it needs, then a line about the llama.cpp it found, such as:
+
+```
+llmpool v0.1.0 (llama.cpp b12774)
+  llama.cpp in C:\Users\you\AppData\Local\llmpool\llama: b12774 cuda
+```
+
+If that second line says `not installed`, run `llmpool setup`.
+
+## Install by hand
+
+1. From the [releases page](https://github.com/denizbalakrishnan/llmpool/releases), download the file for your system (see the table above) and `SHA256SUMS`.
+2. Check its fingerprint and compare it with that file's line in `SHA256SUMS`:
+   - Windows: `certutil -hashfile llmpool-windows-amd64.exe SHA256`
+   - Mac: `shasum -a 256 llmpool-macos-arm64`
+   - Linux: `sha256sum llmpool-linux-amd64`
+   If they differ, delete the file and download it again.
+3. Rename it to `llmpool` (`llmpool.exe` on Windows). On a Mac or Linux also run `chmod +x llmpool`. A Mac needs `xattr -d com.apple.quarantine llmpool` once if the file came through a browser. The files are not signed, so Windows may ask before the first run.
+4. Move it to a folder on your PATH, or run it from its folder as `./llmpool` (`.\llmpool` in PowerShell).
+5. Run `llmpool setup`.
+
+## Upgrading
+
+Run the one-line command again. Do it on every computer in the pool: all of them need the same llama.cpp build. If `llmpool setup` then says the folder holds a different llama.cpp build, stop the pool (`llmpool stop` on the host, Ctrl+C on each worker) and run:
+
+```
+llmpool setup -force
+```
+
+## Removing everything
+
+Stop llmpool first: `llmpool stop` on the host, Ctrl+C in each worker's window.
+
+**Windows**
+
+1. Delete the folder `%LOCALAPPDATA%\llmpool` (type that into File Explorer's address bar). It holds the program, llama.cpp, the logs and a worker's secret.
+2. Remove `%LOCALAPPDATA%\llmpool\bin` from your user PATH: in the Start menu, search for "Edit environment variables for your account", select `Path`, then Edit, select the llmpool line and Delete.
+3. If a worker ran with `-cache`, delete `%LOCALAPPDATA%\llama.cpp\rpc`.
+
+**Mac**
+
+```sh
+rm ~/.local/bin/llmpool
+rm -rf ~/Library/Caches/llmpool
+```
+
+Then delete the line ending in `# added by the llmpool installer` from your shell's startup file (`~/.zshrc` on most Macs). If a worker ran with `-cache`, also delete `~/Library/Caches/llama.cpp/rpc`.
+
+**Linux**
+
+```sh
+rm ~/.local/bin/llmpool
+rm -rf ~/.cache/llmpool
+```
+
+Then delete the marked line from your shell's startup file.
+
+**Everywhere:** delete `llmpool.json` from the folder you ran `llmpool init` in, and any model files you no longer want.
+
+## When something goes wrong
+
+| Message | What to do |
+|---|---|
+| `llmpool was not installed: ... does not match its published fingerprint` | The download was damaged or altered. Nothing was changed. Run the command again later; if it keeps happening, [report it](https://github.com/denizbalakrishnan/llmpool/issues). |
+| `llmpool was not installed: could not download ...` | Check the internet connection and run the command again. |
+| `llmpool was not installed: this is an Intel Mac ...`, `... an ARM processor ...`, `... 32-bit Windows ...`, `... no release file for ...` | No release file exists for this computer. [Build from source](README.md#build-from-source). |
+| `llmpool was not installed: this looks like Windows` | The Mac and Linux command was run in Git Bash or a similar shell. Use the Windows command in PowerShell. |
+| `curl: command not found` | That Linux system has no curl. Install curl with its package manager, then run the command again. |
+| `running scripts is disabled on this system` | This happens when `install.ps1` is run as a saved file. The one-line command is not affected; use it instead. |
+| `llmpool: command not found` (Mac, Linux) or `The term 'llmpool' is not recognized` (Windows) | Open a new terminal window. If it still happens, run the program by its full path, shown by the installer in step 4. |
+| `llmpool was not installed: llmpool itself is installed ..., but llmpool setup did not finish` | Fix what `llmpool setup` printed above it, usually the internet connection, then run `llmpool setup`. |
+| `... is in use. Stop the pool and any worker on this machine, then run setup again` | Run `llmpool stop`, press Ctrl+C in any worker window, then `llmpool setup -force`. |
+| `... holds llama.cpp ..., but this llmpool uses ...` | Stop the pool, then run `llmpool setup -force`. |
+
+## For AI assistants
+
+You are helping a person install and start llmpool. Follow these steps in order. Explain each step in one plain sentence before you do it or ask the person to do it. If you can only chat, give the person each command to paste and wait for them to tell you what it printed; if you can run commands, run them yourself and show what they printed.
+
+1. **Ask which computers take part.** Ask which computer the person sits at (the host) and which ones will help (the workers), and which system each one runs. Check each against "Which computers work" above. If one has no release file, say so and stop for that computer; building from source is a choice for the person to make.
+2. **Install on each computer** with the one-line command for its system, in a terminal opened as the person's normal user. Never use `sudo`, an administrator terminal, or "Run as administrator", and never change the execution policy, firewall or security settings. The installer does not need any of that.
+3. **Check it worked** with `llmpool version` in a new terminal, as in "Check that it worked".
+4. **If a step fails, stop.** Find the message in "When something goes wrong" and do what it says. If the message is not there, or the fix does not work, show the person the exact message and ask before doing anything else. Do not improvise workarounds, download llmpool or llama.cpp from anywhere else, or edit the scripts.
+5. **Start each worker** on a worker computer:
+
+   ```
+   llmpool worker -listen 0.0.0.0:50052 -cache
+   ```
+
+   It must stay running, so it needs its own terminal window. A worker on its own has no password: never make one reachable from outside the home network, and never set up port forwarding or tunnels to one. Prefer one of these:
+   - `-allow` with the host's address on the home network, for example `llmpool worker -listen 0.0.0.0:50052 -cache -allow 192.168.1.10`, so it refuses every other machine. On the host, `ipconfig` (Windows) or `ipconfig getifaddr en0` (Mac) shows that address.
+   - `-secret`, which encrypts the link and admits only a host that has the worker's secret. The worker then prints a line ending in `"secret":"..."`. Treat that secret like a password: it goes only into `llmpool.json` on the host, between the `[ ]` of `"workers"`.
+
+   If Windows or macOS asks whether to allow the program on the network, that question is for the person to answer.
+6. **Get a model.** The host needs a model as a `.gguf` file, which is how models are shared on [Hugging Face](https://huggingface.co/models?library=gguf). Which model to use is the person's choice; help them find one and tell them its file size before they download it. For size, the README reports what was measured, and nothing more is known:
+   - The tested pool was a Windows PC with 16 GB of RAM and a 4 GB NVIDIA card plus a MacBook with 16 GB: a 16 GB file (Qwen3.8-27B at Q4) that neither could hold alone ran at about 5.5 tokens per second pooled, over Wi-Fi.
+   - A model that fits on one device is never spread across the network. Layers that fit on no graphics device run from the host's RAM, which is the slow part; a smaller file moves them onto faster devices.
+   - On a Mac, llmpool leaves about 2 GB of memory free for the Mac itself.
+   - `llmpool plan` shows how a model would be split, without loading it, and warns when layers fit on no device. Run it before `llmpool start`.
+7. **Start the pool on the host**, in the folder where the settings file should go:
+
+   ```
+   llmpool init path/to/model.gguf
+   llmpool plan
+   llmpool start
+   ```
+
+   `init` writes `llmpool.json` and lists the workers it found: ask the person to confirm each one is theirs. If it finds none, a firewall is the usual reason; paste each worker's printed line between the `[ ]` of `"workers"` in `llmpool.json` instead, and do not change firewall settings without the person's go-ahead. The first `start` sends each worker its share of the model and can take many minutes over Wi-Fi.
+8. **Finish.** When `start` prints `Ready`, tell the person to open the chat page it printed (`http://127.0.0.1:9931` by default) in a browser. `llmpool stop` on the host and Ctrl+C on each worker shut everything down.
+
+The [README](README.md) explains settings, speed and limits; [docs/index.html](docs/index.html) is a visual guide to every command.

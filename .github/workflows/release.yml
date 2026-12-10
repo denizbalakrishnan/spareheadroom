@@ -29,7 +29,10 @@ jobs:
           build windows amd64 llmpool-windows-amd64.exe
           build darwin arm64 llmpool-macos-arm64
           build linux amd64 llmpool-linux-amd64
-          cd dist && sha256sum llmpool-* > SHA256SUMS
+          # The installers ride with the binaries, so .../latest/download/install.sh
+          # always installs files from the same release.
+          cp install.sh install.ps1 dist/
+          cd dist && sha256sum llmpool-* install.sh install.ps1 > SHA256SUMS
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

@@ -467,14 +467,16 @@ footer{padding:28px 0 40px;color:var(--ink-2);font-size:.9rem}
 <ol class="run">
   <li>
     <h3><span class="on win">PC</span><span class="on mac">Mac</span>Put llmpool on both machines</h3>
-    <p>From the project's <a href="https://github.com/denizbalakrishnan/llmpool/releases">releases page</a>, take the file for each system and rename it <code>llmpool</code> (<code>llmpool.exe</code> on Windows). The files are not signed, so Windows may ask before the first run. The commands below are typed in a terminal opened in that folder; on a Mac, and in Windows PowerShell, type <code>./llmpool</code> (<code>.\llmpool</code>) unless the file is on your PATH. On the Mac, if the file came through a browser:</p>
-    <div class="cmdline"><pre><code>chmod +x llmpool
-xattr -d com.apple.quarantine llmpool</code></pre><button class="copy" type="button">Copy</button></div>
+    <p>On the PC, in PowerShell (not as administrator):</p>
+    <div class="cmdline"><pre><code>irm https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.ps1 | iex</code></pre><button class="copy" type="button">Copy</button></div>
+    <p>On the Mac, in Terminal:</p>
+    <div class="cmdline"><pre><code>curl -fsSL https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.sh | sh</code></pre><button class="copy" type="button">Copy</button></div>
+    <p>Each downloads llmpool from the project's <a href="https://github.com/denizbalakrishnan/llmpool/releases">releases page</a>, checks it against the published checksum, puts it in a folder for your account only (<code>%LOCALAPPDATA%\llmpool\bin</code> on the PC, <code>~/.local/bin</code> on the Mac) and adds that folder to your PATH, the list of folders a terminal searches for commands. Then it runs <button class="tip" type="button" data-tip="setup"><code>llmpool setup</code></button>, which fetches llama.cpp: about 715 MB on the PC with an NVIDIA card, 16 MB on the Mac. Nothing starts yet. Open a new terminal afterwards. To install by hand instead, or to read the scripts first, see <a href="https://github.com/denizbalakrishnan/llmpool/blob/main/INSTALL.md">INSTALL.md</a>.</p>
   </li>
   <li>
-    <h3><span class="on win">PC</span><span class="on mac">Mac</span>Fetch llama.cpp</h3>
-    <div class="cmdline"><pre><code>llmpool setup</code></pre><button class="copy" type="button">Copy</button></div>
-    <p>About 715 MB on the PC with an NVIDIA card, 16 MB on the Mac. Nothing starts yet.</p>
+    <h3><span class="on win">PC</span><span class="on mac">Mac</span>Check it</h3>
+    <div class="cmdline"><pre><code>llmpool version</code></pre><button class="copy" type="button">Copy</button></div>
+    <p>It shows the llmpool version and the llama.cpp build it found. If it says llama.cpp is not installed, run <code>llmpool setup</code>.</p>
   </li>
   <li>
     <h3><span class="on mac">Mac</span>Start the worker and leave it running</h3>
@@ -509,12 +511,12 @@ xattr -d com.apple.quarantine llmpool</code></pre><button class="copy" type="but
 
 <section id="leaves" aria-labelledby="h-leaves">
 <h2 id="h-leaves">What it leaves on your machine, and how to remove it</h2>
-<p class="sub">llmpool installs nothing system-wide, adds no service and changes no settings. Everything it keeps is in the places below. Run <code>llmpool stop</code> on the host and press Ctrl+C on each worker first.</p>
+<p class="sub">llmpool installs nothing system-wide and adds no service. The installer's one change to your settings is your own PATH, described in the first row. Everything it keeps is in the places below. Run <code>llmpool stop</code> on the host and press Ctrl+C on each worker first.</p>
 <div class="tablewrap">
 <table class="stack">
   <thead><tr><th scope="col">What</th><th scope="col">Where</th><th scope="col">Size</th><th scope="col">To remove</th></tr></thead>
   <tbody>
-    <tr><td data-h="What">The <code>llmpool</code> program</td><td data-h="Where">wherever you saved it</td><td data-h="Size">small</td><td data-h="To remove">Delete the file.</td></tr>
+    <tr><td data-h="What">The <code>llmpool</code> program</td><td data-h="Where">With the installer: <code>%LOCALAPPDATA%\llmpool\bin</code> on Windows, <code>~/.local/bin</code> on a Mac or Linux. Otherwise wherever you saved it.</td><td data-h="Size">small</td><td data-h="To remove">Delete the file. Then take its folder off your PATH: on Windows, search the Start menu for "Edit environment variables for your account" and remove it from <code>Path</code>; on a Mac or Linux, delete the line ending in <code># added by the llmpool installer</code> from your shell's startup file, such as <code>~/.zshrc</code>.</td></tr>
     <tr><td data-h="What">llama.cpp, state and logs (<code>llama</code>, <code>state.json</code>, <code>host.log</code>, <code>worker-secret</code>)</td><td data-h="Where">llmpool's folder: <code>%LOCALAPPDATA%\llmpool</code> on Windows, <code>~/Library/Caches/llmpool</code> on a Mac, <code>~/.cache/llmpool</code> on Linux</td><td data-h="Size">the llama.cpp download, unpacked</td><td data-h="To remove">Delete the folder. Deleting <code>worker-secret</code> also means each host needs the worker's new line.</td></tr>
     <tr><td data-h="What">Settings, <code>llmpool.json</code></td><td data-h="Where">the folder you ran <code>init</code> in</td><td data-h="Size">tiny</td><td data-h="To remove">Delete the file.</td></tr>
     <tr><td data-h="What">A worker's copy of its share, with <code>-cache</code></td><td data-h="Where">llama.cpp's own cache folder, normally <code>~/Library/Caches/llama.cpp/rpc</code> on a Mac and <code>%LOCALAPPDATA%\llama.cpp\rpc</code> on Windows</td><td data-h="Size">about the share's size: 10 GB for the Mac in the tests</td><td data-h="To remove">Delete that <code>rpc</code> folder.</td></tr>

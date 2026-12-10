@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -133,6 +135,12 @@ func gpuUsedMiB() []int {
 }
 
 func cmdBench(runs, maxTokens int, asJSON bool) error {
+	if runs < 1 {
+		return errors.New("-n must be 1 or more")
+	}
+	if maxTokens < 1 {
+		return errors.New("-max-tokens must be 1 or more")
+	}
 	st, err := loadState()
 	if err != nil {
 		return err
@@ -176,8 +184,9 @@ func cmdBench(runs, maxTokens int, asJSON bool) error {
 	}
 	fmt.Printf("median: %.2f tok/s, first token after %.0f ms, %d of %d runs completed\n",
 		res.MedianGenPerSec, res.MedianFirstTokenMs, res.Completed, runs)
-	for name, mib := range res.ProcessMiB {
-		fmt.Printf("memory: %s holds %d MiB\n", name, mib)
+	names := slices.Sorted(maps.Keys(res.ProcessMiB))
+	for _, name := range names {
+		fmt.Printf("memory: %s holds %d MiB\n", name, res.ProcessMiB[name])
 	}
 	for i, mib := range res.GPUUsedMiB {
 		fmt.Printf("memory: NVIDIA GPU %d has %d MiB in use (all programs)\n", i, mib)

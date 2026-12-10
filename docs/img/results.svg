@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 667" width="920" height="667" role="img" aria-labelledby="title desc">
+<title id="title">Measured speed: one machine alone against the pool, and the drafting settings</title>
+<desc id="desc">Bar chart in tokens per second. Windows PC alone 0.13, MacBook alone 0.07 (2026-11-19, Q4_K_M file). Pool with the settings before 2026-11-30: 5.40; pool with the current settings: 7.25 (2026-11-30, Q4_0 file, same split). Second chart, same session and split: llmpool bench 5.40 before and 7.25 now; a code rewrite 8.17 and 10.26; a short story 4.12 and 5.40. The current settings read a 1,030-token prompt more slowly: 31.0 and 30.9 against 36.8 and 37.7 tokens per second.</desc>
+
+<style>
+  .bg{fill:#fcfcfb;stroke:rgba(11,11,11,.12)}
+  .t{fill:#0b0b0b;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .s{fill:#52514e;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .grid{stroke:#e1e0d9;stroke-width:1}
+  .axis{stroke:#c3c2b7;stroke-width:1}
+  .gpu{fill:#2a78d6}.old{fill:#a3a29b}
+  @media (prefers-color-scheme: dark){
+    .bg{fill:#1a1a19;stroke:rgba(255,255,255,.14)}
+    .t{fill:#f0efec}.s{fill:#c3c2b7}
+    .grid{stroke:#2c2c2a}.axis{stroke:#4a4a46}
+    .gpu{fill:#3987e5}.old{fill:#6b6a65}
+  }
+</style>
+<rect class="bg" x="0.5" y="0.5" width="919" height="666" rx="12"/>
+<text class="t" x="16" y="38" font-size="20" font-weight="700">What the pool did, in tokens per second</text>
+<text class="s" x="16" y="60" font-size="13">Higher is better. One Windows PC and one MacBook, each with 16 GB. Every number is copied from BASELINES.md.</text>
+<text class="t" x="16" y="96" font-size="15" font-weight="700">One machine alone, against the pool</text>
+<path class="grid" d="M300.0,114 L300.0,238"/>
+<text class="s" x="300.0" y="254" font-size="11.5" text-anchor="middle">0</text>
+<path class="grid" d="M393.3,114 L393.3,238"/>
+<text class="s" x="393.3" y="254" font-size="11.5" text-anchor="middle">2</text>
+<path class="grid" d="M486.7,114 L486.7,238"/>
+<text class="s" x="486.7" y="254" font-size="11.5" text-anchor="middle">4</text>
+<path class="grid" d="M580.0,114 L580.0,238"/>
+<text class="s" x="580.0" y="254" font-size="11.5" text-anchor="middle">6</text>
+<path class="grid" d="M673.3,114 L673.3,238"/>
+<text class="s" x="673.3" y="254" font-size="11.5" text-anchor="middle">8</text>
+<path class="grid" d="M766.7,114 L766.7,238"/>
+<text class="s" x="766.7" y="254" font-size="11.5" text-anchor="middle">10</text>
+<path class="grid" d="M860.0,114 L860.0,238"/>
+<text class="s" x="860.0" y="254" font-size="11.5" text-anchor="middle">12</text>
+<path class="axis" d="M300,114 L300,238"/>
+<rect class="old" x="300" y="120" width="6.1" height="20" rx="1.5"/>
+<text class="t" x="290" y="135" font-size="12.5" text-anchor="end">Windows PC alone</text>
+<text class="t" x="314.1" y="135" font-size="12.5" font-weight="700">0.13</text>
+<rect class="old" x="300" y="150" width="3.3" height="20" rx="1.5"/>
+<text class="t" x="290" y="165" font-size="12.5" text-anchor="end">MacBook alone</text>
+<text class="t" x="311.3" y="165" font-size="12.5" font-weight="700">0.07</text>
+<path class="gpu" d="M300,180 h248.0 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-248.0 z"/>
+<text class="t" x="290" y="195" font-size="12.5" text-anchor="end">Pool, earlier settings</text>
+<text class="t" x="560.0" y="195" font-size="12.5" font-weight="700">5.40</text>
+<path class="gpu" d="M300,210 h334.3 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-334.3 z"/>
+<text class="t" x="290" y="225" font-size="12.5" text-anchor="end">Pool, current settings</text>
+<text class="t" x="646.3" y="225" font-size="12.5" font-weight="700">7.25</text>
+<text class="s" x="16" y="274" font-size="12">Alone: 2026-11-19, the Q4_K_M file (16.8 GB), 3 runs each. Neither machine can hold the model, so each falls back to its disk.</text>
+<text class="s" x="16" y="291" font-size="12">Pool: 2026-11-30, the Q4_0 file (16.1 GB), the same split in both rows (7 layers on the card, 46 on the Mac, 13 on the processor),</text>
+<text class="s" x="16" y="308" font-size="12">median of 5 llmpool bench runs, one set each, over the PC's 5 GHz Wi-Fi hotspot. The two files are slightly different sizes.</text>
+<text class="t" x="16" y="347" font-size="15" font-weight="700">What the drafting settings changed</text>
+<rect class="old" x="300" y="363" width="14" height="14" rx="3"/>
+<text class="t" x="320" y="375" font-size="12.5">before: drafts cut at 50% confidence</text>
+<rect class="gpu" x="562" y="363" width="14" height="14" rx="3"/>
+<text class="t" x="582" y="375" font-size="12.5">current: full drafts and --no-host</text>
+<path class="grid" d="M300.0,389 L300.0,575"/>
+<text class="s" x="300.0" y="591" font-size="11.5" text-anchor="middle">0</text>
+<path class="grid" d="M393.3,389 L393.3,575"/>
+<text class="s" x="393.3" y="591" font-size="11.5" text-anchor="middle">2</text>
+<path class="grid" d="M486.7,389 L486.7,575"/>
+<text class="s" x="486.7" y="591" font-size="11.5" text-anchor="middle">4</text>
+<path class="grid" d="M580.0,389 L580.0,575"/>
+<text class="s" x="580.0" y="591" font-size="11.5" text-anchor="middle">6</text>
+<path class="grid" d="M673.3,389 L673.3,575"/>
+<text class="s" x="673.3" y="591" font-size="11.5" text-anchor="middle">8</text>
+<path class="grid" d="M766.7,389 L766.7,575"/>
+<text class="s" x="766.7" y="591" font-size="11.5" text-anchor="middle">10</text>
+<path class="grid" d="M860.0,389 L860.0,575"/>
+<text class="s" x="860.0" y="591" font-size="11.5" text-anchor="middle">12</text>
+<path class="axis" d="M300,389 L300,575"/>
+<path class="old" d="M300,395 h248.0 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-248.0 z"/>
+<text class="t" x="290" y="410" font-size="12.5" text-anchor="end">llmpool bench</text>
+<text class="t" x="560.0" y="410" font-size="12.5" font-weight="700">5.40</text>
+<path class="gpu" d="M300,419 h334.3 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-334.3 z"/>
+<text class="t" x="646.3" y="434" font-size="12.5" font-weight="700">7.25</text>
+<path class="old" d="M300,457 h377.3 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-377.3 z"/>
+<text class="t" x="290" y="472" font-size="12.5" text-anchor="end">Code rewrite</text>
+<text class="t" x="689.3" y="472" font-size="12.5" font-weight="700">8.17</text>
+<path class="gpu" d="M300,481 h474.8 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-474.8 z"/>
+<text class="t" x="786.8" y="496" font-size="12.5" font-weight="700">10.26</text>
+<path class="old" d="M300,519 h188.3 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-188.3 z"/>
+<text class="t" x="290" y="534" font-size="12.5" text-anchor="end">Short story</text>
+<text class="t" x="500.3" y="534" font-size="12.5" font-weight="700">4.12</text>
+<path class="gpu" d="M300,543 h248.0 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-248.0 z"/>
+<text class="t" x="560.0" y="558" font-size="12.5" font-weight="700">5.40</text>
+<text class="s" x="16" y="611" font-size="12">2026-11-30, the Q4_0 file, the same split for both (7 / 46 / 13). Code and story: median of 3 seeded runs of 200 tokens. One set each.</text>
+<text class="s" x="16" y="628" font-size="12">The cost: a 1,030-token prompt was read at 31.0 and 30.9 tokens per second, against 36.8 and 37.7 before.</text>
+<text class="s" x="16" y="645" font-size="12">Drafting itself, measured on 2026-11-21, took the pool from 3.6 to 5.6 tokens per second in a seeded test.</text>
+</svg>

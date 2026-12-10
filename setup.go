@@ -47,6 +47,28 @@ var llamaAssets = map[string][]asset{
 
 func defaultLlamaDir() string { return filepath.Join(stateDir(), "llama") }
 
+// buildFile records, in the llama.cpp folder, which build setup put there:
+// a worker on another build offers the host no devices, with no reason given.
+const buildFile = "llmpool-build.txt"
+
+// installedBuild returns the build and backend setup recorded in dir, such as "b12774 cuda".
+func installedBuild(dir string) (string, bool) {
+	data, err := os.ReadFile(filepath.Join(dir, buildFile))
+	label := strings.TrimSpace(string(data))
+	return label, err == nil && label != ""
+}
+
+// llamaStatus is the `version` line about the llama.cpp in dir.
+func llamaStatus(dir string) string {
+	if checkLlama(dir, "llama-server", "") != nil {
+		return fmt.Sprintf("llama.cpp in %s: not installed; run `llmpool setup`", dir)
+	}
+	if label, ok := installedBuild(dir); ok {
+		return fmt.Sprintf("llama.cpp in %s: %s", dir, label)
+	}
+	return fmt.Sprintf("llama.cpp in %s: build not recorded; `llmpool setup -force` reinstalls %s and records it", dir, llamaBuild)
+}
+
 func exeName(name string) string {
 	if runtime.GOOS == "windows" {
 		return name + ".exe"
@@ -98,12 +120,20 @@ func cmdSetup(dir, backend string, force bool) error {
 		}
 		return fmt.Errorf("no %q backend for this machine; choose one of: %s", backend, strings.Join(have, ", "))
 	}
-	installed, err := installLlama(llamaDownloads, assets, dir, force)
+	installed, err := installLlama(llamaDownloads, assets, dir, llamaBuild+" "+backend, force)
 	if err != nil {
 		return err
 	}
 	if !installed {
-		fmt.Printf("%s already holds llama.cpp. Run `llmpool setup -force` to replace it.\n", dir)
+		label, recorded := installedBuild(dir)
+		switch {
+		case !recorded:
+			fmt.Printf("%s already holds llama.cpp (its build was not recorded). `llmpool setup -force` reinstalls %s and records it.\n", dir, llamaBuild)
+		case strings.HasPrefix(label, llamaBuild+" "):
+			fmt.Printf("%s already holds llama.cpp. Run `llmpool setup -force` to replace it.\n", dir)
+		default:
+			fmt.Printf("%s holds llama.cpp %s, but this llmpool uses %s. Run `llmpool setup -force` to replace it.\n", dir, label, llamaBuild)
+		}
 		return nil
 	}
 	fmt.Printf("llama.cpp %s (%s) is ready in %s\n", llamaBuild, backend, dir)
@@ -113,9 +143,9 @@ func cmdSetup(dir, backend string, force bool) error {
 	return nil
 }
 
-// installLlama downloads and unpacks assets into dir. It reports false when dir
-// already holds llama.cpp and force is off.
-func installLlama(baseURL string, assets []asset, dir string, force bool) (bool, error) {
+// installLlama downloads and unpacks assets into dir and records label there.
+// It reports false when dir already holds llama.cpp and force is off.
+func installLlama(baseURL string, assets []asset, dir, label string, force bool) (bool, error) {
 	if _, err := os.Stat(filepath.Join(dir, exeName("llama-server"))); err == nil {
 		if !force {
 			return false, nil
@@ -147,6 +177,9 @@ func installLlama(baseURL string, assets []asset, dir string, force bool) (bool,
 	}
 	if _, err := os.Stat(filepath.Join(stage, exeName("llama-server"))); err != nil {
 		return false, errors.New("the download did not contain llama-server")
+	}
+	if err := os.WriteFile(filepath.Join(stage, buildFile), []byte(label+"\n"), 0o644); err != nil {
+		return false, err
 	}
 	// The old install is moved aside, not deleted first: on Windows the move
 	// fails while llama.cpp is running, and then nothing has been lost.

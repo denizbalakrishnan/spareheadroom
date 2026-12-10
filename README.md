@@ -16,6 +16,8 @@ llmpool joins ordinary computers, Macs and Windows PCs together, into one machin
 
 It does not do the inference itself. [llama.cpp](https://github.com/ggml-org/llama.cpp) does, through its RPC mode. llmpool is the part llama.cpp leaves out: it downloads the right llama.cpp build for each machine, works out which machine holds which layers, picks the speed settings, starts and stops everything, and refuses to start when a machine is missing.
 
+**Visual guide:** [docs/index.html](docs/index.html) explains every part of the pictures below, every command and every setting in plain words, with a first run on a Mac and a Windows PC and how to remove llmpool afterwards. It is one file that makes no network requests: download it and open it in a browser.
+
 ## What it did on two 16 GB machines
 
 One model, Qwen3.8-27B at Q4 quality, a 16 GB file. Neither machine can hold it alone.
@@ -28,20 +30,11 @@ One model, Qwen3.8-27B at Q4 quality, a 16 GB file. Neither machine can hold it 
 
 The pooled figure is the middle of five benchmark sets on three days, which ranged from 5.4 to 6.2, all with older settings. With the current settings, described below, one set on 2026-11-30 gave 7.25 tokens per second, where the older settings on the same split gave 5.40 in the next set. That is one pair of machines and short tests, with other programs open on both. The single-machine rows used a slightly larger file of the same model. Every figure, the method and the things that went wrong are in [BASELINES.md](BASELINES.md).
 
+![Bar charts of tokens per second: each machine alone against the pool, and the pool before and after the drafting settings of 2026-11-30](docs/img/results.svg)
+
 ## How it works
 
-```mermaid
-flowchart LR
-    you["Chat page, or any program<br>that speaks the OpenAI API"]
-    subgraph host["Host: the computer you sit at"]
-        server["llama-server<br>holds the model file and<br>the layers that fit here"]
-    end
-    subgraph worker["Worker: each helper computer"]
-        rpc["rpc-server<br>holds the layers<br>that fit there"]
-    end
-    you -->|questions and answers| server
-    server <-->|a short list of numbers per token| rpc
-```
+![The host runs llama-server and keeps the layers that fit on its graphics card, the rest in its RAM; a Mac worker runs rpc-server and holds its share; you use one OpenAI-style address on the host](docs/img/overview.svg)
 
 A model is a stack of layers that run in order. The host keeps the layers that fit on its graphics card, each worker keeps the layers that fit in its graphics memory, and anything left over runs from the host's ordinary RAM. The model itself crosses the network once, when it loads. After that, only a short list of numbers crosses for each step.
 
@@ -49,7 +42,7 @@ llmpool ranks the devices: the host's own graphics card first, then each worker'
 
 ## Quick start
 
-**1. Put llmpool on every machine.** Each [release](https://github.com/denizbalakrishnan/llmpool/releases) carries one file per system: Windows, Apple Silicon Mac and Linux. Rename it to `llmpool` (`llmpool.exe` on Windows); on a Mac or Linux also run `chmod +x llmpool`. The files are not signed: Windows may ask before the first run, and a Mac needs `xattr -d com.apple.quarantine llmpool` once if the file came through a browser. Or [build it from source](#build-from-source), which is one command.
+**1. Put llmpool on every machine.** Each [release](https://github.com/denizbalakrishnan/llmpool/releases) carries one file per system: Windows, Apple Silicon Mac and Linux, and a `SHA256SUMS` file to check them against: `certutil -hashfile llmpool-windows-amd64.exe SHA256` on Windows, `shasum -a 256 llmpool-macos-arm64` on a Mac. Rename the file to `llmpool` (`llmpool.exe` on Windows); on a Mac or Linux also run `chmod +x llmpool`. The files are not signed: Windows may ask before the first run, and a Mac needs `xattr -d com.apple.quarantine llmpool` once if the file came through a browser. Or [build it from source](#build-from-source), which is one command.
 
 **2. Let it fetch llama.cpp.** On every machine:
 
@@ -118,6 +111,8 @@ Open the chat page in a browser, or point any OpenAI-style program at the API ad
 | `llmpool bench` | Measures tokens per second and the wait for the first token. |
 | `llmpool stop` | Stops everything this machine started. |
 
+![For each command: what crosses the network, which programs start, which ports open and which files are written](docs/img/commands.svg)
+
 ## Settings
 
 `llmpool.json` sits in the folder you run llmpool from. Only `model` is required. [llmpool.example.json](llmpool.example.json) is a small complete file; this one shows every key:
@@ -142,18 +137,22 @@ Open the chat page in a browser, or point any OpenAI-style program at the API ad
 | `model` | Path to the `.gguf` file. Use forward slashes, on Windows too. |
 | `ctx` | How much text the model keeps in view, in tokens. Default 8192. |
 | `parallel` | Requests answered at the same time. Default 1, which gives one answer the fastest. With 4, four jobs ran at about 2 tokens per second each. |
-| `listen` | Where the chat page and API are served. The default is this machine only. |
+| `listen` | Where the chat page and API are served. The default is this machine only. Set beyond it, anyone on the network can use the model; `"--api-key", "SOME-KEY"` in `server_args` makes llama-server ask for that key. |
 | `margin_mib` | Memory to leave free on a device, by label. The host's devices are labelled by name (`CUDA0`, `MTL0`), a worker's as `worker/device` (`macbook/MTL0`). Default 1024 for a graphics card. For a Mac, llmpool asks the Mac how much memory is really free and leaves it about 2 GB; if the Mac cannot be asked, it keeps 3072. |
 | `workers` | The helper machines, fastest first. `"secret"` is the one a worker started with `-secret` printed; the host then reaches it through an encrypted link. `"local": true` makes the host start and stop that worker itself, which is useful for trying llmpool on one machine. |
-| `server_args` | Passed to `llama-server` unchanged. `"--spec-type", "none"` turns drafting off. `-ub`, `-ctk` and `-ctv` are also given to the fitter, so the split counts the memory they free. |
+| `server_args` | Passed to `llama-server` unchanged. `"--spec-type", "none"` turns drafting off. The memory settings `-b`, `-ub`, `-ctk`, `-ctv`, `-fa`, `-nkvo`, `--swa-full` and `--no-op-offload` are also given to the fitter, so the split counts them. What llmpool sets itself (`-c`, `-np`, `-m`, `--host`, `--port`, `--rpc`, `-dev`, `-fit`) is refused here: use the keys above, and `-ngl` with `-ts` to pin a split. |
 | `llama_dir` | Where llama.cpp is, if you did not use `llmpool setup`. |
+
+**A smaller attention cache.** `"-ctk", "q8_0", "-ctv", "q8_0"` in `server_args` halves the memory that holds the conversation, at no quality cost measured; `q4_0` quarters it. On the test model that moved one layer off the host's processor: trips were about 2% shorter, and perplexity on one text was 0.5% higher at 4,096 tokens. Only a quarter of that model's layers have such a cache; models with one in every layer save far more. `llmpool plan` shows the effect without loading.
 
 ## What llmpool does for speed
 
 These are chosen at `start`, from measurements on the test pair:
 
+![How one answer is made: without drafting each trip over Wi-Fi brings one token; with drafting the host guesses three and the full model checks them in one trip](docs/img/token-trip.svg)
+
 - **Drafting.** If the model file carries its own draft layer, llama-server guesses three tokens ahead and the full model checks them in one trip through the pool. This was the largest gain: 3.6 to 5.6 tokens per second. It needs about 1.3 GB more RAM on the host. It always guesses the full number, however unsure it is. When the number changes from one trip to the next, llama.cpp cannot reuse its plan for the trip, and on the pool that cost more than the extra checks: against stopping at guesses it was less than 50% sure of, prose was 7 to 28% faster and code 2 to 7%.
-- **Drafting further when checking is cheap.** Each guessed token is checked by every layer, and layers on the host's processor are where that costs most: about 62 ms per extra token with 18 of them there, about 28 ms with 4. So when no more than four layers are left on the host's processor, llmpool lets llama-server guess five tokens instead of three. With the 13 GB file that made code 27% faster and prose 6% slower; with the 16 GB file and 18 layers on the processor, prose lost 13%, so three stays there. Both were measured with the 50% cut-off llmpool used before. Nine tokens in one check cost far more than eight on both graphics backends, so depths beyond seven do not pay on this hardware.
+- **Drafting further when checking is cheap.** Each guessed token is checked by every layer, and layers on the host's processor are where that costs most: about 62 ms per extra token with 18 of them there, about 28 ms with 4. So when no more than four layers are left on the host's processor, llmpool lets llama-server guess five tokens instead of three. With the 13 GB file that made code 27% faster and prose 6% slower; with the 16 GB file and 18 layers on the processor, prose lost 13%, so three stays there. Both were measured with the 50% cut-off llmpool used before. Nine tokens in one check cost far more than eight on both graphics backends, so depths beyond seven do not pay on this hardware. For mostly code, or other text that repeats its input, `"--spec-draft-n-max", "5"` in `server_args` drafts five everywhere: with 18 layers on the processor, code was about 18% faster and prose 13 to 17% slower in two measurements.
 - **Batch threads.** Work on several tokens at once uses every logical processor on the host. Worth 9% with drafting.
 - **Repacked weights on the host's processor.** With a graphics card present, llama.cpp leaves the processor's share of the model in a layout that is slow for small batches. When drafting is on and layers are left on the host's processor, llmpool passes `--no-host`, which lets llama.cpp repack them. In two back-to-back comparisons each trip through the pool took 44 to 45 ms less (about 10%) and generation was 6 to 8% faster. Prompts are read about 18% slower, and the server keeps about 2.9 GB more of its own memory. Setting your own `--spec-type` in `server_args` leaves both drafting and this to you.
 - **A smaller processing batch when it helps.** If layers are left on the host's processor, llmpool tries a batch of 128 and keeps it when that moves layers onto faster devices. Long prompts are then read up to 16% slower.
@@ -189,12 +188,22 @@ Early. As of 2026-11-30:
 - **A worker without `-secret` trusts its network.** llama.cpp's `rpc-server` has no password and its own documentation calls it fragile. With `-secret`, llmpool puts TLS 1.3 at both ends of the link and each side proves it knows the worker's secret over that very session, so llama.cpp only ever talks to llmpool on its own machine. Between the test PC and the Mac over Wi-Fi it cost no generation speed that could be measured; planning took about 1 s longer and loading about 6 s, for the handshakes. `-allow` narrows who can connect to the addresses you name and encrypts nothing; on the test pair it too cost no measurable speed. Without either, run workers only on a network you trust.
 - **A Mac's memory is the thing to watch.** A Mac's graphics memory is its RAM, and Metal reports about three quarters of it as free whatever else is running. With 1 GB spare by that figure, a 16 GB MacBook ran out of memory and slowed the whole pool. On 2026-11-21 the test MacBook froze and restarted itself while a pool was being reloaded, after hours of tests with its memory nearly full. The cause is not established. llmpool now asks a Mac worker how much memory it really has, leaves it about 2 GB, waits for memory to come back before each step that uses it, and refuses to load if it does not. Eleven loads in a row ran that way on 2026-11-27 without trouble. A `margin_mib` you set for a Mac replaces the first of those protections, so set one only on a Mac you are not using for anything else.
 - **Layers left on the host's processor are the slow part.** `plan` warns when layers fit on no device. A smaller model file or more graphics memory is the fix.
-- **Thinking models.** A reasoning model can spend thousands of tokens thinking before it answers. At pooled speeds that is minutes. Limit it with `server_args`.
+- **Thinking models.** A reasoning model can spend thousands of tokens thinking before it answers. At pooled speeds that is minutes. `"--reasoning-budget", "0"` in `server_args` asks llama-server to end the thinking at once. Some models also have their own switch through `"--chat-template-kwargs"`, for example `{"enable_thinking": false}` on Qwen3; the model's card says which.
 - **Drafting's memory is not planned for.** llama.cpp's fitter does not count it. The default margins covered it in our tests, and on a Mac llmpool allows 0.75 GB for it; a small `margin_mib` on a graphics card may not. With layers on the host's processor, drafting also brings `--no-host`, whose repacked copy of those layers took about 2.9 GB more of the host's RAM: the test PC ran with 0.2 to 0.4 GB available.
 - **The first load is slow.** The host sends each worker its share of the model: 25 minutes for 10 GB over slow Wi-Fi. With `-cache`, later loads read that share from the worker's own disk and took under a minute.
-- **Every machine needs the same llama.cpp build.** `llmpool setup` takes care of that; a hand-installed copy must match (`llmpool version` shows the build).
+- **Every machine needs the same llama.cpp build.** `llmpool setup` takes care of that; a hand-installed copy must match. `llmpool version` shows the build llmpool needs and the one installed.
 - Workers are started by hand on each machine, and `bench` cannot see memory on other machines.
 - **A worker that disappears ends the pool.** llama.cpp's RPC code ends the server as soon as a worker stops answering: on the test pair, within 3 s, with the answer in progress cut off. llmpool does not plan again without that worker. `llmpool status` and `llmpool bench` say what happened and what to do: start the worker again, then `llmpool stop` and `llmpool start`. A worker that goes to sleep has not been tested.
+
+## Where llmpool keeps its files
+
+| What | Where |
+|---|---|
+| llama.cpp, the logs and the pool's state, and a worker's `worker-secret` | llmpool's folder: `%LOCALAPPDATA%\llmpool` on Windows, `~/Library/Caches/llmpool` on a Mac, `~/.cache/llmpool` on Linux |
+| A worker's copy of its share of the model, with `-cache` | llama.cpp's own cache folder, `~/Library/Caches/llama.cpp/rpc` on a Mac; the `LLAMA_CACHE` setting moves it. It keeps every model's share and grew past 30 GB on the test Mac. |
+| Settings | `llmpool.json`, where you ran `init` |
+
+To remove llmpool, stop it, then delete these folders, `llmpool.json` and the `llmpool` program.
 
 ## Build from source
 

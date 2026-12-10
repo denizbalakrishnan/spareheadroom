@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // Worker is a helper machine (or a helper process on this machine) that lends
@@ -41,9 +42,12 @@ type Config struct {
 	Workers    []Worker       `json:"workers"`     // helpers, in priority order
 	Parallel   int            `json:"parallel"`    // requests answered at the same time; more than 1 turns drafting off
 	ServerArgs []string       `json:"server_args"` // extra llama-server arguments, passed through
+	Supervise  bool           `json:"supervise"`   // true: start llama-server again by itself once a lost worker answers
 
-	guards []*memGuard // Macs whose memory is watched while the pool loads
-	notes  []string    // lines about those Macs, shown with the plan
+	path       string        // absolute path of this file, for the supervisor
+	deviceWait time.Duration // limit on asking the workers for their devices; 0 waits as long as it takes
+	guards     []*memGuard   // Macs whose memory is watched while the pool loads
+	notes      []string      // lines about those Macs, shown with the plan
 }
 
 const (
@@ -72,6 +76,9 @@ func loadConfig(path string) (*Config, error) {
 		}
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
+	if cfg.path, err = filepath.Abs(path); err != nil {
+		return nil, err
+	}
 
 	if cfg.Model == "" {
 		return nil, fmt.Errorf("%s: \"model\" is required: the path to a .gguf file", path)
@@ -91,10 +98,43 @@ func loadConfig(path string) (*Config, error) {
 	if cfg.Parallel < 1 {
 		return nil, fmt.Errorf("%s: parallel must be 1 or more", path)
 	}
+	if err := checkServerArgs(path, cfg.ServerArgs); err != nil {
+		return nil, err
+	}
 	if err := checkWorkers(path, cfg.Workers); err != nil {
 		return nil, err
 	}
 	return cfg, nil
+}
+
+// ownedArgs are llama-server arguments llmpool sets from llmpool.json or from
+// its plan. Given again in server_args they reach llama-server after the
+// plan's own, so the model would load with settings the split was not planned for.
+var ownedArgs = map[string]string{
+	"-c": `"ctx"`, "--ctx-size": `"ctx"`,
+	"-np": `"parallel"`, "--parallel": `"parallel"`,
+	"-m": `"model"`, "--model": `"model"`,
+	"--host": `"listen"`, "--port": `"listen"`,
+	"--rpc": `"workers"`,
+	"-dev":  "the plan", "--device": "the plan", "-fit": "the plan", "--fit": "the plan",
+}
+
+// checkServerArgs refuses server_args that would load the model differently
+// from its plan, and memory flags joined to their value, which the fitter
+// would not see.
+func checkServerArgs(path string, args []string) error {
+	for _, a := range args {
+		name, value, joined := strings.Cut(a, "=")
+		switch owner, owned := ownedArgs[name]; {
+		case owned && owner == "the plan":
+			return fmt.Errorf("%s: server_args sets %s, which llmpool sets from the plan; to pin a split, put -ngl and -ts in server_args", path, name)
+		case owned:
+			return fmt.Errorf("%s: server_args sets %s, which llmpool sets from %s; set it there instead, so the split is planned for it", path, name, owner)
+		case joined && memoryFlags[name]:
+			return fmt.Errorf("%s: write %s as two items in server_args, e.g. [%q, %q], so llmpool can read it", path, a, name, value)
+		}
+	}
+	return nil
 }
 
 func checkWorkers(path string, ws []Worker) error {

@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 746" width="960" height="746" role="img" aria-labelledby="title desc">
+<title id="title">What each llmpool command does on your computer</title>
+<desc id="desc">A table. setup downloads llama.cpp b12774 and writes it to llmpool's folder; it starts nothing. worker starts llama.cpp's rpc-server, listens on the -listen TCP port such as 50052 and on UDP 50051 to be found, and can write worker-secret and a model cache. find and init search the network on UDP 50051; init writes llmpool.json. plan reaches each worker and runs llama.cpp's fitter briefly. start sends each worker its share of the model, starts llama-server listening on 127.0.0.1:9931 and writes state.json and host.log. status and bench only ask the running server. stop ends what start started and deletes state.json, keeping logs, llama.cpp and llmpool.json. A worker has no password unless started with -secret or -allow.</desc>
+
+<style>
+  .bg{fill:#fcfcfb;stroke:rgba(11,11,11,.12)}
+  .t{fill:#0b0b0b;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .s{fill:#52514e;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .soft{fill:#f3f2ee;stroke:#d6d5ce;stroke-width:1}
+  .grid{stroke:#e1e0d9;stroke-width:1}
+  .axis{stroke:#c3c2b7;stroke-width:1}
+  .warn{fill:#b42f2f;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  @media (prefers-color-scheme: dark){
+    .bg{fill:#1a1a19;stroke:rgba(255,255,255,.14)}
+    .t{fill:#f0efec}.s{fill:#c3c2b7}
+    .soft{fill:#242423;stroke:#3a3a37}
+    .grid{stroke:#2c2c2a}.axis{stroke:#4a4a46}
+    .warn{fill:#f08a8a}
+  }
+</style>
+<rect class="bg" x="0.5" y="0.5" width="959" height="745" rx="12"/>
+<text class="t" x="16" y="38" font-size="20" font-weight="700">What each command does on your computer</text>
+<text class="s" x="16" y="60" font-size="13">What crosses the network, which programs start, which ports open, and which files are written. llmpool v0.1.0.</text>
+<text class="t" x="16" y="92" font-size="13" font-weight="700">Command</text>
+<text class="t" x="138" y="92" font-size="13" font-weight="700">Talks to the network</text>
+<text class="t" x="366" y="92" font-size="13" font-weight="700">Starts</text>
+<text class="t" x="566" y="92" font-size="13" font-weight="700">Listens on</text>
+<text class="t" x="752" y="92" font-size="13" font-weight="700">Writes</text>
+<path class="axis" d="M16,102 L944,102"/>
+<rect class="soft" x="12" y="110" width="936" height="26" rx="6"/>
+<text class="s" x="22" y="128" font-size="12.5" font-weight="600">Once, on every machine</text>
+<text class="t m" x="16" y="158" font-size="14" font-weight="700">setup</text>
+<text class="t" x="138" y="158" font-size="12.5">downloads llama.cpp b12774</text>
+<text class="t" x="138" y="174" font-size="12.5">from its GitHub releases and</text>
+<text class="t" x="138" y="190" font-size="12.5">checks each file's checksum</text>
+<text class="s" x="366" y="158" font-size="12.5">nothing</text>
+<text class="s" x="566" y="158" font-size="12.5">nothing</text>
+<text class="t" x="752" y="158" font-size="12.5">llama/ in llmpool's folder (1);</text>
+<text class="t" x="752" y="174" font-size="12.5">the download: 16 MB on a Mac,</text>
+<text class="t" x="752" y="190" font-size="12.5">about 715 MB on an NVIDIA PC</text>
+<path class="grid" d="M16,200 L944,200"/>
+<rect class="soft" x="12" y="206" width="936" height="26" rx="6"/>
+<text class="s" x="22" y="224" font-size="12.5" font-weight="600">On each helper machine</text>
+<text class="t m" x="16" y="254" font-size="14" font-weight="700">worker</text>
+<text class="t" x="138" y="254" font-size="12.5">waits for the host; answers</text>
+<text class="t" x="138" y="270" font-size="12.5">a search, and on a Mac says</text>
+<text class="t" x="138" y="286" font-size="12.5">how much memory is free</text>
+<text class="t" x="366" y="254" font-size="12.5">llama.cpp's rpc-server,</text>
+<text class="t" x="366" y="270" font-size="12.5">in this window; Ctrl+C</text>
+<text class="t" x="366" y="286" font-size="12.5">stops it</text>
+<text class="t" x="566" y="254" font-size="12.5">TCP, your -listen port</text>
+<text class="t" x="566" y="270" font-size="12.5">(e.g. 50052); UDP 50051</text>
+<text class="t" x="566" y="286" font-size="12.5">to be found</text>
+<text class="t" x="752" y="254" font-size="12.5">worker-secret, with -secret;</text>
+<text class="t" x="752" y="270" font-size="12.5">its share of the model,</text>
+<text class="t" x="752" y="286" font-size="12.5">with -cache (2)</text>
+<path class="grid" d="M16,296 L944,296"/>
+<rect class="soft" x="12" y="302" width="936" height="26" rx="6"/>
+<text class="s" x="22" y="320" font-size="12.5" font-weight="600">On the host, the machine you sit at</text>
+<text class="t m" x="16" y="350" font-size="14" font-weight="700">find</text>
+<text class="t" x="138" y="350" font-size="12.5">asks the network who runs</text>
+<text class="t" x="138" y="366" font-size="12.5">a worker (UDP 50051, 2 s)</text>
+<text class="s" x="366" y="350" font-size="12.5">nothing</text>
+<text class="s" x="566" y="350" font-size="12.5">nothing</text>
+<text class="t" x="752" y="350" font-size="12.5">nothing: prints a line</text>
+<text class="t" x="752" y="366" font-size="12.5">per worker</text>
+<path class="grid" d="M16,376 L944,376"/>
+<text class="t m" x="16" y="396" font-size="14" font-weight="700">init</text>
+<text class="t" x="138" y="396" font-size="12.5">the same search</text>
+<text class="s" x="366" y="396" font-size="12.5">nothing</text>
+<text class="s" x="566" y="396" font-size="12.5">nothing</text>
+<text class="t" x="752" y="396" font-size="12.5">llmpool.json in the folder</text>
+<text class="t" x="752" y="412" font-size="12.5">you run it from</text>
+<path class="grid" d="M16,422 L944,422"/>
+<text class="t m" x="16" y="442" font-size="14" font-weight="700">plan</text>
+<text class="t" x="138" y="442" font-size="12.5">reaches each worker; asks</text>
+<text class="t" x="138" y="458" font-size="12.5">a Mac its real free memory</text>
+<text class="t" x="366" y="442" font-size="12.5">llama.cpp's fitter, briefly</text>
+<text class="s" x="566" y="442" font-size="12.5">nothing</text>
+<text class="t" x="752" y="442" font-size="12.5">nothing it keeps; prints</text>
+<text class="t" x="752" y="458" font-size="12.5">the split</text>
+<path class="grid" d="M16,468 L944,468"/>
+<text class="t m" x="16" y="488" font-size="14" font-weight="700">start</text>
+<text class="t" x="138" y="488" font-size="12.5">the same as plan, then sends</text>
+<text class="t" x="138" y="504" font-size="12.5">each worker its share of the</text>
+<text class="t" x="138" y="520" font-size="12.5">model (slow the first time)</text>
+<text class="t" x="366" y="488" font-size="12.5">llama-server in the</text>
+<text class="t" x="366" y="504" font-size="12.5">background, and a local</text>
+<text class="t" x="366" y="520" font-size="12.5">encrypted link per -secret worker</text>
+<text class="t" x="566" y="488" font-size="12.5">127.0.0.1:9931 by default:</text>
+<text class="t" x="566" y="504" font-size="12.5">this machine only</text>
+<text class="t" x="566" y="520" font-size="12.5">("listen" changes it)</text>
+<text class="t" x="752" y="488" font-size="12.5">state.json, host.log and a</text>
+<text class="t" x="752" y="504" font-size="12.5">log per link, in llmpool's</text>
+<text class="t" x="752" y="520" font-size="12.5">folder (1)</text>
+<path class="grid" d="M16,530 L944,530"/>
+<text class="t m" x="16" y="550" font-size="14" font-weight="700">status</text>
+<text class="t" x="138" y="550" font-size="12.5">asks the server if it is up</text>
+<text class="s" x="366" y="550" font-size="12.5">nothing</text>
+<text class="s" x="566" y="550" font-size="12.5">nothing</text>
+<text class="s" x="752" y="550" font-size="12.5">nothing</text>
+<path class="grid" d="M16,560 L944,560"/>
+<text class="t m" x="16" y="580" font-size="14" font-weight="700">bench</text>
+<text class="t" x="138" y="580" font-size="12.5">sends test prompts to</text>
+<text class="t" x="138" y="596" font-size="12.5">the running pool</text>
+<text class="s" x="366" y="580" font-size="12.5">nothing</text>
+<text class="s" x="566" y="580" font-size="12.5">nothing</text>
+<text class="t" x="752" y="580" font-size="12.5">nothing: prints speed</text>
+<text class="t" x="752" y="596" font-size="12.5">and memory</text>
+<path class="grid" d="M16,606 L944,606"/>
+<text class="t m" x="16" y="626" font-size="14" font-weight="700">stop</text>
+<text class="s" x="138" y="626" font-size="12.5">nothing</text>
+<text class="t" x="366" y="626" font-size="12.5">ends what start started:</text>
+<text class="t" x="366" y="642" font-size="12.5">llama-server and the links</text>
+<text class="t" x="566" y="626" font-size="12.5">closes those ports</text>
+<text class="t" x="752" y="626" font-size="12.5">deletes state.json; keeps</text>
+<text class="t" x="752" y="642" font-size="12.5">the logs, llama/ and</text>
+<text class="t" x="752" y="658" font-size="12.5">llmpool.json</text>
+<path class="grid" d="M16,668 L944,668"/>
+<text class="warn" x="16" y="688" font-size="12.5" font-weight="600">Watch out: a worker has no password unless it is started with -secret (encrypts the link) or -allow HOST_ADDRESS.</text>
+<text class="s" x="16" y="710" font-size="12">(1) llmpool's folder: %LOCALAPPDATA%\llmpool on Windows, ~/Library/Caches/llmpool on a Mac, ~/.cache/llmpool on Linux.</text>
+<text class="s" x="16" y="728" font-size="12">(2) kept by llama.cpp in its own cache folder. Removing llmpool means stop, then delete these folders, llmpool.json and the llmpool file.</text>
+</svg>

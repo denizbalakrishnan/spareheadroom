@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 622" width="940" height="622" role="img" aria-labelledby="title desc">
+<title id="title">How llmpool makes one answer across two machines</title>
+<desc id="desc">Every new token needs every layer, so each trip goes from the host's graphics card and processor over Wi-Fi to the Mac and back. Without drafting a trip yields one token, about 270 ms each (3.64 and 3.72 tokens per second). With drafting, the model's own draft layer on the host's graphics card guesses three tokens, the full model checks them in one trip, and the matching guesses plus one token of its own are kept: 518 ms per trip, 2.93 tokens kept on average, 5.60 tokens per second (2026-11-21). About 53 KB cross to the Mac and 23 KB back per token; a trip costs roughly 261 ms plus 62 ms per token checked.</desc>
+
+<style>
+  .bg{fill:#fcfcfb;stroke:rgba(11,11,11,.12)}
+  .t{fill:#0b0b0b;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .s{fill:#52514e;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .m{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  .box{fill:#ffffff;stroke:#b5b4ad;stroke-width:1.2}
+  .ln{stroke:#6b6a65;stroke-width:1.6;fill:none}
+  .ah{fill:#6b6a65}
+  .gpu{fill:#2a78d6}.old{fill:#a3a29b}
+  .gpuT{fill:rgba(42,120,214,.10);stroke:#2a78d6;stroke-width:1.6}
+  .macT{fill:rgba(235,104,52,.10);stroke:#eb6834;stroke-width:1.6}
+  @media (prefers-color-scheme: dark){
+    .bg{fill:#1a1a19;stroke:rgba(255,255,255,.14)}
+    .t{fill:#f0efec}.s{fill:#c3c2b7}
+    .box{fill:#232322;stroke:#5b5a56}
+    .ln{stroke:#a9a89f}.ah{fill:#a9a89f}
+    .gpu{fill:#3987e5}.old{fill:#6b6a65}
+    .gpuT{fill:rgba(57,135,229,.16);stroke:#3987e5}
+    .macT{fill:rgba(217,89,38,.16);stroke:#d95926}
+  }
+</style>
+<defs>
+  <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path class="ah" d="M0,0 L10,5 L0,10 z"/>
+  </marker>
+</defs>
+<rect class="bg" x="0.5" y="0.5" width="939" height="621" rx="12"/>
+<text class="t" x="16" y="38" font-size="20" font-weight="700">How one answer is made</text>
+<text class="s" x="16" y="60" font-size="13">Each new token needs every layer, so every trip crosses the network to the worker and back.</text>
+<rect class="gpuT" x="150" y="92" width="170" height="52" rx="8"/>
+<text class="t" x="235" y="113" font-size="13" font-weight="700" text-anchor="middle">Host: card</text>
+<text class="s" x="235" y="131" font-size="12" text-anchor="middle">+ processor layers</text>
+<path class="ln" d="M322,118 L432,118" marker-start="url(#a)" marker-end="url(#a)"/>
+<text class="s" x="377" y="110" font-size="12" text-anchor="middle">Wi-Fi</text>
+<rect class="macT" x="436" y="92" width="150" height="52" rx="8"/>
+<text class="t" x="511" y="113" font-size="13" font-weight="700" text-anchor="middle">Mac</text>
+<text class="s" x="511" y="131" font-size="12" text-anchor="middle">its share of layers</text>
+<text class="t" x="16" y="113" font-size="13.5" font-weight="700">Without drafting</text>
+<text class="s" x="16" y="131" font-size="12">1 token per trip</text>
+<rect class="old" x="610" y="108" width="20" height="20" rx="4"/>
+<text class="t" x="642" y="113" font-size="12.5">about 270 ms per token:</text>
+<text class="t" x="642" y="130" font-size="12.5">3.64 and 3.72 tokens per second</text>
+<rect class="gpuT" x="150" y="186" width="170" height="52" rx="8"/>
+<text class="t" x="235" y="207" font-size="13" font-weight="700" text-anchor="middle">Host: card</text>
+<text class="s" x="235" y="225" font-size="12" text-anchor="middle">+ processor layers</text>
+<path class="ln" d="M322,212 L432,212" marker-start="url(#a)" marker-end="url(#a)"/>
+<text class="s" x="377" y="204" font-size="12" text-anchor="middle">Wi-Fi</text>
+<rect class="macT" x="436" y="186" width="150" height="52" rx="8"/>
+<text class="t" x="511" y="207" font-size="13" font-weight="700" text-anchor="middle">Mac</text>
+<text class="s" x="511" y="225" font-size="12" text-anchor="middle">its share of layers</text>
+<text class="t" x="16" y="207" font-size="13.5" font-weight="700">With drafting</text>
+<text class="s" x="16" y="225" font-size="12">guess, then check</text>
+<text class="s" x="16" y="241" font-size="12">in one trip</text>
+<rect class="gpu" x="610" y="202" width="20" height="20" rx="4"/>
+<rect class="gpu" x="634" y="202" width="20" height="20" rx="4"/>
+<rect class="gpu" x="658" y="202" width="20" height="20" rx="4"/>
+<text class="t" x="694" y="207" font-size="12.5">518 ms per trip, 2.93</text>
+<text class="t" x="694" y="224" font-size="12.5">tokens kept on average:</text>
+<text class="t" x="694" y="241" font-size="12.5">5.60 tokens per second</text>
+<rect class="box" x="16" y="274" width="292" height="118" rx="8"/>
+<circle class="gpu" cx="38" cy="296" r="11"/>
+<text class="m" x="38" y="301" font-size="13" font-weight="700" text-anchor="middle" fill="#ffffff">1</text>
+<text class="t" x="58" y="301" font-size="14" font-weight="700">Guess</text>
+<text class="s" x="30" y="326" font-size="12.5">The model file's own draft layer, on</text>
+<text class="s" x="30" y="342" font-size="12.5">the host's graphics card, guesses the</text>
+<text class="s" x="30" y="358" font-size="12.5">next 3 tokens (5 when at most 4 layers</text>
+<text class="s" x="30" y="374" font-size="12.5">are on the host's processor).</text>
+<rect class="box" x="320" y="274" width="292" height="118" rx="8"/>
+<circle class="gpu" cx="342" cy="296" r="11"/>
+<text class="m" x="342" y="301" font-size="13" font-weight="700" text-anchor="middle" fill="#ffffff">2</text>
+<text class="t" x="362" y="301" font-size="14" font-weight="700">Check in one trip</text>
+<text class="s" x="334" y="326" font-size="12.5">The full model reads all the guesses</text>
+<text class="s" x="334" y="342" font-size="12.5">at once, through every layer on every</text>
+<text class="s" x="334" y="358" font-size="12.5">machine: one trip over Wi-Fi.</text>
+<rect class="box" x="624" y="274" width="292" height="118" rx="8"/>
+<circle class="gpu" cx="646" cy="296" r="11"/>
+<text class="m" x="646" y="301" font-size="13" font-weight="700" text-anchor="middle" fill="#ffffff">3</text>
+<text class="t" x="666" y="301" font-size="14" font-weight="700">Keep</text>
+<text class="s" x="638" y="326" font-size="12.5">Guesses that match what the full</text>
+<text class="s" x="638" y="342" font-size="12.5">model would have written are kept,</text>
+<text class="s" x="638" y="358" font-size="12.5">plus one token of its own.</text>
+<text class="t" x="16" y="420" font-size="15" font-weight="700">Why the trip over the network matters</text>
+<circle class="ah" cx="22" cy="442" r="3"/>
+<text class="t" x="32" y="446" font-size="12.5">A trip has a large fixed cost: roughly 261 ms plus 62 ms per token checked (2026-11-30). So checking several guesses at once paid off.</text>
+<circle class="ah" cx="22" cy="464" r="3"/>
+<text class="t" x="32" y="468" font-size="12.5">What crosses per token is small: about 53 KB to the Mac and 23 KB back (2026-11-19).</text>
+<circle class="ah" cx="22" cy="486" r="3"/>
+<text class="t" x="32" y="490" font-size="12.5">On 2.4 GHz Wi-Fi the delay to the Mac was 19 ms when idle and 36 ms (median) while generating, 121 ms at the 90th percentile.</text>
+<circle class="ah" cx="22" cy="508" r="3"/>
+<text class="t" x="32" y="512" font-size="12.5">A faster 5 GHz link sped up reading the prompt but not generating: there the Mac's memory was the limit.</text>
+<circle class="ah" cx="22" cy="530" r="3"/>
+<text class="t" x="32" y="534" font-size="12.5">The model itself crosses only at load: 25 minutes for the Mac's 10 GB share over slow Wi-Fi; under a minute later with -cache.</text>
+<circle class="ah" cx="22" cy="552" r="3"/>
+<text class="t" x="32" y="556" font-size="12.5">A model that reads little per token can lose: a mixture-of-experts model made 10.54 tokens/s pooled, 16.68 on the PC alone.</text>
+<text class="s" x="16" y="586" font-size="12">Measured on one Windows PC and one MacBook. The two lanes above: 2026-11-21, seeded test, Q4_0 file. Link figures: 2026-11-19.</text>
+<text class="s" x="16" y="604" font-size="12">Mixture-of-experts figures: 2026-11-30. All from BASELINES.md and README.md.</text>
+</svg>

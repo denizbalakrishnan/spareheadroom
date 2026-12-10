@@ -16,6 +16,27 @@ import (
 	"testing"
 )
 
+const testBuild = llamaBuild + " cuda"
+
+// version and setup read the folder: what is there, and whether setup recorded its build.
+func TestLlamaStatus(t *testing.T) {
+	dir := t.TempDir()
+	if _, ok := installedBuild(dir); ok {
+		t.Error("an empty folder has no recorded build")
+	}
+	if got := llamaStatus(dir); !strings.HasSuffix(got, "not installed; run `llmpool setup`") {
+		t.Errorf("empty folder: %q", got)
+	}
+	os.WriteFile(filepath.Join(dir, exeName("llama-server")), nil, 0o755)
+	if got := llamaStatus(dir); !strings.Contains(got, "build not recorded") {
+		t.Errorf("install without a record: %q", got)
+	}
+	os.WriteFile(filepath.Join(dir, buildFile), []byte("b12503 cuda\r\n"), 0o644)
+	if got := llamaStatus(dir); !strings.HasSuffix(got, ": b12503 cuda") {
+		t.Errorf("recorded install: %q", got)
+	}
+}
+
 func zipOf(t *testing.T, files map[string]string) []byte {
 	t.Helper()
 	var b bytes.Buffer
@@ -78,7 +99,7 @@ func TestInstallFromZips(t *testing.T) {
 	})
 	dir := filepath.Join(t.TempDir(), "llama")
 
-	if ok, err := installLlama(url, assets, dir, false); err != nil || !ok {
+	if ok, err := installLlama(url, assets, dir, testBuild, false); err != nil || !ok {
 		t.Fatalf("install = %v, %v; want true, nil", ok, err)
 	}
 	for _, name := range []string{server, "ggml-base.dll", "cublas64_12.dll"} {
@@ -89,11 +110,14 @@ func TestInstallFromZips(t *testing.T) {
 	if _, err := os.Stat(dir + ".part"); err == nil {
 		t.Error("the staging folder was left behind")
 	}
+	if label, ok := installedBuild(dir); !ok || label != testBuild {
+		t.Errorf("installedBuild = %q, %v; want %q, true", label, ok, testBuild)
+	}
 
-	if ok, err := installLlama(url, assets, dir, false); err != nil || ok {
+	if ok, err := installLlama(url, assets, dir, testBuild, false); err != nil || ok {
 		t.Errorf("second install = %v, %v; want false (already there), nil", ok, err)
 	}
-	if ok, err := installLlama(url, assets, dir, true); err != nil || !ok {
+	if ok, err := installLlama(url, assets, dir, testBuild, true); err != nil || !ok {
 		t.Errorf("forced install = %v, %v; want true, nil", ok, err)
 	}
 }
@@ -109,11 +133,14 @@ func TestInstallFromTar(t *testing.T) {
 	})
 	dir := filepath.Join(t.TempDir(), "llama")
 
-	if ok, err := installLlama(url, assets, dir, false); err != nil || !ok {
+	if ok, err := installLlama(url, assets, dir, testBuild, false); err != nil || !ok {
 		t.Fatalf("install = %v, %v; want true, nil", ok, err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, server)); err != nil {
 		t.Errorf("llama-server should sit directly in the folder: %v", err)
+	}
+	if label, ok := installedBuild(dir); !ok || label != testBuild {
+		t.Errorf("installedBuild = %q, %v; want %q, true", label, ok, testBuild)
 	}
 	for name := range links {
 		if body, err := os.ReadFile(filepath.Join(dir, name)); err != nil || string(body) != "lib" {
@@ -130,7 +157,7 @@ func TestInstallRefusals(t *testing.T) {
 		url, assets := serve(t, map[string][]byte{"llama.zip": good})
 		assets[0].sha256 = strings.Repeat("0", 64)
 		dir := filepath.Join(t.TempDir(), "llama")
-		if _, err := installLlama(url, assets, dir, false); err == nil || !strings.Contains(err.Error(), "checksum") {
+		if _, err := installLlama(url, assets, dir, testBuild, false); err == nil || !strings.Contains(err.Error(), "checksum") {
 			t.Errorf("want a checksum error, got %v", err)
 		}
 		if _, err := os.Stat(dir); err == nil {
@@ -141,7 +168,7 @@ func TestInstallRefusals(t *testing.T) {
 	t.Run("path outside the folder", func(t *testing.T) {
 		url, assets := serve(t, map[string][]byte{"llama.zip": zipOf(t, map[string]string{server: "server", "../escape.txt": "x"})})
 		parent := t.TempDir()
-		if _, err := installLlama(url, assets, filepath.Join(parent, "llama"), false); err == nil {
+		if _, err := installLlama(url, assets, filepath.Join(parent, "llama"), testBuild, false); err == nil {
 			t.Error("want an error for an entry that points outside the folder")
 		}
 		if _, err := os.Stat(filepath.Join(parent, "escape.txt")); err == nil {
@@ -153,7 +180,7 @@ func TestInstallRefusals(t *testing.T) {
 		url, assets := serve(t, map[string][]byte{"llama.zip": good})
 		dir := t.TempDir()
 		os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("mine"), 0o644)
-		if _, err := installLlama(url, assets, dir, true); err == nil {
+		if _, err := installLlama(url, assets, dir, testBuild, true); err == nil {
 			t.Error("a non-empty folder without llama.cpp must not be replaced, even with force")
 		}
 		if _, err := os.Stat(filepath.Join(dir, "notes.txt")); err != nil {
@@ -167,7 +194,7 @@ func TestInstallRefusals(t *testing.T) {
 		}
 		url, assets := serve(t, map[string][]byte{"llama.zip": good})
 		dir := filepath.Join(t.TempDir(), "llama")
-		if _, err := installLlama(url, assets, dir, false); err != nil {
+		if _, err := installLlama(url, assets, dir, testBuild, false); err != nil {
 			t.Fatal(err)
 		}
 		f, err := os.Open(filepath.Join(dir, server))
@@ -175,7 +202,7 @@ func TestInstallRefusals(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer f.Close()
-		if _, err := installLlama(url, assets, dir, true); err == nil || !strings.Contains(err.Error(), "in use") {
+		if _, err := installLlama(url, assets, dir, testBuild, true); err == nil || !strings.Contains(err.Error(), "in use") {
 			t.Errorf("want an in-use error, got %v", err)
 		}
 		if _, err := os.Stat(filepath.Join(dir, server)); err != nil {
@@ -185,7 +212,7 @@ func TestInstallRefusals(t *testing.T) {
 
 	t.Run("archive without llama-server", func(t *testing.T) {
 		url, assets := serve(t, map[string][]byte{"llama.zip": zipOf(t, map[string]string{"readme.txt": "x"})})
-		if _, err := installLlama(url, assets, filepath.Join(t.TempDir(), "llama"), false); err == nil {
+		if _, err := installLlama(url, assets, filepath.Join(t.TempDir(), "llama"), testBuild, false); err == nil {
 			t.Error("want an error when llama-server is missing")
 		}
 	})

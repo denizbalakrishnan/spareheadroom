@@ -4,12 +4,16 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // Captured from llama.cpp b12503 on Windows with one worker lending CUDA0 and CPU.
@@ -87,6 +91,10 @@ func TestOrderDevicesMissingWorker(t *testing.T) {
 	// The worker may be one that wants a secret, which this config does not give.
 	if err == nil || !strings.Contains(err.Error(), `-secret, paste the line it printed, with its "secret"`) {
 		t.Errorf("want the hint about -secret for a worker without a secret, got %v", err)
+	}
+	// Or one on another llama.cpp build, which llama.cpp drops just the same.
+	if err == nil || !strings.Contains(err.Error(), "compare `llmpool version` on both machines") {
+		t.Errorf("want the hint about the llama.cpp build, got %v", err)
 	}
 }
 
@@ -244,6 +252,36 @@ func TestBlockCount(t *testing.T) {
 	}
 }
 
+// startArgs is start's whole llama-server command line, which the supervisor
+// reuses; these are the lines v0.1.0 makes for three splits of a 66-layer model.
+func TestStartArgs(t *testing.T) {
+	model := tinyGGUF(t)
+	cfg := &Config{Model: model, Listen: "127.0.0.1:9931", Parallel: 1, ServerArgs: []string{"--jinja"},
+		Workers: []Worker{{Name: "mac", Addr: "192.168.1.20:50052", Devices: []string{"MTL0"}}}}
+	split := []string{"-dev", "CUDA0,RPC0", "-fit", "off", "-c", "8192", "-ngl", "48", "-ts", "41,7"}
+	head := "-m " + model + " --host 127.0.0.1 --port 9931 --rpc 192.168.1.20:50052 --ctx-checkpoints 0 " + strings.Join(split, " ") + " -np 1"
+	if runtime.GOOS != "darwin" {
+		head += " -tb " + strconv.Itoa(runtime.NumCPU())
+	}
+	for _, c := range []struct {
+		name string
+		plan Plan
+		want string
+	}{
+		{"18 on the processor", Plan{Total: 66, Layers: []int{7, 41}, Args: split},
+			head + " --spec-type draft-mtp --spec-draft-p-min 0 --no-host --jinja"},
+		{"4 on the processor", Plan{Total: 66, Layers: []int{6, 56}, Args: split},
+			head + " --spec-type draft-mtp --spec-draft-p-min 0 --spec-draft-n-max 5 --no-host --jinja"},
+		{"none on the processor", Plan{Total: 66, Layers: []int{6, 60}, Args: split},
+			head + " --spec-type draft-mtp --spec-draft-p-min 0 --spec-draft-n-max 5 --jinja"},
+	} {
+		args, drafting := startArgs(cfg, c.plan)
+		if got := strings.Join(args, " "); got != c.want || !drafting {
+			t.Errorf("%s: startArgs = %q, %v\nwant %q, true", c.name, got, drafting, c.want)
+		}
+	}
+}
+
 func decodeConfig(t *testing.T, path string) Config {
 	t.Helper()
 	f, err := os.Open(path)
@@ -391,5 +429,54 @@ func TestFitterArgs(t *testing.T) {
 	got := strings.Join(fitterArgs(cfg), " ")
 	if want := "-np 2 -ub 128 -ctk q8_0"; got != want {
 		t.Errorf("fitterArgs = %q, want %q", got, want)
+	}
+	// Switches go alone, and -fa takes a value only when one follows.
+	cfg = &Config{Parallel: 1, ServerArgs: []string{"-fa", "off", "-nkvo", "--jinja", "-b", "256", "--swa-full", "-ub", "128", "-fa", "--no-op-offload"}}
+	got = strings.Join(fitterArgs(cfg), " ")
+	if want := "-np 1 -fa off -nkvo -b 256 --swa-full -ub 128 -fa --no-op-offload"; got != want {
+		t.Errorf("fitterArgs = %q, want %q", got, want)
+	}
+}
+
+func TestCheckServerArgs(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		want string // "" for no error
+	}{
+		{[]string{"-c", "4096"}, `which llmpool sets from "ctx"`},
+		{[]string{"--parallel", "2"}, `"parallel"`},
+		{[]string{"--ctx-size=4096"}, `"ctx"`},
+		{[]string{"-ctk=q8_0"}, `write -ctk=q8_0 as two items in server_args, e.g. ["-ctk", "q8_0"]`},
+		{[]string{"-dev", "CUDA0"}, "to pin a split, put -ngl and -ts in server_args"},
+		{[]string{"-ngl", "40", "-ts", "1,1", "--jinja", "-ctk", "q8_0", "--spec-type", "none"}, ""},
+		{[]string{"--chat-template-kwargs", `{"enable_thinking":false}`, "--api-key", "a=b"}, ""},
+		{nil, ""},
+	} {
+		err := checkServerArgs("llmpool.json", c.args)
+		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+			t.Errorf("checkServerArgs(%q) = %v; want %q", c.args, err, c.want)
+		}
+	}
+}
+
+func TestLoadingNote(t *testing.T) {
+	if got := loadingNote(3*time.Minute, true); !strings.Contains(got, "3m0s") || !strings.Contains(got, "-cache") {
+		t.Errorf("with workers: %q", got)
+	}
+	if got := loadingNote(time.Minute, false); !strings.Contains(got, "1m0s") || strings.Contains(got, "worker") {
+		t.Errorf("without workers: %q", got)
+	}
+}
+
+func TestLoadHint(t *testing.T) {
+	failed := errors.New("llama-server exited while loading")
+	if err := loadHint(failed, true); !errors.Is(err, failed) || !strings.Contains(err.Error(), `"--spec-type", "none"`) {
+		t.Errorf("drafting: %v", err)
+	}
+	if err := loadHint(failed, false); err != failed {
+		t.Errorf("not drafting: %v; want the error unchanged", err)
+	}
+	if err := loadHint(nil, true); err != nil {
+		t.Errorf("no error: %v", err)
 	}
 }

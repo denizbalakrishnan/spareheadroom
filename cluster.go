@@ -27,11 +27,22 @@ type Proc struct {
 	Log  string `json:"log"`
 }
 
+// role is what the process is to the pool, from its log's name: "host",
+// "worker-NAME", "tunnel-NAME" or "supervise".
+func (p Proc) role() string { return strings.TrimSuffix(filepath.Base(p.Log), ".log") }
+
 // State is what start leaves on disk so stop, status and bench can find the pool.
 type State struct {
-	URL   string `json:"url"`
-	Model string `json:"model"`
-	Procs []Proc `json:"procs"`
+	URL     string            `json:"url"`
+	Model   string            `json:"model"`
+	Procs   []Proc            `json:"procs"`
+	Config  string            `json:"config,omitempty"`  // absolute path of the settings file
+	Tunnels map[string]string `json:"tunnels,omitempty"` // worker name: local address of its encrypted link
+}
+
+// find returns the index of the process with the given role, or -1.
+func (s *State) find(role string) int {
+	return slices.IndexFunc(s.Procs, func(p Proc) bool { return p.role() == role })
 }
 
 func stateDir() string {
@@ -59,16 +70,51 @@ func loadState() (*State, error) {
 
 func (s *State) save() error {
 	data, _ := json.MarshalIndent(s, "", "  ")
-	return os.WriteFile(statePath(), data, 0o644)
+	return writeAtomic(statePath(), data)
 }
 
-// spawn starts a detached process and records it at once, so stop can clean
-// up even after an interrupted start. env adds variables to this process's own.
-func (s *State) spawn(logName string, env []string, prog string, args ...string) error {
+// writeAtomic replaces path in one step, so a reader never sees half a file:
+// the supervisor rewrites state.json while stop and status read it.
+func writeAtomic(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), "state-*.tmp")
+	if err != nil {
+		return err
+	}
+	_, err = tmp.Write(data)
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Chmod(tmp.Name(), 0o644)
+	}
+	if err == nil {
+		err = renameRetry(tmp.Name(), path)
+	}
+	if err != nil {
+		os.Remove(tmp.Name())
+	}
+	return err
+}
+
+// renameRetry renames, trying again for a moment: Windows refuses to replace a
+// file that another process has open, and status or stop may be reading it.
+func renameRetry(from, to string) error {
+	var err error
+	for tries := 0; tries < 20; tries++ {
+		if err = os.Rename(from, to); err == nil || errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	return err
+}
+
+// launch starts a detached process that writes to logName.log in stateDir.
+func launch(logName string, env []string, prog string, args ...string) (*os.Process, Proc, error) {
 	logPath := filepath.Join(stateDir(), logName+".log")
 	logFile, err := os.Create(logPath)
 	if err != nil {
-		return err
+		return nil, Proc{}, err
 	}
 	defer logFile.Close()
 
@@ -79,11 +125,37 @@ func (s *State) spawn(logName string, env []string, prog string, args ...string)
 	}
 	detach(cmd)
 	if err := cmd.Start(); err != nil {
-		return err
+		return nil, Proc{}, err
 	}
 	name := strings.TrimSuffix(filepath.Base(prog), ".exe")
-	s.Procs = append(s.Procs, Proc{Name: name, PID: cmd.Process.Pid, Log: logPath})
-	cmd.Process.Release()
+	return cmd.Process, Proc{Name: name, PID: cmd.Process.Pid, Log: logPath}, nil
+}
+
+// spawn starts a detached process and records it at once, so stop can clean
+// up even after an interrupted start. env adds variables to this process's own.
+func (s *State) spawn(logName string, env []string, prog string, args ...string) error {
+	proc, p, err := launch(logName, env, prog, args...)
+	if err != nil {
+		return err
+	}
+	s.Procs = append(s.Procs, p)
+	proc.Release()
+	return s.save()
+}
+
+// respawn starts the process in slot i again, in the same slot, and keeps its
+// previous log as ROLE.prev.log.
+func (s *State) respawn(i int, env []string, prog string, args ...string) error {
+	old := s.Procs[i].Log
+	renameRetry(old, strings.TrimSuffix(old, ".log")+".prev.log")
+	proc, p, err := launch(s.Procs[i].role(), env, prog, args...)
+	if err != nil {
+		return err
+	}
+	// The supervisor outlives what it starts. Waiting reaps a process that ends;
+	// unreaped, it would stay listed and look alive.
+	go proc.Wait()
+	s.Procs[i] = p
 	return s.save()
 }
 
@@ -131,9 +203,11 @@ func waitPort(addr string, timeout time.Duration) error {
 }
 
 // waitHealthy has no time limit: a large model sent over a slow link can take
-// many minutes. It gives up only if the server process dies.
-func waitHealthy(url string, host Proc) error {
+// many minutes. It gives up only if the server process dies. note, if set, is
+// told how long it has waited a minute in and every two minutes after.
+func waitHealthy(url string, host Proc, note func(time.Duration)) error {
 	client := &http.Client{Timeout: 2 * time.Second}
+	began, next := time.Now(), time.Minute
 	for {
 		if resp, err := client.Get(url + "/health"); err == nil {
 			resp.Body.Close()
@@ -145,8 +219,30 @@ func waitHealthy(url string, host Proc) error {
 			log, _ := os.ReadFile(host.Log)
 			return fmt.Errorf("llama-server exited while loading. Last lines of %s:\n%s", host.Log, tail(string(log), 15))
 		}
+		if waited := time.Since(began); note != nil && waited >= next {
+			note(waited.Round(time.Second))
+			next += 2 * time.Minute
+		}
 		time.Sleep(500 * time.Millisecond)
 	}
+}
+
+// loadingNote is printed while start waits, so a long first load does not look like a hang.
+func loadingNote(waited time.Duration, workers bool) string {
+	s := fmt.Sprintf("  still loading after %s.", waited)
+	if workers {
+		s += " The first load sends each worker its share of the model, which can take many minutes over Wi-Fi; with `llmpool worker -cache`, later loads skip that."
+	}
+	return s + " `llmpool status` shows what is running."
+}
+
+// loadHint adds what to try when llama-server ended while loading with drafting
+// on: llama.cpp may not support the draft layer of every model that carries one.
+func loadHint(err error, drafting bool) error {
+	if err == nil || !drafting {
+		return err
+	}
+	return fmt.Errorf("%w\nThis model file's draft layer was switched on. If the lines above mention the draft, MTP or speculative decoding, add \"--spec-type\", \"none\" to \"server_args\" in llmpool.json and run `llmpool start` again.", err)
 }
 
 // bringUp starts local workers, checks that every worker is reachable and
@@ -157,12 +253,7 @@ func bringUp(cfg *Config, st *State) ([]Device, Plan, error) {
 	}
 	for i, w := range cfg.Workers {
 		if w.Local {
-			host, port, _ := net.SplitHostPort(w.Addr)
-			args := []string{"-H", host, "-p", port, "-d", strings.Join(w.Devices, ",")}
-			if w.Threads > 0 {
-				args = append(args, "-t", strconv.Itoa(w.Threads))
-			}
-			if err := st.spawn("worker-"+w.Name, nil, exe(cfg, "ggml-rpc-server"), args...); err != nil {
+			if err := st.spawn("worker-"+w.Name, nil, exe(cfg, "ggml-rpc-server"), localWorkerArgs(w)...); err != nil {
 				return nil, Plan{}, fmt.Errorf("worker %q: %w", w.Name, err)
 			}
 		}
@@ -193,8 +284,14 @@ func bringUp(cfg *Config, st *State) ([]Device, Plan, error) {
 			return nil, Plan{}, fmt.Errorf("worker %q: %w", w.Name, err)
 		}
 		via := net.JoinHostPort("127.0.0.1", port)
-		// The secret goes in the environment: a command line can be read by other users.
-		if err := st.spawn("tunnel-"+w.Name, []string{"LLMPOOL_SECRET=" + w.Secret}, self, "tunnel", "-listen", via, "-to", w.Addr); err != nil {
+		if cfg.Supervise {
+			if st.Tunnels == nil {
+				st.Tunnels = map[string]string{}
+			}
+			st.Tunnels[w.Name] = via
+		}
+		env, args := tunnelArgs(w, via)
+		if err := st.spawn("tunnel-"+w.Name, env, self, args...); err != nil {
 			return nil, Plan{}, fmt.Errorf("worker %q: %w", w.Name, err)
 		}
 		if err := waitPort(via, 20*time.Second); err != nil {
@@ -202,13 +299,36 @@ func bringUp(cfg *Config, st *State) ([]Device, Plan, error) {
 		}
 		cfg.Workers[i].via = via
 	}
+	return planPool(cfg)
+}
+
+// planPool asks every device how much memory it has and works out the split.
+// Each call watches the Macs afresh, so it can plan again for a running pool.
+func planPool(cfg *Config) ([]Device, Plan, error) {
 	devs, err := listDevices(cfg)
 	if err != nil {
 		return nil, Plan{}, err
 	}
+	cfg.guards = nil
 	cfg.notes = cfg.useMemory(devs, readMemory)
 	plan, err := makePlan(cfg, devs)
 	return devs, plan, err
+}
+
+// localWorkerArgs is the rpc-server command line for a worker this machine starts.
+func localWorkerArgs(w Worker) []string {
+	host, port, _ := net.SplitHostPort(w.Addr)
+	args := []string{"-H", host, "-p", port, "-d", strings.Join(w.Devices, ",")}
+	if w.Threads > 0 {
+		args = append(args, "-t", strconv.Itoa(w.Threads))
+	}
+	return args
+}
+
+// tunnelArgs is the environment and command line of the encrypted link to w.
+// The secret goes in the environment: a command line can be read by other users.
+func tunnelArgs(w Worker, via string) (env, args []string) {
+	return []string{"LLMPOOL_SECRET=" + w.Secret}, []string{"tunnel", "-listen", via, "-to", w.Addr}
 }
 
 func printPlan(cfg *Config, devs []Device, p Plan) {
@@ -276,10 +396,14 @@ func apiURL(cfg *Config) string {
 }
 
 func refuseIfRunning() error {
-	if st, _ := loadState(); st != nil && st.anyAlive() {
-		return errors.New("the pool is already running; run `llmpool stop` first")
+	st, _ := loadState()
+	if st == nil || !st.anyAlive() {
+		return nil
 	}
-	return nil
+	if _, waiting := st.restarting(); waiting {
+		return errors.New("the pool's supervisor is waiting to start llama-server again (`llmpool status` says for what); run `llmpool stop` first")
+	}
+	return errors.New("the pool is already running; run `llmpool stop` first")
 }
 
 // draftArgs switches on speculative decoding when the model file carries its
@@ -321,19 +445,9 @@ func noHostArgs(cfg *Config, p Plan, drafting bool) []string {
 	return []string{"--no-host"}
 }
 
-func cmdStart(cfg *Config) error {
-	if err := refuseIfRunning(); err != nil {
-		return err
-	}
-	began := time.Now()
-	st := &State{URL: apiURL(cfg), Model: cfg.Model}
-	devs, plan, err := bringUp(cfg, st)
-	if err != nil {
-		stopAll(st)
-		return err
-	}
-	printPlan(cfg, devs, plan)
-
+// startArgs is the whole llama-server command line for a plan, and whether it
+// drafts. The supervisor starts llama-server again with the same line.
+func startArgs(cfg *Config, plan Plan) ([]string, bool) {
 	host, port, _ := net.SplitHostPort(cfg.Listen)
 	args := []string{"-m", cfg.Model, "--host", host, "--port", port}
 	if len(cfg.Workers) > 0 {
@@ -349,12 +463,32 @@ func cmdStart(cfg *Config) error {
 		args = append(args, "-tb", strconv.Itoa(runtime.NumCPU()))
 	}
 	d := draftArgs(cfg, plan)
-	if d != nil {
-		args = append(args, d...)
-		fmt.Println("This model file has a draft layer: speculative decoding is on.")
-	}
+	args = append(args, d...)
 	args = append(args, noHostArgs(cfg, plan, d != nil)...)
 	args = append(args, cfg.ServerArgs...)
+	return args, d != nil
+}
+
+func cmdStart(cfg *Config) error {
+	if err := refuseIfRunning(); err != nil {
+		return err
+	}
+	began := time.Now()
+	st := &State{URL: apiURL(cfg), Model: cfg.Model}
+	if cfg.Supervise {
+		st.Config = cfg.path
+	}
+	devs, plan, err := bringUp(cfg, st)
+	if err != nil {
+		stopAll(st)
+		return err
+	}
+	printPlan(cfg, devs, plan)
+
+	args, drafting := startArgs(cfg, plan)
+	if drafting {
+		fmt.Println("This model file has a draft layer: speculative decoding is on.")
+	}
 	if err := cfg.waitForMemory(); err != nil {
 		stopAll(st)
 		return err
@@ -364,13 +498,34 @@ func cmdStart(cfg *Config) error {
 		return err
 	}
 	fmt.Println("Loading the model...")
-	if err := waitHealthy(st.URL, st.Procs[len(st.Procs)-1]); err != nil {
+	noting := func(waited time.Duration) { fmt.Println(loadingNote(waited, len(cfg.Workers) > 0)) }
+	if err := waitHealthy(st.URL, st.Procs[len(st.Procs)-1], noting); err != nil {
 		stopAll(st)
-		return err
+		return loadHint(err, drafting)
+	}
+	if cfg.Supervise {
+		if err := startSupervisor(cfg, st); err != nil {
+			stopAll(st)
+			return fmt.Errorf("the supervisor did not start: %w. Everything was stopped; run `llmpool start` again, or set \"supervise\" to false", err)
+		}
 	}
 	fmt.Printf("Ready after %s\n  chat page:   %s\n  OpenAI API:  %s/v1\n  logs:        %s\n",
 		time.Since(began).Round(time.Second), st.URL, st.URL, stateDir())
+	if cfg.Supervise {
+		fmt.Println("  supervised:  llama-server starts again by itself once a lost worker answers")
+	}
 	return nil
+}
+
+// startSupervisor starts `llmpool supervise`, which outlives this command.
+func startSupervisor(cfg *Config, st *State) error {
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	// Left by a stop that was cut short, the marker would end the supervisor at once.
+	os.Remove(stoppingPath())
+	return st.spawn("supervise", nil, self, "supervise", "-config", cfg.path)
 }
 
 // cmdPlan shows the split without loading the model. Local workers run only
@@ -398,9 +553,38 @@ func cmdStop() error {
 		fmt.Println("Nothing to stop.")
 		return nil
 	}
+	if i := st.find("supervise"); i >= 0 {
+		if st, err = stopSupervisor(st, st.Procs[i]); err != nil {
+			return err
+		}
+		defer os.Remove(stoppingPath())
+	}
 	stopAll(st)
 	fmt.Println("Stopped.")
 	return nil
+}
+
+// stopSupervisor ends the supervisor before anything else, so it cannot start
+// llama-server again behind stop's back, and returns the state as the
+// supervisor left it: it may have just replaced llama-server.
+func stopSupervisor(st *State, sup Proc) (*State, error) {
+	if err := os.WriteFile(stoppingPath(), nil, 0o644); err != nil {
+		return nil, err
+	}
+	if alive(sup) {
+		if proc, err := os.FindProcess(sup.PID); err == nil {
+			proc.Kill()
+		}
+	}
+	for deadline := time.Now().Add(10 * time.Second); alive(sup); time.Sleep(200 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			return nil, fmt.Errorf("the supervisor (pid %d) did not end. End that process yourself, then run `llmpool stop` again", sup.PID)
+		}
+	}
+	if now, err := loadState(); err == nil && now != nil {
+		return now, nil
+	}
+	return st, nil
 }
 
 func cmdStatus() error {
@@ -412,14 +596,21 @@ func cmdStatus() error {
 		fmt.Println("Not running.")
 		return nil
 	}
+	supervised := st.find("supervise") >= 0
 	for _, p := range st.Procs {
+		label := p.Name
+		if supervised {
+			label = procLabel(p, st.Procs)
+		}
 		if _, rssKB, ok := procInfo(p.PID); ok && alive(p) {
-			fmt.Printf("  %-18s running, %d MiB in memory (pid %d)\n", p.Name, rssKB/1024, p.PID)
+			fmt.Printf("  %-18s running, %d MiB in memory (pid %d)\n", label, rssKB/1024, p.PID)
 		} else {
-			fmt.Printf("  %-18s NOT RUNNING; see %s\n", p.Name, p.Log)
+			fmt.Printf("  %-18s NOT RUNNING; see %s\n", label, p.Log)
 		}
 	}
-	if why := st.lostWorker(); why != "" {
+	if news, ok := st.restarting(); ok {
+		fmt.Println("  restarting: " + news)
+	} else if why := st.lostWorker(); why != "" {
 		fmt.Println("  " + why)
 	}
 	client := &http.Client{Timeout: 2 * time.Second}
@@ -435,6 +626,18 @@ func cmdStatus() error {
 		fmt.Printf("  %s is still loading\n", st.URL)
 	}
 	return nil
+}
+
+// procLabel names a process for status: by its program, or by its role when
+// another process runs the same program, as the supervisor and every
+// encrypted link are all llmpool itself.
+func procLabel(p Proc, all []Proc) string {
+	for _, q := range all {
+		if q.Name == p.Name && q.Log != p.Log {
+			return p.role()
+		}
+	}
+	return p.Name
 }
 
 // rpcGaveUp is what llama.cpp's RPC client prints before it ends llama-server,
@@ -471,7 +674,7 @@ func logTailHas(path, text string) bool {
 }
 
 // cmdWorker runs rpc-server in the foreground on a helper machine. Ctrl+C stops it.
-func cmdWorker(llamaDir, listen, devices, allow string, threads int, cache, secret bool) error {
+func cmdWorker(llamaDir, listen, devices, allow string, threads int, cache, secret, awake bool) error {
 	host, port, err := net.SplitHostPort(listen)
 	if err != nil {
 		return fmt.Errorf("-listen: %w", err)
@@ -528,6 +731,14 @@ func cmdWorker(llamaDir, listen, devices, allow string, threads int, cache, secr
 	}
 	if cache {
 		args = append(args, "-c")
+	}
+	if awake {
+		// Lid switches are handled apart from sleep requests, on every system.
+		if err := keepAwake(); err != nil {
+			fmt.Fprintf(os.Stderr, "WARNING: this machine could not be kept awake (%v), so it may sleep while lent. A closed lid sleeps it anyway.\n", err)
+		} else {
+			fmt.Println("This machine is kept awake while the worker runs. A closed lid still sleeps it.")
+		}
 	}
 	// Without this, rpc-server dies of SIGPIPE when the host vanishes
 	// mid-transfer. An ignored signal stays ignored in the child.

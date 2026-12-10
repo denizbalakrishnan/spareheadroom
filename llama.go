@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"os/exec"
 	"path/filepath"
@@ -84,7 +85,18 @@ func listDevices(cfg *Config) ([]Device, error) {
 		args = append(args, "--rpc", rpcList(cfg))
 	}
 	args = append(args, "--list-devices")
-	out, err := exec.Command(exe(cfg, "llama-server"), args...).CombinedOutput()
+	// A worker that takes the connection but never answers would hold this
+	// forever. The supervisor, which has no one watching it, sets a limit.
+	ctx := context.Background()
+	if cfg.deviceWait > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, cfg.deviceWait)
+		defer cancel()
+	}
+	out, err := exec.CommandContext(ctx, exe(cfg, "llama-server"), args...).CombinedOutput()
+	if err != nil && ctx.Err() != nil {
+		return nil, fmt.Errorf("llama-server --list-devices had no answer after %s: a worker is taking connections without answering. Start `llmpool worker` again on each helper machine, then try again", cfg.deviceWait)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("llama-server --list-devices: %w\n%s", err, out)
 	}
@@ -116,6 +128,9 @@ func orderDevices(cfg *Config, found []Device) ([]Device, error) {
 			hint := ""
 			if n == 0 && w.Secret == "" {
 				hint = `. If it was started with -secret, paste the line it printed, with its "secret", into llmpool.json`
+			}
+			if n == 0 {
+				hint += ". If it runs a different llama.cpp build, the host cannot use it: compare `llmpool version` on both machines"
 			}
 			return nil, fmt.Errorf("worker %q at %s offers %d devices but the config lists %d (%s)%s",
 				w.Name, w.Addr, n, len(w.Devices), strings.Join(w.Devices, ","), hint)
@@ -156,21 +171,38 @@ func makePlan(cfg *Config, devs []Device) (Plan, error) {
 
 const smallBatch = "128"
 
-// memoryFlags are the server_args that change how much memory a load needs.
+// memoryFlags and memorySwitches are the server_args that change how much
+// memory a load needs, as llama-fit-params b12774 lists them in its --help.
 // The fitter rejects arguments it does not know, so only these reach it.
-var memoryFlags = map[string]bool{
-	"-ub": true, "--ubatch-size": true,
-	"-ctk": true, "--cache-type-k": true,
-	"-ctv": true, "--cache-type-v": true,
-}
+var (
+	memoryFlags = map[string]bool{
+		"-b": true, "--batch-size": true,
+		"-ub": true, "--ubatch-size": true,
+		"-ctk": true, "--cache-type-k": true,
+		"-ctv": true, "--cache-type-v": true,
+		"-fa": true, "--flash-attn": true,
+	}
+	memorySwitches = map[string]bool{"-nkvo": true, "--no-kv-offload": true, "--swa-full": true, "--no-op-offload": true}
+)
 
 // fitterArgs returns the settings the fitter needs in order to measure the
 // same load the server will make.
 func fitterArgs(cfg *Config) []string {
 	args := []string{"-np", strconv.Itoa(cfg.Parallel)}
-	for i := 0; i+1 < len(cfg.ServerArgs); i++ {
-		if memoryFlags[cfg.ServerArgs[i]] {
-			args = append(args, cfg.ServerArgs[i], cfg.ServerArgs[i+1])
+	sa := cfg.ServerArgs
+	for i := 0; i < len(sa); i++ {
+		switch a := sa[i]; {
+		case memorySwitches[a]:
+			args = append(args, a)
+		case a == "-fa" || a == "--flash-attn":
+			// Its value may be left out.
+			args = append(args, a)
+			if i+1 < len(sa) && slices.Contains([]string{"on", "off", "auto"}, sa[i+1]) {
+				args = append(args, sa[i+1])
+				i++
+			}
+		case memoryFlags[a] && i+1 < len(sa):
+			args = append(args, a, sa[i+1])
 			i++
 		}
 	}

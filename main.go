@@ -3,10 +3,13 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
+	"strings"
 )
 
 // version is set by the release build.
@@ -19,8 +22,9 @@ Once, on every machine:
                                            download the llama.cpp build llmpool uses
 
 On each helper machine (a worker):
-  llmpool worker -listen ADDRESS:PORT [-allow HOST_ADDRESS] [-secret] [-devices A,B] [-threads N] [-cache]
-                                           lend this machine; -allow refuses every machine but the host; -secret encrypts the link
+  llmpool worker -listen ADDRESS:PORT [-allow HOST_ADDRESS] [-secret] [-awake] [-devices A,B] [-threads N] [-cache]
+                                           lend this machine; -allow refuses every machine but the host; -secret encrypts the link;
+                                           -awake keeps the machine from sleeping while the worker runs
 
 On the machine you use (the host):
   llmpool init   [-config llmpool.json] MODEL.gguf
@@ -33,57 +37,70 @@ On the machine you use (the host):
   llmpool bench  [-n 3] [-max-tokens 200] [-json]
                                            measure the running pool
 
-  llmpool version
+  llmpool version                          show this llmpool's version and the llama.cpp it needs and finds
+
+Each command shows its options with -h.
 `
 
-func main() {
-	if len(os.Args) < 2 {
-		fmt.Fprint(os.Stderr, usage)
-		os.Exit(2)
-	}
-	cmd, args := os.Args[1], os.Args[2:]
-	fs := flag.NewFlagSet("llmpool "+cmd, flag.ExitOnError)
+func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
 
-	var err error
+// run carries out one command line and returns the exit code: 0 done, 1 the
+// command failed, 2 the command line itself was wrong.
+func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprint(stderr, usage)
+		return 2
+	}
+	cmd, args := args[0], args[1:]
+	switch cmd {
+	case "help", "-h", "--help":
+		fmt.Fprint(stdout, usage)
+		return 0
+	case "-v", "--version":
+		cmd = "version"
+	}
+	fs := flag.NewFlagSet("llmpool "+cmd, flag.ContinueOnError)
+	var flagOut bytes.Buffer
+	fs.SetOutput(&flagOut)
+
+	var do func() error
 	switch cmd {
 	case "setup":
 		dir := fs.String("dir", defaultLlamaDir(), "folder to put llama.cpp in")
 		backend := fs.String("backend", "", "cuda, vulkan or cpu (default: cuda if an NVIDIA card is found; Macs always use Metal)")
 		force := fs.Bool("force", false, "replace an existing install")
-		fs.Parse(args)
-		err = cmdSetup(*dir, *backend, *force)
+		do = func() error { return cmdSetup(*dir, *backend, *force) }
 	case "init":
 		path := fs.String("config", "llmpool.json", "settings file to write")
-		fs.Parse(args)
-		if fs.NArg() != 1 {
-			err = errors.New("usage: llmpool init [-config llmpool.json] MODEL.gguf")
-			break
+		do = func() error {
+			if fs.NArg() != 1 {
+				return errors.New("usage: llmpool init [-config llmpool.json] MODEL.gguf")
+			}
+			return cmdInit(*path, fs.Arg(0), lanWorkers)
 		}
-		err = cmdInit(*path, fs.Arg(0), lanWorkers)
 	case "find":
-		err = cmdFind()
+		do = cmdFind
 	case "start", "plan":
 		path := fs.String("config", "llmpool.json", "settings file")
-		fs.Parse(args)
-		var cfg *Config
-		if cfg, err = loadConfig(*path); err != nil {
-			break
-		}
-		if cmd == "start" {
-			err = cmdStart(cfg)
-		} else {
-			err = cmdPlan(cfg)
+		do = func() error {
+			cfg, err := loadConfig(*path)
+			if err != nil {
+				return err
+			}
+			if cmd == "start" {
+				return cmdStart(cfg)
+			}
+			return cmdPlan(cfg)
 		}
 	case "stop":
-		err = cmdStop()
+		do = cmdStop
 	case "status":
-		err = cmdStatus()
+		do = cmdStatus
 	case "bench":
 		runs := fs.Int("n", 3, "number of runs")
 		maxTokens := fs.Int("max-tokens", 200, "tokens to generate per run")
 		asJSON := fs.Bool("json", false, "print results as JSON")
-		fs.Parse(args)
-		err = cmdBench(*runs, *maxTokens, *asJSON)
+		do = func() error { return cmdBench(*runs, *maxTokens, *asJSON) }
 	case "worker":
 		llamaDir := fs.String("llama", defaultLlamaDir(), "folder holding llama.cpp")
 		listen := fs.String("listen", "127.0.0.1:50052", "address the host will connect to")
@@ -92,21 +109,56 @@ func main() {
 		cache := fs.Bool("cache", false, "keep received model data on disk so later loads skip the network")
 		allow := fs.String("allow", "", "accept connections only from these addresses, comma-separated (your host's)")
 		secret := fs.Bool("secret", false, "encrypt the link and accept only a host that has this worker's secret")
-		fs.Parse(args)
-		err = cmdWorker(*llamaDir, *listen, *devices, *allow, *threads, *cache, *secret)
+		awake := fs.Bool("awake", false, "keep this machine from sleeping while the worker runs")
+		do = func() error {
+			return cmdWorker(*llamaDir, *listen, *devices, *allow, *threads, *cache, *secret, *awake)
+		}
 	case "tunnel": // started by `llmpool start` for each worker with a secret
 		listen := fs.String("listen", "", "local address llama.cpp connects to")
 		to := fs.String("to", "", "address of the worker")
-		fs.Parse(args)
-		err = cmdTunnel(*listen, *to, os.Getenv("LLMPOOL_SECRET"))
+		do = func() error { return cmdTunnel(*listen, *to, os.Getenv("LLMPOOL_SECRET")) }
+	case "supervise": // started by `llmpool start` when "supervise" is true
+		path := fs.String("config", "", "settings file")
+		do = func() error { return cmdSupervise(*path) }
 	case "version":
-		fmt.Printf("llmpool %s (llama.cpp %s)\n", version, llamaBuild)
+		do = func() error {
+			fmt.Fprintf(stdout, "llmpool %s (llama.cpp %s)\n  %s\n", version, llamaBuild, llamaStatus(defaultLlamaDir()))
+			return nil
+		}
 	default:
-		fmt.Fprint(os.Stderr, usage)
-		os.Exit(2)
+		fmt.Fprintf(stderr, "llmpool: unknown command %q\n\n%s", cmd, usage)
+		return 2
+	}
+
+	if err := fs.Parse(args); err != nil {
+		// Asked for, the options are an answer; after a mistake they are part of the error.
+		if errors.Is(err, flag.ErrHelp) {
+			stdout.Write(flagOut.Bytes())
+			return 0
+		}
+		stderr.Write(flagOut.Bytes())
+		return 2
+	}
+	err := strayArgs(cmd, fs)
+	if err == nil {
+		err = do()
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "llmpool:", err)
-		os.Exit(1)
+		fmt.Fprintln(stderr, "llmpool:", err)
+		return 1
 	}
+	return 0
+}
+
+// strayArgs refuses words after a command that takes none, before anything
+// runs: `llmpool start my.json` would otherwise quietly use llmpool.json.
+func strayArgs(cmd string, fs *flag.FlagSet) error {
+	if cmd == "init" || fs.NArg() == 0 {
+		return nil
+	}
+	err := fmt.Errorf("unexpected argument %q", fs.Arg(0))
+	if (cmd == "start" || cmd == "plan") && strings.HasSuffix(fs.Arg(0), ".json") {
+		err = fmt.Errorf("%w; to use that settings file, run llmpool %s -config %s", err, cmd, fs.Arg(0))
+	}
+	return err
 }

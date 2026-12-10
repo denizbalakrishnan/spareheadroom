@@ -4,7 +4,9 @@ package main
 
 import (
 	"encoding/csv"
+	"errors"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -37,4 +39,26 @@ func procInfo(pid int) (name string, rssKB int, ok bool) {
 	}, rec[4])
 	rssKB, _ = strconv.Atoi(digits)
 	return rec[0], rssKB, true
+}
+
+// keepAwake asks Windows not to sleep while this process runs. It changes no
+// setting: the request belongs to the thread that makes it, so that thread is
+// kept for the life of the process.
+func keepAwake() error {
+	const esContinuous, esSystemRequired = 0x80000000, 0x00000001
+	set := syscall.NewLazyDLL("kernel32.dll").NewProc("SetThreadExecutionState")
+	if err := set.Find(); err != nil {
+		return err
+	}
+	done := make(chan uintptr)
+	go func() {
+		runtime.LockOSThread()
+		prev, _, _ := set.Call(esContinuous | esSystemRequired)
+		done <- prev
+		select {}
+	}()
+	if <-done == 0 {
+		return errors.New("Windows refused the request")
+	}
+	return nil
 }

@@ -5,10 +5,16 @@
 package main
 
 import (
+	"bytes"
+	"errors"
+	"fmt"
+	"os"
 	"os/exec"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 )
 
 // detach makes a child process outlive this command by giving it its own session.
@@ -29,4 +35,43 @@ func procInfo(pid int) (name string, rssKB int, ok bool) {
 	}
 	rssKB, _ = strconv.Atoi(fields[0])
 	return strings.Join(fields[1:], " "), rssKB, true
+}
+
+// keepAwake asks the system not to sleep until this process ends. It changes
+// no setting: the helper it starts holds the request and ends with this process.
+func keepAwake() error {
+	pid := strconv.Itoa(os.Getpid())
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		// -i: no idle sleep; -s: no system sleep, which macOS honours only on mains power.
+		cmd = exec.Command("caffeinate", "-i", "-s", "-w", pid)
+	case "linux":
+		if _, err := exec.LookPath("systemd-inhibit"); err != nil {
+			return errors.New("systemd-inhibit was not found")
+		}
+		cmd = exec.Command("systemd-inhibit", "--what=sleep:idle", "--who=llmpool", "--why=lending this machine",
+			"tail", "--pid="+pid, "-f", "/dev/null")
+	default:
+		return fmt.Errorf("llmpool cannot ask %s to stay awake", runtime.GOOS)
+	}
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	ended := make(chan error, 1)
+	go func() { ended <- cmd.Wait() }()
+	// The helper runs as long as this process does, so one that ends at once
+	// was refused, as systemd-inhibit is in a session without the right.
+	select {
+	case err := <-ended:
+		why := strings.TrimSpace(out.String())
+		if why == "" && err != nil {
+			why = err.Error()
+		}
+		return fmt.Errorf("%s ended at once: %s", cmd.Args[0], why)
+	case <-time.After(time.Second):
+		return nil
+	}
 }

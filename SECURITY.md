@@ -1,0 +1,68 @@
+# Security
+
+## Reporting a problem
+
+Please do not put the details of a security problem in a public issue.
+
+Report it privately through GitHub: on this repository's **Security** tab, choose **Report a vulnerability**. That button appears only once the repository is public and private reporting is switched on for it. If you do not see it, open an issue that says only that you have a security problem to report, with no details, and you will be given a private way to send them.
+
+It helps to include the output of `llmpool version`, the systems involved, how the worker was started (plain, `-allow` or `-secret`) and the steps that show the problem. llmpool is maintained by one person, so there is no promised reply time. Fixes go into the next release; older releases are not patched.
+
+## What llmpool protects and what it does not
+
+This section describes what the code does. It has not been audited.
+
+llmpool does not run the model itself. It starts llama.cpp's `rpc-server` on each worker and `llama-server` on the host, and everything below is about what llmpool puts around those two programs.
+
+### A plain worker
+
+`llmpool worker -listen` with a network address and neither `-secret` nor `-allow` runs `rpc-server` directly on that address. It has no password and no encryption. Anything that can reach the port can use the worker's memory and processors, and anything that can see the traffic can read what the host sends: the worker's share of the model and the intermediate values of every prompt. llama.cpp's own documentation describes its RPC server as fragile and insecure and says not to run it on an open network. The worker prints a warning when started this way.
+
+Use a plain worker only on a network you trust completely, such as a home network with no guests. Without `-listen`, a worker accepts connections from its own machine only.
+
+### `-allow`
+
+With `-allow`, `rpc-server` listens on the worker's own machine only, and llmpool passes on connections that come from the addresses you named, or from the worker's own machine, and drops the rest.
+
+It checks the source address and nothing else. It encrypts nothing, so the traffic can still be read on the network, and it cannot tell the host from another machine that uses the host's address, for example while the host is switched off. A machine that takes the host's address gets in.
+
+### `-secret`
+
+With `-secret`, the worker makes a random 128-bit secret the first time and keeps it in a file named `worker-secret` in llmpool's folder (see "Where llmpool keeps its files" in the README). It prints the secret, as part of the line for `llmpool.json`, when it first creates it; at later starts it prints the line without the secret unless asked to show it again. The secret is then copied to the host by hand.
+
+Each connection from the host is then handled like this:
+
+- The host and the worker set up a TLS 1.3 session. Older TLS versions are refused.
+- The worker makes a new certificate at each start, and the host does not check it. Instead, each side proves it knows the secret: it sends an HMAC-SHA-256 of a value that TLS derives for that one session, keyed with the secret. The secret itself never crosses the network.
+- The host proves first. The worker checks that proof before it sends its own and before anything reaches `rpc-server`. A worker that is given a wrong proof closes the connection.
+- A proof is tied to its session, so it cannot be replayed on another one. A machine in the middle holds two separate sessions and can prove neither.
+- A connection must finish all of this within 10 seconds, and the worker limits how many connections it is setting up at once.
+- On the host, the secret reaches the process that runs the encrypted link through its environment, not its command line.
+
+What `-secret` leaves open:
+
+- **Programs on the same machine.** On the worker, `rpc-server` listens on a port of the loopback address (127.0.0.1), and any program on that machine can reach it there without the secret. On the host, the local end of the encrypted link also listens on a loopback port, and any program on the host can use it to reach the worker. `-secret` protects the link between machines, not against other programs or other users on either end. The worker's loopback port is chosen just before `rpc-server` takes it, so a program already running there could take it first.
+- **No rotation command.** To get a new secret, stop the worker, delete its `worker-secret` file, and start it again. It prints the new line, and every host needs it in `llmpool.json`.
+- **The settings file holds the secret.** When `llmpool.json` has a `"secret"`, treat it like a password file: do not share it, commit it or paste it into an issue. `llmpool init` writes it readable only by its owner on a Mac or Linux. On Windows it is protected by whatever permissions its folder has.
+- **The worker trusts a host with the secret completely.** Such a host can do anything `rpc-server` allows. Give the secret only to hosts you control.
+
+### Finding workers on the network
+
+A worker that listens on a network address answers questions on UDP port 50051 with the machine's name, its address and port, the devices it lends and whether it asks for a secret. On a Mac it also answers a second question with how much memory is free and how much swap is in use. It answers anyone on the network who asks, unless it was started with `-allow`, in which case it answers only those addresses and its own machine. It never sends the secret.
+
+The answers are not checked. Any machine on the network can answer `llmpool init` or `llmpool find` as if it were a worker, with any name and address. `llmpool init` shows each worker it finds with its address and adds none to `llmpool.json` until you confirm it, unless you tell it to add every answer without asking. It warns when one name answers from more than one address. Check that each name and address is one of your machines before you do. A worker you add receives its share of the model and the intermediate values of every prompt, and the host uses whatever it sends back.
+
+### The host's chat page and API
+
+`llama-server` serves the chat page and the OpenAI-style API at the `listen` address in `llmpool.json`, by default `127.0.0.1:9931`, which only the host itself can reach. Set to another address, anyone who can reach it can use the model, with no password, over plain HTTP. `"--api-key", "SOME-KEY"` in `server_args` makes `llama-server` ask for that key; it does not encrypt the traffic.
+
+### Downloads
+
+The installers download the program and `SHA256SUMS` from the same GitHub release and refuse a program whose fingerprint does not match. That catches a damaged or cut-off download. It does not catch a release whose files and `SHA256SUMS` were both replaced: trust rests on GitHub's HTTPS and on the account that publishes the releases. The programs are not signed. When the repository is public, the release workflow also records a GitHub build provenance attestation for each program, which `gh attestation verify` can check.
+
+`llmpool setup` downloads one pinned llama.cpp build from llama.cpp's GitHub releases and checks each file against a SHA-256 fingerprint held inside llmpool itself.
+
+### What no wrapper fixes
+
+- **`rpc-server` has no authentication of its own.** llmpool's checks sit in front of it. Whatever reaches its port directly, over the network in plain mode or from the same machine in any mode, is trusted fully.
+- **A lost worker ends the host's server.** llama.cpp ends `llama-server` when a worker stops answering. Anyone who can cut the link to a worker, or stop the worker, can stop the pool, with or without `-secret`.

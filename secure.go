@@ -31,29 +31,65 @@ const (
 // workerSecret returns the secret kept in path, or makes one the first time,
 // so a restarted worker keeps the host's settings valid. A file that holds
 // something else is not replaced: every host's entry would go stale unnoticed.
-func workerSecret(path string) ([]byte, error) {
-	data, err := os.ReadFile(path)
-	if err == nil {
-		key, err := parseSecret(strings.TrimSpace(string(data)))
-		if err != nil {
-			return nil, fmt.Errorf("%s does not hold a worker secret. Delete it to make a new one; every host then needs the worker's new line", path)
+// made is true when the secret was made by this call.
+func workerSecret(path string) (key []byte, made bool, err error) {
+	for tries := 0; ; tries++ {
+		data, err := os.ReadFile(path)
+		if err == nil {
+			// A worker starting at the same moment may have made the file and not yet written it.
+			if len(data) == 0 && tries < 20 {
+				time.Sleep(50 * time.Millisecond)
+				continue
+			}
+			key, err := parseSecret(strings.TrimSpace(string(data)))
+			if err != nil {
+				return nil, false, fmt.Errorf("%s does not hold a worker secret. Delete it to make a new one; every host then needs the worker's new line", path)
+			}
+			return key, false, nil
 		}
-		return key, nil
+		if !errors.Is(err, os.ErrNotExist) {
+			return nil, false, err
+		}
+		key = make([]byte, secretLen)
+		if _, err := rand.Read(key); err != nil {
+			return nil, false, err
+		}
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			return nil, false, err
+		}
+		err = createFile(path, []byte(hex.EncodeToString(key)))
+		if errors.Is(err, os.ErrExist) {
+			continue
+		}
+		return key, err == nil, err
 	}
-	if !errors.Is(err, os.ErrNotExist) {
-		return nil, err
+}
+
+// createFile writes a new file that only its owner can read. It fails with
+// os.ErrExist if path is already there, so two processes cannot both write it.
+func createFile(path string, data []byte) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
 	}
-	key := make([]byte, secretLen)
-	if _, err := rand.Read(key); err != nil {
-		return nil, err
+	_, err = f.Write(data)
+	if cerr := f.Close(); err == nil {
+		err = cerr
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return nil, err
+	if err != nil {
+		os.Remove(path)
 	}
-	if err := os.WriteFile(path, []byte(hex.EncodeToString(key)), 0o600); err != nil {
-		return nil, err
+	return err
+}
+
+// secretForWorker returns the key for `llmpool worker`, nil without -secret,
+// and whether to print it: only when it was just made, or when asked to.
+func secretForWorker(path string, secret, showSecret bool) (key []byte, show bool, err error) {
+	if !secret {
+		return nil, false, nil
 	}
-	return key, nil
+	key, made, err := workerSecret(path)
+	return key, made || showSecret, err
 }
 
 func parseSecret(s string) ([]byte, error) {
@@ -138,8 +174,8 @@ func checkProof(c *tls.Conn, key []byte, side string) error {
 }
 
 // secureServer returns what a worker's guard uses to take a connection: TLS,
-// then the host's proof, then the worker's own.
-func secureServer(key []byte) (func(net.Conn) (net.Conn, error), error) {
+// then the host's proof, then the worker's own, all within timeout.
+func secureServer(key []byte, timeout time.Duration) (func(net.Conn) (net.Conn, error), error) {
 	cert, err := newCert()
 	if err != nil {
 		return nil, err
@@ -147,7 +183,7 @@ func secureServer(key []byte) (func(net.Conn) (net.Conn, error), error) {
 	cfg := &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS13}
 	return func(c net.Conn) (net.Conn, error) {
 		t := tls.Server(c, cfg)
-		t.SetDeadline(time.Now().Add(10 * time.Second))
+		t.SetDeadline(time.Now().Add(timeout))
 		if err := t.Handshake(); err != nil {
 			return nil, err
 		}
@@ -175,7 +211,9 @@ func dialSecure(addr string, key []byte) (net.Conn, error) {
 	t.SetDeadline(time.Now().Add(10 * time.Second))
 	if err := t.Handshake(); err != nil {
 		c.Close()
-		return nil, fmt.Errorf("the encrypted handshake failed; is the worker started with -secret? %w", err)
+		// A wrong secret fails later, in checkProof. Here the worker either does
+		// not speak TLS or closed the connection at once for being too busy.
+		return nil, fmt.Errorf("the encrypted handshake failed; is the worker started with -secret? If it is, it may be busy with other connection attempts: try again in a few seconds. %w", err)
 	}
 	if err := sendProof(t, key, "host"); err != nil {
 		c.Close()

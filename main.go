@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"flag"
@@ -22,13 +23,15 @@ Once, on every machine:
                                            download the llama.cpp build llmpool uses
 
 On each helper machine (a worker):
-  llmpool worker -listen ADDRESS:PORT [-allow HOST_ADDRESS] [-secret] [-awake] [-devices A,B] [-threads N] [-cache]
-                                           lend this machine; -allow refuses every machine but the host; -secret encrypts the link;
+  llmpool worker -listen ADDRESS:PORT [-allow HOST_ADDRESS] [-secret [-show-secret]] [-awake] [-devices A,B] [-threads N] [-cache]
+                                           lend this machine; -allow refuses every machine but the host; -secret encrypts the link
+                                           (its secret is printed only the first time; -show-secret prints it again);
                                            -awake keeps the machine from sleeping while the worker runs
 
 On the machine you use (the host):
-  llmpool init   [-config llmpool.json] MODEL.gguf
-                                           write a settings file for this model, with the workers found on the network
+  llmpool init   [-config llmpool.json] [-yes] MODEL.gguf
+                                           write a settings file for this model, asking which workers found on the network to add;
+                                           -yes adds them all without asking, trusting every machine that answers
   llmpool find                             list the workers on the network
   llmpool start  [-config llmpool.json]    start the pool and wait until it answers
   llmpool stop                             stop everything this machine started
@@ -72,11 +75,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 		do = func() error { return cmdSetup(*dir, *backend, *force) }
 	case "init":
 		path := fs.String("config", "llmpool.json", "settings file to write")
+		yes := fs.Bool("yes", false, "add every worker that answers on the network without asking. This trusts every answer: any machine on the network can claim to be a worker and would get part of the model and of every prompt")
 		do = func() error {
 			if fs.NArg() != 1 {
-				return errors.New("usage: llmpool init [-config llmpool.json] MODEL.gguf")
+				return errors.New("usage: llmpool init [-config llmpool.json] [-yes] MODEL.gguf")
 			}
-			return cmdInit(*path, fs.Arg(0), lanWorkers)
+			var answers *bufio.Reader
+			if isTerminal(os.Stdin) {
+				answers = bufio.NewReader(os.Stdin)
+			}
+			return cmdInit(*path, fs.Arg(0), lanWorkers, *yes, answers)
 		}
 	case "find":
 		do = cmdFind
@@ -109,9 +117,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		cache := fs.Bool("cache", false, "keep received model data on disk so later loads skip the network")
 		allow := fs.String("allow", "", "accept connections only from these addresses, comma-separated (your host's)")
 		secret := fs.Bool("secret", false, "encrypt the link and accept only a host that has this worker's secret")
+		showSecret := fs.Bool("show-secret", false, "with -secret, print the line holding the secret again; it is printed by itself only when the secret is first made")
 		awake := fs.Bool("awake", false, "keep this machine from sleeping while the worker runs")
 		do = func() error {
-			return cmdWorker(*llamaDir, *listen, *devices, *allow, *threads, *cache, *secret, *awake)
+			return cmdWorker(*llamaDir, *listen, *devices, *allow, *threads, *cache, *secret, *showSecret, *awake)
 		}
 	case "tunnel": // started by `llmpool start` for each worker with a secret
 		listen := fs.String("listen", "", "local address llama.cpp connects to")

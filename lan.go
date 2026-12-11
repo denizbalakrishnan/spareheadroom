@@ -8,7 +8,9 @@ import (
 	"net"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -18,6 +20,55 @@ const (
 	discoveryPort = 50051
 	probeText     = "llmpool?"
 )
+
+// Each encrypted handshake can take up to its deadline, so without a limit
+// anyone who can reach a worker could hold any number of them open; with one
+// limit for all, a single machine could fill it and lock the host out. A host
+// needs only a few at once, and established links do not count.
+const (
+	maxHandshakes      = 32
+	maxHandshakesPerIP = 2
+)
+
+type handshakeLimit struct {
+	mu        sync.Mutex
+	total     int
+	perIP     map[string]int
+	lastNoted time.Time
+}
+
+// take reserves a handshake for ip, or reports that there is no room.
+func (l *handshakeLimit) take(ip string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.total >= maxHandshakes || l.perIP[ip] >= maxHandshakesPerIP {
+		return false
+	}
+	l.total++
+	l.perIP[ip]++
+	return true
+}
+
+func (l *handshakeLimit) give(ip string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.total--
+	if l.perIP[ip]--; l.perIP[ip] == 0 {
+		delete(l.perIP, ip)
+	}
+}
+
+// shouldLog allows one line a minute about refused connections, so a flood
+// does not also flood the worker's window.
+func (l *handshakeLimit) shouldLog(now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if now.Sub(l.lastNoted) < time.Minute {
+		return false
+	}
+	l.lastNoted = now
+	return true
+}
 
 // answerProbes replies to "who is there" with this worker's config entry and
 // to "how much memory" with what mem reports, if it can tell.
@@ -46,51 +97,115 @@ func answerProbes(conn net.PacketConn, entry string, allowed []net.IP, mem func(
 }
 
 // findWorkers asks dests which machines are running `llmpool worker` and
-// collects the answers for the length of wait.
-func findWorkers(conn *net.UDPConn, dests []*net.UDPAddr, wait time.Duration) []Worker {
+// collects the answers for the length of wait. ignored counts the machines
+// whose answers were unusable.
+func findWorkers(conn *net.UDPConn, dests []*net.UDPAddr, wait time.Duration) (found []Worker, ignored int) {
 	for _, d := range dests {
 		conn.WriteToUDP([]byte(probeText), d)
 	}
 	deadline := time.Now().Add(wait)
 	conn.SetReadDeadline(deadline)
 
-	var found []Worker
-	seen := map[string]bool{}
+	seen, bad := map[string]bool{}, map[string]bool{}
 	buf := make([]byte, 2048)
 	for time.Now().Before(deadline) {
 		n, from, err := conn.ReadFromUDP(buf)
 		if err != nil {
 			continue
 		}
-		var a struct {
-			Name    string   `json:"name"`
-			Addr    string   `json:"addr"`
-			Devices []string `json:"devices"`
-			Locked  bool     `json:"locked"`
-		}
-		if json.Unmarshal(buf[:n], &a) != nil || a.Name == "" || len(a.Devices) == 0 {
+		w, ok := readAnswer(buf[:n], from)
+		if !ok {
+			bad[from.String()] = true
 			continue
 		}
-		host, port, err := net.SplitHostPort(a.Addr)
-		if err != nil {
-			continue
-		}
-		// A worker listening on every address cannot know which one this
-		// machine can reach. The address its answer came from is one that works.
-		if ip := net.ParseIP(host); ip == nil || ip.IsUnspecified() {
-			a.Addr = net.JoinHostPort(from.IP.String(), port)
-		}
-		// A machine on two networks answers twice; keep its first answer.
-		if key := a.Name + ":" + port; !seen[key] {
+		// Each probe is answered, so one machine answers several times. The same
+		// name from another address is kept: it may be a machine posing as this one.
+		if key := w.Name + " " + w.Addr + " " + w.claimed; !seen[key] {
 			seen[key] = true
-			// The answer came off the network: only these fields are taken from it
-			// and the rest is ignored, so it can neither bring a secret nor mark
-			// the worker as one this machine starts.
-			found = append(found, Worker{Name: a.Name, Addr: a.Addr, Devices: a.Devices, locked: a.Locked})
+			found = append(found, w)
 		}
 	}
 	slices.SortFunc(found, func(a, b Worker) int { return strings.Compare(a.Name, b.Name) })
-	return found
+	return found, len(bad)
+}
+
+// readAnswer turns an answer from the network into a Worker, or reports that
+// it is unusable. Everything in it ends up on the terminal and in
+// llmpool.json, so a name, device or port that could hold control characters
+// or anything else unexpected is refused rather than cleaned up.
+func readAnswer(data []byte, from *net.UDPAddr) (Worker, bool) {
+	var a struct {
+		Name    string   `json:"name"`
+		Addr    string   `json:"addr"`
+		Devices []string `json:"devices"`
+		Locked  bool     `json:"locked"`
+	}
+	if json.Unmarshal(data, &a) != nil || !validName(a.Name) || len(a.Devices) == 0 || len(a.Devices) > maxDevices {
+		return Worker{}, false
+	}
+	for _, d := range a.Devices {
+		if !validDevice(d) {
+			return Worker{}, false
+		}
+	}
+	host, port, err := net.SplitHostPort(a.Addr)
+	if err != nil || !validPort(port) {
+		return Worker{}, false
+	}
+	claimed := net.ParseIP(host)
+	if host == "" {
+		claimed = net.IPv4zero
+	}
+	if claimed == nil {
+		return Worker{}, false
+	}
+	// The answer came off the network: only these fields are taken from it and
+	// the rest is ignored, so it can neither bring a secret nor mark the worker
+	// as one this machine starts. The address is the one the answer came from,
+	// which it cannot make up; a worker listening on every address could not
+	// know it anyway.
+	w := Worker{Name: a.Name, Addr: net.JoinHostPort(from.IP.String(), port), Devices: a.Devices, locked: a.Locked}
+	if !claimed.IsUnspecified() && !claimed.Equal(from.IP) {
+		w.claimed = net.JoinHostPort(claimed.String(), port)
+	}
+	return w, true
+}
+
+const maxDevices = 16
+
+// validName allows what hostName gives on every system: letters, digits, '.', '-' and '_'.
+func validName(s string) bool {
+	if len(s) == 0 || len(s) > 63 {
+		return false
+	}
+	for _, r := range s {
+		if !isAlnum(r) && r != '.' && r != '-' && r != '_' {
+			return false
+		}
+	}
+	return true
+}
+
+// validDevice allows names such as CUDA0, Vulkan1, MTL0 and CPU.
+func validDevice(s string) bool {
+	if len(s) == 0 || len(s) > 32 {
+		return false
+	}
+	for _, r := range s {
+		if !isAlnum(r) && r != '_' {
+			return false
+		}
+	}
+	return true
+}
+
+func isAlnum(r rune) bool {
+	return r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9'
+}
+
+func validPort(s string) bool {
+	n, err := strconv.Atoi(s)
+	return err == nil && n >= 1 && n <= 65535 && s == strconv.Itoa(n)
 }
 
 // broadcastAddrs is every local network's broadcast address. The general one
@@ -125,7 +240,11 @@ func lanWorkers() []Worker {
 		return nil
 	}
 	defer conn.Close()
-	return findWorkers(conn, broadcastAddrs(), 2*time.Second)
+	found, ignored := findWorkers(conn, broadcastAddrs(), 2*time.Second)
+	if ignored > 0 {
+		fmt.Printf("Ignored the answers of %d machine(s) with an unusable name, device or address.\n", ignored)
+	}
+	return found
 }
 
 func cmdFind() error {
@@ -136,12 +255,26 @@ func cmdFind() error {
 	}
 	fmt.Println("Workers on this network, as lines for \"workers\" in llmpool.json:")
 	for _, w := range found {
+		if w.claimed != "" {
+			fmt.Printf("  %s\n", claimedLine(w))
+			continue
+		}
 		fmt.Printf("  %s\n", workerEntry(w.Name, w.Addr, w.Devices, "", false))
 		if w.locked {
 			fmt.Println("    asks for a secret: paste the line that worker printed instead")
 		}
 	}
+	warnSameName(found)
+	fmt.Println("Any machine on the network can answer, under any name. Add a line only if its address is one of your machines.")
 	return nil
+}
+
+// claimedLine describes an answer that came from one address and names
+// another. That is either a worker on a machine with two network connections
+// or a machine pointing the host somewhere else; nothing here can tell which.
+func claimedLine(w Worker) string {
+	from, _, _ := net.SplitHostPort(w.Addr)
+	return fmt.Sprintf("%s answered from %s but says it listens on %s; not added. If %s is one of your machines, paste the line its worker printed between the [ ] of \"workers\".", w.Name, from, w.claimed, w.claimed)
 }
 
 func parseAllow(list string) ([]net.IP, error) {
@@ -177,6 +310,7 @@ func permitted(allowed []net.IP, from net.Addr) bool {
 // which cannot refuse a caller itself, and drops the rest. With open, a
 // connection must also get through it first (the encrypted link and the secret).
 func serveGuard(ln net.Listener, backend string, allowed []net.IP, open func(net.Conn) (net.Conn, error)) {
+	limit := &handshakeLimit{perIP: map[string]int{}}
 	for {
 		c, err := ln.Accept()
 		if err != nil {
@@ -187,10 +321,19 @@ func serveGuard(ln net.Listener, backend string, allowed []net.IP, open func(net
 			c.Close()
 			continue
 		}
+		ip, _, _ := net.SplitHostPort(c.RemoteAddr().String())
+		if open != nil && !limit.take(ip) {
+			c.Close()
+			if limit.shouldLog(time.Now()) {
+				fmt.Fprintf(os.Stderr, "Closed a connection from %s at once: too many encrypted handshakes are under way (at most %d from one address, %d in all). Someone may be flooding this worker's port.\n", ip, maxHandshakesPerIP, maxHandshakes)
+			}
+			continue
+		}
 		go func() {
 			conn := c
 			if open != nil {
 				s, err := open(c)
+				limit.give(ip)
 				if err != nil {
 					c.Close()
 					// Closing before the handshake is the host checking that the port is up.

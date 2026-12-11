@@ -108,6 +108,7 @@ figcaption b{color:var(--ink)}
 .js .copy{display:inline-block}
 .copy:hover{background:var(--ink);color:var(--page)}
 pre.out{color:var(--dim);overflow-x:auto;white-space:pre}
+pre.out.wrap{white-space:pre-wrap;overflow-wrap:anywhere} /* long output lines wrap, as a terminal wraps them */
 pre.file{color:var(--ink)}
 .sb code{white-space:nowrap}
 
@@ -199,9 +200,9 @@ td.num,th.num{text-align:right;padding-right:0;font-variant-numeric:tabular-nums
 <h2 id="h-synopsis">SYNOPSIS</h2>
 <div class="sb syn">
 <p><b>llmpool setup</b> [<b>-backend</b> cuda|vulkan|cpu] [<b>-force</b>]</p>
-<p><b>llmpool worker</b> [<b>-listen</b> ADDRESS:PORT] [<b>-cache</b>] [<b>-secret</b>] [<b>-allow</b> ADDRESS] [<b>-devices</b> A,B] [<b>-threads</b> N]</p>
+<p><b>llmpool worker</b> [<b>-listen</b> ADDRESS:PORT] [<b>-cache</b>] [<b>-secret</b> [<b>-show-secret</b>]] [<b>-allow</b> ADDRESS] [<b>-devices</b> A,B] [<b>-threads</b> N]</p>
 <p><b>llmpool find</b></p>
-<p><b>llmpool init</b> MODEL.gguf</p>
+<p><b>llmpool init</b> [<b>-config</b> FILE] [<b>-yes</b>] MODEL.gguf</p>
 <p><b>llmpool plan</b> [<b>-config</b> FILE]</p>
 <p><b>llmpool start</b> [<b>-config</b> FILE]</p>
 <p><b>llmpool status</b></p>
@@ -330,7 +331,7 @@ OpenAI API
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>the slow part: each layer moved off it made a trip 1 to 3% shorter (<span class="nb">2026-12-01</span>).</p><p class="n"><span aria-hidden="true"># </span>llmpool plan warns when there are any. A smaller model file moves them.</p></div></div>
 
 <div class="r"><dl class="m"><dt>rpc-server</dt><dd>llama.cpp's worker program. It holds layers in the worker's memory and computes them when the host asks. <code>llmpool worker</code> starts it in the same window; Ctrl+C stops both. With <code>-secret</code> or <code>-allow</code> it listens on that machine only, behind llmpool.</dd></dl>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>llama.cpp's docs call it fragile, and it has no password. Prefer -secret away from home.</p></div></div>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>llama.cpp's docs call it fragile, and it has no password. Use -secret unless you trust the network completely.</p></div></div>
 
 <div class="r"><dl class="m"><dt>Mac graphics memory</dt><dd>A Mac's graphics memory is its RAM, shared with everything else the Mac is running. llmpool asks the Mac how much is really free, leaves it about 2 GB, and waits for memory to come back before each step. In Fig. 1 the Mac had 12.0 GB really free and took 43 layers.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>a 16 GB MacBook ran out of memory with too little spare and slowed the whole pool.</p><p class="n"><span aria-hidden="true"># </span>set your own margin_mib for a Mac only if it does nothing else.</p></div></div>
@@ -406,10 +407,10 @@ WITH DRAFTING
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>port: a numbered door on a computer that one program listens behind.</p></div>
 </div>
 
-<p><b class="acc">CAUTION</b>&nbsp; A worker started without <code>-secret</code> or <code>-allow</code> has no password. Anyone who can reach its port can use that machine. Run it like that only on a network you trust, such as your home network.</p>
+<p><b class="acc">CAUTION</b>&nbsp; A worker started without <code>-secret</code> or <code>-allow</code> runs llama.cpp's <code>rpc-server</code> with no password and no encryption, open to anything that can reach its port. Run it like that only on a network you trust completely.</p>
 
 <div class="r"><dl class="m"><dt>llmpool setup <span class="where">&nbsp; every machine, once</span></dt><dd>Downloads the llama.cpp build llmpool is tested with, for this machine: CUDA if it finds an NVIDIA card, Metal on a Mac, otherwise the processor-only build.
-<dl class="k"><dt>network</dt><dd>llama.cpp build b12774 from llama.cpp's GitHub releases, each file checked against its published checksum. 16 MB on a Mac, 24 MB for a PC without a graphics card, about 715 MB for a Windows PC with an NVIDIA card.</dd>
+<dl class="k"><dt>network</dt><dd>llama.cpp build b12774 from llama.cpp's GitHub releases, each file checked against its published checksum. 16 MB on a Mac, about 715 MB for a Windows PC with an NVIDIA card. It prints each file's size as it downloads.</dd>
 <dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
 <dt>writes</dt><dd><code>llama</code>, unpacked inside llmpool's folder</dd>
 <dt>options</dt><dd><a href="#o-backend">-backend</a>, <a href="#o-force">-force</a></dd></dl></dd></dl>
@@ -419,21 +420,22 @@ WITH DRAFTING
 <dl class="k"><dt>network</dt><dd>Waits for the host. Answers when the host searches the network, and on a Mac says how much memory is really free.</dd>
 <dt>starts</dt><dd>llama.cpp's <code>rpc-server</code>, in the same window. Ctrl+C stops it.</dd>
 <dt>listens</dt><dd>TCP on the <code>-listen</code> port (for example 50052), and UDP 50051 so the host can find it.</dd>
-<dt>writes</dt><dd><code>worker-secret</code> with <code>-secret</code>; its share of the model with <code>-cache</code>.</dd>
-<dt>options</dt><dd><a href="#o-listen">-listen</a>, <a href="#o-cache">-cache</a>, <a href="#o-secret">-secret</a>, <a href="#o-allow">-allow</a>, <a href="#o-devices">-devices</a>, <a href="#o-threads">-threads</a></dd></dl></dd></dl>
+<dt>writes</dt><dd><code>worker-secret</code> with <code>-secret</code>, the first time; its share of the model with <code>-cache</code>.</dd>
+<dt>options</dt><dd><a href="#o-listen">-listen</a>, <a href="#o-cache">-cache</a>, <a href="#o-secret">-secret</a>, <a href="#o-show-secret">-show-secret</a>, <a href="#o-allow">-allow</a>, <a href="#o-devices">-devices</a>, <a href="#o-threads">-threads</a></dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>with no -secret and no -allow it prints a warning: the port has no password.</p><p class="n"><span aria-hidden="true"># </span>the default -listen, 127.0.0.1, accepts this machine only.</p></div></div>
 
 <div class="r"><dl class="m"><dt>llmpool find <span class="where">&nbsp; host</span></dt><dd>Lists the workers on your network, as lines ready for <code>llmpool.json</code>.
 <dl class="k"><dt>network</dt><dd>One broadcast question on UDP port 50051, then 2 seconds waiting for answers.</dd>
 <dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
-<dt>writes</dt><dd>nothing; prints one settings line per worker</dd></dl></dd></dl>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>sees only the same local network, and firewalls can hide machines.</p><p class="n"><span aria-hidden="true"># </span>a worker with a secret says it needs one, but never sends it.</p></div></div>
+<dt>writes</dt><dd>nothing; prints one settings line per worker, with the address its answer came from (an answer naming another address is described, not given a line), then a caution that any machine on the network can answer, under any name</dd></dl></dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>sees only the same local network, and firewalls can hide machines.</p><p class="n"><span aria-hidden="true"># </span>a worker with a secret says it needs one, but never sends it.</p><p class="n"><span aria-hidden="true"># </span>add a line only if its address is one of your machines.</p></div></div>
 
-<div class="r"><dl class="m"><dt>llmpool init MODEL.gguf <span class="where">&nbsp; host</span></dt><dd>Writes a starting <code>llmpool.json</code> for the model, with the workers it finds.
+<div class="r"><dl class="m"><dt>llmpool init MODEL.gguf <span class="where">&nbsp; host</span></dt><dd>Writes a starting <code>llmpool.json</code> for the model. Lists each machine that answered on the network, with its name, address and devices, then asks about each worker without a secret: <code>Add NAME at ADDRESS (DEVICES)? [y/N]</code>. Anything but y is no. With no terminal to ask on, it adds none.
 <dl class="k"><dt>network</dt><dd>The same search as <code>find</code>.</dd>
 <dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
-<dt>writes</dt><dd><code>llmpool.json</code> in the folder you run it from. It refuses to overwrite one that exists.</dd></dl></dd></dl>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>check that the workers it lists are your own machines.</p><p class="n"><span aria-hidden="true"># </span>workers with a secret aren't added: paste the line they printed.</p></div></div>
+<dt>writes</dt><dd><code>llmpool.json</code> in the folder you run it from, with mode 0600. It refuses to overwrite one that exists.</dd>
+<dt>options</dt><dd><a href="#o-config">-config</a>, <a href="#o-yes">-yes</a></dd></dl></dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>any machine can answer under any name. Say y only to your own addresses.</p><p class="n"><span aria-hidden="true"># </span>warns when one name answers from two addresses.</p><p class="n"><span aria-hidden="true"># </span>never added: a worker with a secret, or an answer naming another address.</p></div></div>
 
 <div class="r"><dl class="m"><dt>llmpool plan <span class="where">&nbsp; host</span></dt><dd>Shows how the model would be split, without loading it.
 <dl class="k"><dt>network</dt><dd>Reaches every worker, and asks a Mac how much memory it really has free.</dd>
@@ -489,8 +491,10 @@ WITH DRAFTING
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>0.0.0.0 opens the port to your whole network. Outside one you trust, add -secret or -allow.</p></div></div>
 <div class="r"><dl class="m"><dt id="o-cache">-cache</dt><dd>Keeps the share of the model this worker receives on its own disk, in llama.cpp's cache folder. Later loads read it from there and took under a minute, against 25 minutes for the first.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>uses disk space about the size of the share: 10 GB for the Mac in the tests.</p></div></div>
-<div class="r"><dl class="m"><dt id="o-secret">-secret</dt><dd>Encrypts the link and admits only a host that knows this worker's secret. It makes a 32-character secret the first time, keeps it in <code>worker-secret</code> in llmpool's folder, and prints a line that includes it. llmpool puts TLS 1.3 at both ends.</dd></dl>
+<div class="r"><dl class="m"><dt id="o-secret">-secret</dt><dd>Encrypts the link and admits only a host that knows this worker's secret. It makes a 32-character secret the first time, keeps it in <code>worker-secret</code> in llmpool's folder, and prints the line for the host with the secret in it. Later starts print that line without the secret. llmpool puts TLS 1.3 at both ends, and takes at most 32 encrypted handshakes at once, 2 from any one address; further connections are closed straight away.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>the secret never crosses the network, so init can't add this worker: paste its line.</p><p class="n"><span aria-hidden="true"># </span>it cost no measurable speed in the tests.</p></div></div>
+<div class="r"><dl class="m"><dt id="o-show-secret">-show-secret</dt><dd>With <code>-secret</code>: prints the line for the host with the secret in it again, at a later start.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>left out by default so the secret doesn't land in logs.</p></div></div>
 <div class="r"><dl class="m"><dt id="o-allow">-allow ADDRESS</dt><dd>Refuses every machine except the addresses named: your host's. <code>rpc-server</code> then listens on this machine only, and llmpool passes on connections from the allowed addresses.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>encrypts nothing. No measurable speed cost on the test pair.</p></div></div>
 <div class="r"><dl class="m"><dt id="o-devices">-devices A,B</dt><dd>Which of this machine's devices to lend, fastest first. Default: all its graphics devices, or the processor if it has none.</dd></dl>
@@ -498,9 +502,11 @@ WITH DRAFTING
 <div class="r"><dl class="m"><dt id="o-threads">-threads N</dt><dd>Processor threads for the processor device, when a worker lends its processor. Passed to <code>rpc-server</code>; 0 means llama.cpp's default.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>matters only for a worker without a graphics device.</p></div></div>
 
-<h3>plan, start</h3>
-<div class="r"><dl class="m"><dt id="o-config">-config FILE</dt><dd>Uses another settings file instead of <code>llmpool.json</code>. It is read from the folder you run llmpool in, unless you give a path.</dd></dl>
+<h3>init, plan, start</h3>
+<div class="r"><dl class="m"><dt id="o-config">-config FILE</dt><dd>Uses another settings file instead of <code>llmpool.json</code>: <code>init</code> writes it, <code>plan</code> and <code>start</code> read it. It is in the folder you run llmpool in, unless you give a path.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>handy for one file per model, or a copy with no workers to try the host alone.</p></div></div>
+<div class="r"><dl class="m"><dt id="o-yes">-yes</dt><dd><code>init</code> only. Adds every worker without a secret that answers on the network, without asking. This trusts every answer. A name that answered from more than one address is skipped: add the right one by hand.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>any machine can claim to be a worker, and would get part of the model and of every prompt.</p></div></div>
 
 <h3>bench</h3>
 <div class="r"><dl class="m"><dt id="o-n">-n RUNS</dt><dd>How many runs <code>bench</code> makes. Default 3. Each run sends the same prompt again.</dd></dl>
@@ -524,7 +530,8 @@ WITH DRAFTING
 <div class="r"><dl class="m"><dt>llmpool's folder</dt><dd><code>%LOCALAPPDATA%\llmpool</code> on Windows, <code>~/Library/Caches/llmpool</code> on a Mac, <code>~/.cache/llmpool</code> on Linux. Holds <code>llama</code> (the llama.cpp download, unpacked), <code>state.json</code>, <code>host.log</code>, a log per link, and a worker's <code>worker-secret</code>.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>deleting it removes llama.cpp. llmpool setup gets it back.</p></div></div>
 
-<dl class="m"><dt>llmpool.json</dt><dd>The settings, in the folder you ran <code>init</code> in. Tiny. Every key is below.</dd></dl>
+<div class="r"><dl class="m"><dt>llmpool.json</dt><dd>The settings, in the folder you ran <code>init</code> in. Tiny. <code>init</code> writes it with mode 0600: on a Mac or Linux only you can read it. Every key is below.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>Windows ignores the mode; there the folder's permissions decide.</p></div></div>
 
 <div class="r"><dl class="m"><dt>a worker's cache</dt><dd>Its copy of its share of the model, with <code>-cache</code>. In llama.cpp's own cache folder: normally <code>~/Library/Caches/llama.cpp/rpc</code> on a Mac; on Windows probably <code>%LOCALAPPDATA%\llama.cpp\rpc</code>. About the size of the share: 10 GB for the Mac in the tests.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>the Windows location isn't checked on a Windows worker yet.</p></div></div>
@@ -559,12 +566,12 @@ WITH DRAFTING
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>a margin you set for a Mac replaces its memory check.</p></div></div>
 <div class="r"><dl class="m"><dt>workers</dt><dd>The helper machines, fastest first. llmpool fills the host's card, then each worker in this order, then the host's processor.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>every listed worker must be running, or start refuses.</p></div></div>
-<dl class="m"><dt>name</dt><dd>A short name for the worker, used in labels and log names. Shown by <code>plan</code> and <code>status</code>, and in <code>margin_mib</code> labels such as <code>macbook/MTL0</code>.</dd></dl>
+<dl class="m"><dt>name</dt><dd>A short name for the worker, used in labels and log names. Letters, digits, '.', '-' and '_'. No two workers may share a name, with capitals counted as the same, or an address. Shown by <code>plan</code> and <code>status</code>, and in <code>margin_mib</code> labels such as <code>macbook/MTL0</code>.</dd></dl>
 <div class="r"><dl class="m"><dt>addr</dt><dd>The worker's address and port, such as <code>192.168.1.20:50052</code>. The host connects there when it plans and starts.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>if the router gives the worker's machine a new address, update this line.</p></div></div>
 <dl class="m"><dt>devices</dt><dd>Which of the worker's devices to use, such as <code>MTL0</code>. The worker prints it in the line for the host.</dd></dl>
 <div class="r"><dl class="m"><dt>"secret"</dt><dd>Inside a worker's entry: the worker's secret, from the line a worker started with <code>-secret</code> prints. The host then reaches that worker through an encrypted link it starts itself.</dd></dl>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>treat llmpool.json like a password file when it holds a secret.</p></div></div>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>treat llmpool.json like a password file when it holds a secret. init writes it with mode 0600.</p></div></div>
 <dl class="m"><dt>"local": true</dt><dd>Inside a worker's entry: the host starts and stops this worker itself, on the same machine. Useful for trying llmpool on one computer.</dd></dl>
 <div class="r"><dl class="m"><dt>server_args</dt><dd>Extra arguments passed to llama-server unchanged. <code>"--reasoning-budget", "0"</code> limits a thinking model; <code>"--spec-type", "none"</code> turns drafting off. <code>-b</code>, <code>-ub</code>, <code>-ctk</code>, <code>-ctv</code>, <code>-fa</code>, <code>-nkvo</code>, <code>--swa-full</code> and <code>--no-op-offload</code> here also go to the fitter, so the split counts the memory they change.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>your own --spec-type here leaves drafting, and --no-host, to you.</p></div></div>
@@ -607,10 +614,13 @@ WITH DRAFTING
 <p>It shows the llmpool version, the llama.cpp build it needs and the one it found. If it says llama.cpp is not installed, run <code>llmpool setup</code>.</p>
 
 <h3>3. Start the worker on the Mac, and leave it running</h3>
-<div class="cmd"><pre><span class="pr">% </span><code>llmpool worker -listen 0.0.0.0:50052 -cache</code></pre><button type="button" class="copy" data-copy="llmpool worker -listen 0.0.0.0:50052 -cache" aria-label="Copy the command: llmpool worker -listen 0.0.0.0:50052 -cache">[copy]</button></div>
-<p>The first start after <code>setup</code> can take more than 5 seconds on a Mac while macOS checks the new programs. Then it prints a line for the host, such as:</p>
-<pre class="out">{"name":"macbook","addr":"192.168.1.20:50052","devices":["MTL0"]}</pre>
-<p>Away from your own home network, add <code>-secret</code>, then paste the line it prints, which ends with <code>"secret":"..."</code>, between the <code>[ ]</code> of <code>"workers"</code> on the PC. Or add <code>-allow</code> with the PC's address.</p>
+<div class="cmd"><pre><span class="pr">% </span><code>llmpool worker -listen 0.0.0.0:50052 -cache -secret</code></pre><button type="button" class="copy" data-copy="llmpool worker -listen 0.0.0.0:50052 -cache -secret" aria-label="Copy the command: llmpool worker -listen 0.0.0.0:50052 -cache -secret">[copy]</button></div>
+<div class="r">
+<p>The first start after <code>setup</code> can take more than 5 seconds on a Mac while macOS checks the new programs. <code>-secret</code> encrypts the link and lets in only a host that has the Mac's secret. The first time, the worker makes that secret and prints it in the line for the host, such as:</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>later starts print the line without the secret. -show-secret prints it again.</p></div>
+</div>
+<pre class="out wrap">{"name":"macbook","addr":"192.168.1.20:50052","devices":["MTL0"],"secret":"&lt;32 characters&gt;"}</pre>
+<p>Copy that line now. Without <code>-secret</code> or <code>-allow</code>, the worker runs llama.cpp's <code>rpc-server</code> with no password and no encryption, open to anything that can reach the port. Leave both out only on a network you trust completely.</p>
 
 <h3>4. Write the settings file on the PC</h3>
 <div class="r">
@@ -618,7 +628,27 @@ WITH DRAFTING
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>.gguf: the file format llama.cpp reads. See GLOSSARY.</p></div>
 </div>
 <div class="cmd"><pre><span class="pr">PS&gt; </span><code>llmpool init path/to/model.gguf</code></pre><button type="button" class="copy" data-copy="llmpool init path/to/model.gguf" aria-label="Copy the command: llmpool init path/to/model.gguf">[copy]</button></div>
-<p>Check that the workers it lists are yours. If it finds none, a firewall on either machine is the usual reason: paste the Mac's line instead.</p>
+<p>It lists the machines that answered and writes the file:</p>
+<pre class="out wrap">These machines answered on your network:
+  macbook            192.168.1.20:50052    MTL0   asks for a secret: paste the line it printed between the [ ] of "workers"
+Wrote llmpool.json for model.gguf.</pre>
+<div class="r">
+<p>The secret never crosses the network, so <code>init</code> can't add the Mac. Open <code>llmpool.json</code> and paste the Mac's line between the <code>[ ]</code> of <code>"workers"</code>:</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>no answers? A firewall is the usual reason.</p></div>
+</div>
+<pre class="out file" aria-label="llmpool.json with the Mac's line pasted in">{
+  "model": "C:/models/model.gguf",
+  "workers": [
+    {"name":"macbook",
+     "addr":"192.168.1.20:50052",
+     "devices":["MTL0"],
+     "secret":"&lt;32 characters&gt;"}
+  ]
+}</pre>
+<div class="r">
+<p>A worker started without <code>-secret</code> gets a question instead, one per worker: <code>Add macbook at 192.168.1.20:50052 (MTL0)? [y/N]</code>. Any machine on the network can answer under any name, so say y only to an address you know is yours. Without a terminal to ask on, <code>init</code> adds none; <code>-yes</code> adds them all, except a name that answered from more than one address.</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>a WARNING about two machines with one name: check the address on that machine itself.</p></div>
+</div>
 
 <h3>5. See the split on the PC, without loading anything</h3>
 <div class="cmd"><pre><span class="pr">PS&gt; </span><code>llmpool plan</code></pre><button type="button" class="copy" data-copy="llmpool plan" aria-label="Copy the command: llmpool plan">[copy]</button></div>
@@ -749,11 +779,14 @@ tokens per second</pre>
 <h2 id="h-limits">LIMITS</h2>
 <div class="sb">
 <ul class="d">
-<li><div class="r"><p><b class="acc">A worker without -secret or -allow trusts its network.</b> It has no password, and anyone who can reach its port can use that machine. Run it like that only on a network you trust, such as your home network.</p><div class="ns"><p class="n"><span aria-hidden="true"># </span>an open port answers any machine that can reach it, unless the program checks the caller.</p></div></div></li>
+<li><div class="r"><p><b class="acc">A worker without -secret or -allow trusts its network.</b> It runs llama.cpp's <code>rpc-server</code> with no password and no encryption, and anything that can reach its port can use that machine. Run it like that only on a network you trust completely.</p><div class="ns"><p class="n"><span aria-hidden="true"># </span>an open port answers any machine that can reach it, unless the program checks the caller.</p></div></div></li>
+<li><p>Finding workers trusts the network too. Any machine can answer <code>find</code> and <code>init</code> under any name, and a worker added from such an answer gets its share of the model and of every prompt. That's why <code>init</code> asks before adding each one.</p></li>
+<li><p>Some newer behaviour is covered by unit tests only, and I haven't run it on my two machines yet: <code>init</code> asking before it adds a worker, <code>-yes</code> and the names it skips, two workers with one name refused, <code>-show-secret</code> and the secret printed once, <code>llmpool.json</code> written with mode 0600, and the limits on handshakes at once.</p></li>
 <li><p>I've tested one way round: a Windows host with an NVIDIA card, and an Apple Silicon Mac as the worker. A Mac as the host, and more than two machines, are untested.</p></li>
 <li><p>Layers left on the host's processor are the slow part. <code>llmpool plan</code> warns when there are any; a smaller model file moves them.</p></li>
 <li><p>The first load is slow. The host sends each worker its share of the model: 25 minutes for 10 GB over slow Wi-Fi. With <code>-cache</code>, later loads took under a minute.</p></li>
 <li><p>A worker that stops ends the pool. Start the worker again, then <code>llmpool stop</code> and <code>llmpool start</code>.</p></li>
+<li><p>A worker that sleeps isn't noticed. An idle pool didn't notice my Mac asleep for 6 min 41 s, and <code>llmpool status</code> kept saying it was ready (<span class="nb">2026-12-01</span>). What a request in flight does when the worker sleeps is untested.</p></li>
 <li><p>Every machine needs the same llama.cpp build, b12774. <code>llmpool setup</code> takes care of that. A copy you installed by hand must match; <code>llmpool version</code> shows which build llmpool expects.</p></li>
 <li><p>A Mac's memory is the thing to watch. A 16 GB MacBook ran out of memory with too little spare and slowed the whole pool, which is why llmpool now asks the Mac what is really free and leaves it about 2 GB.</p></li>
 <li><p>Drafting's memory isn't planned for: llama.cpp's fitter doesn't count it. The default margins covered it in my tests.</p></li>

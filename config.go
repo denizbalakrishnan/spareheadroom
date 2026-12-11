@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -21,8 +22,9 @@ type Worker struct {
 	Threads int      `json:"threads,omitempty"` // CPU threads for the worker's CPU device; 0 = llama.cpp default
 	Secret  string   `json:"secret,omitempty"`  // set: the link is encrypted and only a host with this secret can use the worker
 
-	via    string // 127.0.0.1 address of the tunnel llama.cpp uses instead of Addr
-	locked bool   // from the network: the worker wants a secret
+	via     string // 127.0.0.1 address of the tunnel llama.cpp uses instead of Addr
+	locked  bool   // from the network: the worker wants a secret
+	claimed string // from the network: the address the answer named, when it is not the one it came from
 }
 
 // rpcAddr is the address llama.cpp is given for this worker.
@@ -138,18 +140,32 @@ func checkServerArgs(path string, args []string) error {
 }
 
 func checkWorkers(path string, ws []Worker) error {
-	seen := map[string]bool{}
+	seen, named := map[string]bool{}, map[string]bool{}
 	for _, w := range ws {
 		if w.Name == "" || len(w.Devices) == 0 {
 			return fmt.Errorf("worker at %q needs a name and at least one device", w.Addr)
 		}
-		if _, _, err := net.SplitHostPort(w.Addr); err != nil {
+		// The name is printed and becomes part of file names.
+		if !validName(w.Name) {
+			return fmt.Errorf("%s: worker name %q: use only letters, digits, '.', '-' and '_', at most 63 of them", path, w.Name)
+		}
+		_, port, err := net.SplitHostPort(w.Addr)
+		if err != nil {
 			return fmt.Errorf("worker %q addr: %w", w.Name, err)
+		}
+		if !validPort(port) {
+			return fmt.Errorf("%s: worker %q: the port in %q must be a number from 1 to 65535", path, w.Name, w.Addr)
 		}
 		if seen[w.Addr] {
 			return fmt.Errorf("two workers share the address %s", w.Addr)
 		}
 		seen[w.Addr] = true
+		// Device labels, encrypted links and log files are all told apart by
+		// name, and some systems do not tell capitals apart in file names.
+		if named[strings.ToLower(w.Name)] {
+			return fmt.Errorf("%s: two workers are named %q, counting capitals as the same. Rename one of them", path, w.Name)
+		}
+		named[strings.ToLower(w.Name)] = true
 		if w.Secret == "" {
 			continue
 		}
@@ -164,8 +180,12 @@ func checkWorkers(path string, ws []Worker) error {
 }
 
 // cmdInit writes a starting config, so nobody has to type a path into JSON by hand.
-// find looks for workers; it runs only once the model has been checked.
-func cmdInit(path, model string, find func() []Worker) error {
+// find looks for workers; it runs only once the model has been checked. Any
+// machine can answer the search under any name and would then get its share of
+// the model and of every prompt, so a found worker is added only when the person
+// says yes to it on answers, or with trustAll. answers is nil when standard
+// input is not a terminal: nobody is there to ask, so none is added.
+func cmdInit(path, model string, find func() []Worker, trustAll bool, answers *bufio.Reader) error {
 	if _, err := os.Stat(path); err == nil {
 		return fmt.Errorf("%s already exists. Edit it, or pass -config FILE to write another", path)
 	}
@@ -179,34 +199,103 @@ func cmdInit(path, model string, find func() []Worker) error {
 	if _, err := blockCount(model); err != nil {
 		return err
 	}
-	// A worker that wants a secret cannot be added: the secret is not sent over the network.
-	workers, locked := []Worker{}, []Worker{}
-	for _, w := range find() {
-		if w.locked {
-			locked = append(locked, w)
-		} else {
-			workers = append(workers, w)
+	found := find()
+	if len(found) > 0 {
+		fmt.Println("These machines answered on your network:")
+		for _, w := range found {
+			if w.claimed != "" {
+				fmt.Printf("  %s\n", claimedLine(w))
+				continue
+			}
+			note := strings.Join(w.Devices, ",")
+			if w.locked {
+				note += "   asks for a secret: paste the line it printed between the [ ] of \"workers\""
+			}
+			fmt.Printf("  %-18s %-21s %s\n", w.Name, w.Addr, note)
 		}
 	}
+	ambiguous := warnSameName(found)
+	workers, open := []Worker{}, 0
+	added := map[string]Worker{}
+	for _, w := range found {
+		// A worker that wants a secret cannot be added: the secret is not sent over the network.
+		if w.locked || w.claimed != "" {
+			continue
+		}
+		open++
+		name := strings.ToLower(w.Name)
+		switch {
+		case trustAll && ambiguous[name]:
+			fmt.Printf("Skipped %s at %s: more than one machine answered as %q, and -yes cannot tell which is yours. Add the right one by hand: paste the line its worker printed between the [ ] of \"workers\".\n", w.Name, w.Addr, w.Name)
+			continue
+		case !trustAll && (answers == nil || !confirm(answers, w)):
+			continue
+		}
+		if first, ok := added[name]; ok {
+			fmt.Printf("Not added: %s at %s is already added, and two workers cannot share a name. If %s is the right machine, put that address in place of %s in %s.\n", first.Name, first.Addr, w.Addr, first.Addr, path)
+			continue
+		}
+		added[name] = w
+		workers = append(workers, w)
+	}
 	data, _ := json.MarshalIndent(map[string]any{"model": filepath.ToSlash(model), "workers": workers}, "", "  ")
-	if err := os.WriteFile(path, append(data, '\n'), 0o644); err != nil {
+	// The file may later hold a worker's secret. Created only if it is not
+	// there yet: the check at the top was only to fail before the search.
+	if err := createFile(path, append(data, '\n')); errors.Is(err, os.ErrExist) {
+		return fmt.Errorf("%s already exists. Edit it, or pass -config FILE to write another", path)
+	} else if err != nil {
 		return err
 	}
 	fmt.Printf("Wrote %s for %s.\n", path, filepath.Base(model))
-	if len(workers) > 0 {
-		fmt.Println("Found these workers on your network and added them:")
-		for _, w := range workers {
-			fmt.Printf("  %-18s %s   %s\n", w.Name, w.Addr, strings.Join(w.Devices, ","))
-		}
-		fmt.Println("Check that they are your machines. They are used in the order listed, so put the fastest first in the file, then run `llmpool start`.")
-	}
-	for _, w := range locked {
-		fmt.Printf("  %-18s %s   asks for a secret: paste the line it printed between the [ ] of \"workers\"\n", w.Name, w.Addr)
-	}
-	if len(workers)+len(locked) == 0 {
+	switch {
+	case len(found) == 0:
 		fmt.Println("No workers answered on this network. Start `llmpool worker` on each helper machine and run `llmpool find`, or paste the line each worker prints between the [ ] of \"workers\". Then run `llmpool start`.")
+	case open > 0 && !trustAll && answers == nil:
+		fmt.Printf("None of them was added: standard input is not a terminal (Git Bash on Windows is not one), so nobody could be asked. Delete %s and run `llmpool init` again from PowerShell or Terminal, which asks about each one. Or paste the line `llmpool find` prints for each machine you know between the [ ] of \"workers\". Last, `llmpool init -yes` adds every machine that answered without asking; it trusts every answer, and any machine on the network can claim to be a worker.\n", path)
+	case len(workers) > 0:
+		fmt.Printf("Added %d of them. They are used in the order listed, so put the fastest first in the file, then run `llmpool start`.\n", len(workers))
+	case open > 0:
+		fmt.Println("None of them was added. To add one later, paste the line `llmpool find` prints for it between the [ ] of \"workers\".")
 	}
 	return nil
+}
+
+// confirm asks whether to add w and takes anything but yes as no.
+func confirm(answers *bufio.Reader, w Worker) bool {
+	fmt.Printf("Add %s at %s (%s)? [y/N] ", w.Name, w.Addr, strings.Join(w.Devices, ","))
+	line, _ := answers.ReadString('\n')
+	a := strings.ToLower(strings.TrimSpace(line))
+	return a == "y" || a == "yes"
+}
+
+// warnSameName warns about a name that answered from more than one address.
+// Nothing proves a name, so one of them may be another machine posing as the
+// worker. Capitals do not count. It returns the names it warned about, in
+// small letters.
+func warnSameName(found []Worker) map[string]bool {
+	warned := map[string]bool{}
+	addrs := map[string][]string{}
+	var names []string
+	for _, w := range found {
+		key := strings.ToLower(w.Name)
+		if addrs[key] == nil {
+			names = append(names, w.Name)
+		}
+		addrs[key] = append(addrs[key], w.Addr)
+	}
+	for _, n := range names {
+		if key := strings.ToLower(n); len(addrs[key]) > 1 {
+			warned[key] = true
+			fmt.Printf("WARNING: more than one machine answered as %q: %s. That can be one machine with two network connections; if not, one of them is not the machine you think it is. Check the address on %s itself before you add it.\n", n, strings.Join(addrs[key], " and "), n)
+		}
+	}
+	return warned
+}
+
+// isTerminal reports whether f is a terminal a person can answer on.
+func isTerminal(f *os.File) bool {
+	info, err := f.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
 }
 
 func (c *Config) margin(label string) int {

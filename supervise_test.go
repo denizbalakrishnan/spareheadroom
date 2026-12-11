@@ -217,7 +217,7 @@ func TestAsk(t *testing.T) {
 	// rpc-server, so the hello has to get through the relay.
 	loopback := []net.IP{net.ParseIP("127.0.0.1")}
 	key, otherKey := []byte("0123456789abcdef"), []byte("fedcba9876543210")
-	open, err := secureServer(key)
+	open, err := secureServer(key, 10*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}

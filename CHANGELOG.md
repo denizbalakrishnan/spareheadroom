@@ -1,0 +1,47 @@
+# Changes
+
+Each release's notes are the section below with its version. The release workflow publishes that section and stops if there is none.
+
+## v0.1.1 (unreleased)
+
+### Installing
+
+- One-line installers. `install.ps1` (Windows) and `install.sh` (Apple Silicon Mac, Linux on x86-64) download the release file for the system, check it against the release's `SHA256SUMS`, install it for the current user without administrator rights or sudo, add it to the PATH if needed and run `llmpool setup`. Running one again upgrades. Both are files of this release.
+- `INSTALL.md` gives every step by hand, how to upgrade and remove llmpool, the usual errors, and instructions an AI assistant can follow for you.
+- `llmpool version` and `llmpool setup` show the llama.cpp build that is installed beside the one llmpool needs.
+
+### Security
+
+- `llmpool init` shows each worker it finds on the network with its address, and adds none to `llmpool.json` until you confirm. `llmpool init` and `llmpool find` warn when one name answers from more than one address.
+- The address shown for a found worker is the one its answer came from. An answer that names a different address is listed but never added, and answers with an unusable name, device or port are ignored.
+- Worker names may use only letters, digits, `.`, `-` and `_`, and two workers cannot share a name.
+- `llmpool.json` is written readable only by its owner on a Mac or Linux.
+- A worker started with `-secret` prints its secret only when it first creates it, not at every start.
+- A worker started with `-secret` limits how many connections it sets up at once.
+- `SECURITY.md` says how to report a problem privately and what a plain worker, `-allow` and `-secret` do and do not protect.
+
+### Commands and errors
+
+- `server_args` that set something llmpool sets itself (`-c`, `-np`, `-m`, `--host`, `--port`, `--rpc`, `-dev`, `-fit`) are refused, so the split is planned for what actually loads.
+- The planner gives llama.cpp's fitter every memory setting it honours: `-b`, `-ub`, `-ctk`, `-ctv`, `-fa`, `-nkvo`, `--swa-full` and `--no-op-offload`.
+- `llmpool start` says it is still loading during a long first load, and says how to turn drafting off when a load fails with it on.
+- `help`, `-h` and `version` work as expected; an unknown command or a stray argument is named instead of ignored.
+- `llmpool bench` refuses zero runs or zero tokens.
+- The pool's state file is written in one step.
+
+### Documentation
+
+- The README leads with the measured result and how it was reached. `BASELINES.md` adds the measurements of 2026-12-01.
+- A visual guide, `docs/index.html`: one file that makes no network requests, explaining every command and setting, with a first run on a Mac and a Windows PC.
+- `CONTRIBUTING.md` and two issue templates, for a failed run and for a measurement.
+
+### Release files
+
+- `install.sh`, `install.ps1`, `LICENSE` and `THIRD_PARTY_NOTICES` are published beside the programs, and `SHA256SUMS` lists them all.
+- When the repository is public, each program also gets a GitHub build provenance attestation, which `gh attestation verify` can check. The programs are not signed.
+
+Tested on one pair of machines, a Windows PC with an NVIDIA card and an Apple Silicon Mac; the README's Status section lists what has and has not been tested.
+
+## v0.1.0 (2026-11-30)
+
+The first release: `llmpool` for Windows (x86-64), macOS (Apple Silicon) and Linux (x86-64), with `SHA256SUMS`.

@@ -408,6 +408,8 @@ Trips were 1 to 3% shorter with the one layer moved. Code did not change, and th
 
 What the session showed: nothing tried came out ahead by more than repeated loads of the same settings differed from one another. No default changed.
 
+*A worker whose machine sleeps* (2026-12-01, the same session). A Q4_0 pool on the pair, idle, with the Mac as its worker. The Mac was put to sleep with `pmset sleepnow` sent over SSH. A 600-token answer meant to be in flight had already finished (8.83 tok/s, 182 tokens) when the sleep began. The Mac's power log shows it asleep for 6 min 41 s. For all of it llama-server stayed alive and `llmpool status` said ready; nothing on the host noticed. The Mac's Wi-Fi kept answering ping throughout, so ping cannot tell a sleeping worker from a working one. After it woke, the next two loads both failed 33 s in with `Remote RPC server crashed`, while the Mac's rpc-server, which had not crashed, kept its share of the model on a connection to the PC that no longer existed and did not recover by itself. The Mac's Wi-Fi was slow at the time (8.3 to 8.4 MB/s over SSH); that the sleep caused this is inferred, not shown. Not measured: what a request in flight does when the worker's machine sleeps.
+
 **Mac alone, graphics memory + RAM, on battery** (2026-11-19). MacBook Pro, Apple M5, 16 GB, macOS 26.6.2, Low Power Mode off, battery 61% falling to 40%. Driven from the PC over SSH. Split chosen by llama.cpp's fitter: 43 layers on Metal, 23 in RAM. Metal reported 12.1 GB free before loading.
 
 The server's own timers gave 0.08, 0.07 and 0.07 tok/s (80 tokens in 974 s, 1,144 s and 1,155 s). The three runs took 3,401 s in total.

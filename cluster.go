@@ -674,7 +674,7 @@ func logTailHas(path, text string) bool {
 }
 
 // cmdWorker runs rpc-server in the foreground on a helper machine. Ctrl+C stops it.
-func cmdWorker(llamaDir, listen, devices, allow string, threads int, cache, secret, awake bool) error {
+func cmdWorker(llamaDir, listen, devices, allow string, threads int, cache, secret, showSecret, awake bool) error {
 	host, port, err := net.SplitHostPort(listen)
 	if err != nil {
 		return fmt.Errorf("-listen: %w", err)
@@ -683,16 +683,14 @@ func cmdWorker(llamaDir, listen, devices, allow string, threads int, cache, secr
 	if err != nil {
 		return err
 	}
-	var key []byte
-	if secret {
-		if key, err = workerSecret(filepath.Join(stateDir(), "worker-secret")); err != nil {
-			return err
-		}
+	key, show, err := secretForWorker(filepath.Join(stateDir(), "worker-secret"), secret, showSecret)
+	if err != nil {
+		return err
 	}
 	if err := checkLlama(llamaDir, "ggml-rpc-server", "pass -llama DIR"); err != nil {
 		return err
 	}
-	if devs := announce(llamaDir, listen, devices, allowed, hex.EncodeToString(key)); devs != nil {
+	if devs := announce(llamaDir, listen, devices, allowed, hex.EncodeToString(key), show); devs != nil {
 		// A second worker on this machine finds the port taken and is simply
 		// not listed; the line it printed still works.
 		if conn, err := net.ListenPacket("udp4", fmt.Sprintf(":%d", discoveryPort)); err == nil {
@@ -709,7 +707,7 @@ func cmdWorker(llamaDir, listen, devices, allow string, threads int, cache, secr
 		// those from -allow addresses, and with -secret only over the encrypted
 		// link and only from a host that knows the secret.
 		if key != nil {
-			if open, err = secureServer(key); err != nil {
+			if open, err = secureServer(key, 10*time.Second); err != nil {
 				return err
 			}
 		}
@@ -762,8 +760,9 @@ func cmdWorker(llamaDir, listen, devices, allow string, threads int, cache, secr
 
 // announce tells whoever started the worker how the host can reach it. It
 // returns the devices the worker lends, or nil when no other machine can use it.
-// secret is the worker's secret in hex, or "" without -secret.
-func announce(llamaDir, listen, devices string, allowed []net.IP, secret string) []string {
+// secret is the worker's secret in hex, or "" without -secret. It is printed
+// only with showSecret, so that it does not end up in every log of every start.
+func announce(llamaDir, listen, devices string, allowed []net.IP, secret string, showSecret bool) []string {
 	host, port, _ := net.SplitHostPort(listen)
 	ip := net.ParseIP(host)
 	addrs := lanAddrs()
@@ -802,7 +801,12 @@ func announce(llamaDir, listen, devices string, allowed []net.IP, secret string)
 	if guessed {
 		shown = net.JoinHostPort(addrs[0], port)
 	}
-	fmt.Printf("`llmpool init` on the host looks for this worker on the network. To add it by hand, put this in \"workers\" in llmpool.json:\n  %s\n", workerEntry(hostName(), shown, devs, secret, false))
+	if secret != "" && !showSecret {
+		fmt.Printf("To add this worker by hand, put this in \"workers\" in llmpool.json, with the \"secret\" this worker printed when it first started:\n  %s\n", workerEntry(hostName(), shown, devs, "", false))
+		fmt.Println("The secret is left out here so it does not land in logs. To print the line with it again, start the worker with -show-secret.")
+	} else {
+		fmt.Printf("`llmpool init` on the host looks for this worker on the network. To add it by hand, put this in \"workers\" in llmpool.json:\n  %s\n", workerEntry(hostName(), shown, devs, secret, false))
+	}
 	if guessed && len(addrs) > 1 {
 		fmt.Printf("This machine has more than one address. If the host cannot connect, use %s in that line instead.\n", strings.Join(addrs[1:], " or "))
 	}

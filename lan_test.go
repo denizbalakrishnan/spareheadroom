@@ -4,6 +4,7 @@ import (
 	"io"
 	"net"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -17,23 +18,124 @@ func TestFindWorkers(t *testing.T) {
 		t.Cleanup(func() { conn.Close() })
 		return conn
 	}
-	mac, other, locked := listen(), listen(), listen()
+	mac, other, locked, rogue := listen(), listen(), listen(), listen()
 	go answerProbes(mac, workerEntry("mac", "0.0.0.0:50052", []string{"MTL0"}, "", false), nil, localMemory)
 	// An answer is data from the network. It must not be able to mark itself
 	// as a worker the host starts on its own machine.
 	go answerProbes(other, `{"name":"pc","addr":"10.0.0.7:50052","devices":["CUDA0"],"local":true,"threads":9}`, nil, localMemory)
 	// Nor can it hand over a secret: it can only say that one is needed.
-	go answerProbes(locked, `{"name":"locked","addr":"10.0.0.8:50052","devices":["MTL0"],"locked":true,"secret":"00112233445566778899aabbccddeeff"}`, nil, localMemory)
+	go answerProbes(locked, `{"name":"locked","addr":"127.0.0.1:50052","devices":["MTL0"],"locked":true,"secret":"00112233445566778899aabbccddeeff"}`, nil, localMemory)
+	go answerProbes(rogue, "{\"name\":\"x\\r\\u001b[2Kmac\",\"addr\":\"0.0.0.0:50052\",\"devices\":[\"MTL0\"]}", nil, localMemory)
 
-	macAddr, otherAddr, lockedAddr := mac.LocalAddr().(*net.UDPAddr), other.LocalAddr().(*net.UDPAddr), locked.LocalAddr().(*net.UDPAddr)
-	got := findWorkers(listen(), []*net.UDPAddr{macAddr, macAddr, otherAddr, lockedAddr}, 300*time.Millisecond)
-	want := []Worker{
-		{Name: "locked", Addr: "10.0.0.8:50052", Devices: []string{"MTL0"}, locked: true},
-		{Name: "mac", Addr: "127.0.0.1:50052", Devices: []string{"MTL0"}},
-		{Name: "pc", Addr: "10.0.0.7:50052", Devices: []string{"CUDA0"}},
+	var dests []*net.UDPAddr
+	for _, c := range []*net.UDPConn{mac, mac, other, locked, rogue} {
+		dests = append(dests, c.LocalAddr().(*net.UDPAddr))
 	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("findWorkers = %+v\nwant %+v", got, want)
+	got, ignored := findWorkers(listen(), dests, 300*time.Millisecond)
+	// Every answer came from 127.0.0.1. One claiming another address is listed
+	// where it came from, with what it claimed, so it is never offered at either.
+	want := []Worker{
+		{Name: "locked", Addr: "127.0.0.1:50052", Devices: []string{"MTL0"}, locked: true},
+		{Name: "mac", Addr: "127.0.0.1:50052", Devices: []string{"MTL0"}},
+		{Name: "pc", Addr: "127.0.0.1:50052", Devices: []string{"CUDA0"}, claimed: "10.0.0.7:50052"},
+	}
+	if !reflect.DeepEqual(got, want) || ignored != 1 {
+		t.Errorf("findWorkers = %+v, %d ignored\nwant %+v, 1 ignored", got, ignored, want)
+	}
+}
+
+func TestReadAnswer(t *testing.T) {
+	from := &net.UDPAddr{IP: net.IPv4(192, 168, 1, 20), Port: 50051}
+	for _, answer := range []string{
+		`{"name":"x\r\u001b[2KAdd mac at 192.168.1.20 (MTL0)? [y/N] \u001b[8m","addr":"0.0.0.0:50052","devices":["MTL0"]}`,
+		`{"name":"mac\u0007","addr":"0.0.0.0:50052","devices":["MTL0"]}`,
+		`{"name":" mac","addr":"0.0.0.0:50052","devices":["MTL0"]}`,
+		`{"name":"mäc","addr":"0.0.0.0:50052","devices":["MTL0"]}`,
+		`{"name":"","addr":"0.0.0.0:50052","devices":["MTL0"]}`,
+		`{"name":"` + strings.Repeat("a", 64) + `","addr":"0.0.0.0:50052","devices":["MTL0"]}`,
+		`{"name":"mac","addr":"x:\r\u001b8 fake","devices":["MTL0"]}`,
+		`{"name":"mac","addr":"0.0.0.0:http","devices":["MTL0"]}`,
+		`{"name":"mac","addr":"0.0.0.0:0","devices":["MTL0"]}`,
+		`{"name":"mac","addr":"0.0.0.0:99999","devices":["MTL0"]}`,
+		`{"name":"mac","addr":"mac.local:50052","devices":["MTL0"]}`,
+		`{"name":"mac","addr":"0.0.0.0:50052","devices":["MTL0\u001b[2K"]}`,
+		`{"name":"mac","addr":"0.0.0.0:50052","devices":[]}`,
+		`{"name":"mac","addr":"0.0.0.0:50052","devices":[` + strings.Repeat(`"CPU",`, 16) + `"CPU"]}`,
+		`not json`,
+	} {
+		if w, ok := readAnswer([]byte(answer), from); ok {
+			t.Errorf("readAnswer(%q) = %+v; want it refused", answer, w)
+		}
+	}
+
+	// Listening on every address, on its own address, or with no address
+	// given, a worker is listed where its answer came from.
+	for _, addr := range []string{"0.0.0.0:50052", "192.168.1.20:50052", ":50052"} {
+		w, ok := readAnswer([]byte(workerEntry("Office-PC.lan_2", addr, []string{"CUDA0", "Vulkan1", "CPU"}, "", false)), from)
+		if !ok || w.Addr != "192.168.1.20:50052" || w.claimed != "" {
+			t.Errorf("answer naming %s = %+v, %v; want it at 192.168.1.20:50052", addr, w, ok)
+		}
+	}
+	// Naming another address, it is listed with both and never at the one it names.
+	w, ok := readAnswer([]byte(workerEntry("mac", "192.168.1.30:50052", []string{"MTL0"}, "", false)), from)
+	if !ok || w.Addr != "192.168.1.20:50052" || w.claimed != "192.168.1.30:50052" {
+		t.Errorf("answer naming another address = %+v, %v; want it from 192.168.1.20, claiming 192.168.1.30", w, ok)
+	}
+}
+
+// One address cannot take more than its share of handshakes; another still gets in.
+func TestHandshakeLimitPerAddress(t *testing.T) {
+	l := &handshakeLimit{perIP: map[string]int{}}
+	for range maxHandshakesPerIP {
+		if !l.take("10.0.0.66") {
+			t.Fatal("refused a handshake within the limit")
+		}
+	}
+	if l.take("10.0.0.66") {
+		t.Error("one address took more than its share")
+	}
+	if !l.take("10.0.0.5") {
+		t.Error("a second address was refused")
+	}
+	l.give("10.0.0.66")
+	if !l.take("10.0.0.66") {
+		t.Error("a slot given back was not free again")
+	}
+	now := time.Now()
+	if !l.shouldLog(now) || l.shouldLog(now.Add(30*time.Second)) || !l.shouldLog(now.Add(61*time.Second)) {
+		t.Error("want at most one line a minute about refused connections")
+	}
+}
+
+// A second machine answering under a worker's name must not take its place,
+// whichever answers first.
+func TestFindWorkersKeepsSameName(t *testing.T) {
+	var answerers []*net.UDPAddr
+	for _, entry := range []string{
+		workerEntry("mac", "0.0.0.0:50052", []string{"MTL0"}, "", false),
+		workerEntry("Mac", "127.0.0.1:50053", []string{"CUDA0"}, "", false),
+	} {
+		conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { conn.Close() })
+		go answerProbes(conn, entry, nil, localMemory)
+		answerers = append(answerers, conn.LocalAddr().(*net.UDPAddr))
+	}
+	asker, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer asker.Close()
+	got, _ := findWorkers(asker, answerers, 300*time.Millisecond)
+	if len(got) != 2 || got[0].Addr == got[1].Addr {
+		t.Errorf("findWorkers = %+v; want both machines that answered as mac", got)
+	}
+	for _, w := range got {
+		if w.Addr != "127.0.0.1:50052" && w.Addr != "127.0.0.1:50053" {
+			t.Errorf("listed at %s; want the address the answer came from, with its port", w.Addr)
+		}
 	}
 }
 

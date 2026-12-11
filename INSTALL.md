@@ -46,7 +46,7 @@ These commands need a public release that carries the same scripts, listed in it
    - Windows: adds the folder to the end of your user PATH (your account only, not the whole computer). The PowerShell window that ran the command can use `llmpool` at once; other windows need to be opened again.
    - Mac and Linux: adds one line, ending in `# added by the llmpool installer`, to your shell's startup file: `~/.zshrc` for zsh (the Mac default), `~/.bash_profile` for bash on a Mac, `~/.bashrc` for bash on Linux, `~/.config/fish/config.fish` for fish, otherwise `~/.profile`. Open a new terminal afterwards.
    It prints exactly what it changed.
-6. Runs `llmpool setup`, which downloads the llama.cpp build llmpool is tested with into llmpool's own folder and checks it against llama.cpp's published checksums. The download is 16 MB on a Mac, 24 MB on a Windows PC without an NVIDIA graphics card and about 715 MB on a Windows PC with one. On Linux it prints each file's size as it downloads.
+6. Runs `llmpool setup`, which downloads the llama.cpp build llmpool is tested with into llmpool's own folder and checks it against llama.cpp's published checksums. The download is 16 MB on a Mac and about 715 MB on a Windows PC with an NVIDIA graphics card; a Windows PC without one gets the smaller processor-only build. `llmpool setup` prints each file's size as it downloads.
 7. Prints the next commands.
 
 It never asks for an administrator password or `sudo`, never asks a question, and is safe to run again.
@@ -155,12 +155,12 @@ You are helping a person install and start llmpool. Follow these steps in order.
 5. **Start each worker** on a worker computer:
 
    ```
-   llmpool worker -listen 0.0.0.0:50052 -cache
+   llmpool worker -listen 0.0.0.0:50052 -cache -secret
    ```
 
-   It must stay running, so it needs its own terminal window. A worker on its own has no password: never make one reachable from outside the home network, and never set up port forwarding or tunnels to one. Prefer one of these:
-   - `-allow` with the host's address on the home network, for example `llmpool worker -listen 0.0.0.0:50052 -cache -allow 192.168.1.10`, so it refuses every other machine. On the host, `ipconfig` (Windows) or `ipconfig getifaddr en0` (Mac) shows that address.
-   - `-secret`, which encrypts the link and admits only a host that has the worker's secret. The worker then prints a line ending in `"secret":"..."`. Treat that secret like a password: it goes only into `llmpool.json` on the host, between the `[ ]` of `"workers"`.
+   It must stay running, so it needs its own terminal window. `-secret` encrypts the link and admits only a host that has the worker's secret. The first time, the worker makes the secret and prints a line for the host that ends in `"secret":"..."`. Have the person copy that line now: later starts print it without the secret, and `llmpool worker` with `-secret -show-secret` prints it again. Treat the secret like a password: it goes only into `llmpool.json` on the host (step 7), never into a chat, an issue or a log you share.
+
+   A worker started without `-secret` or `-allow` runs llama.cpp's `rpc-server` with no password and no encryption, open to anything that can reach its port. Suggest that only if the person says they trust their network completely. `-allow` with the host's address, for example `-allow 192.168.1.10`, refuses every other machine but encrypts nothing; on the host, `ipconfig` (Windows) or `ipconfig getifaddr en0` (Mac) shows that address. In every case, never make a worker reachable from outside the home network, and never set up port forwarding or tunnels to one.
 
    If Windows or macOS asks whether to allow the program on the network, that question is for the person to answer.
 6. **Get a model.** The host needs a model as a `.gguf` file, which is how models are shared on [Hugging Face](https://huggingface.co/models?library=gguf). Which model to use is the person's choice; help them find one and tell them its file size before they download it. For size, the README reports what was measured, and nothing more is known:
@@ -172,11 +172,33 @@ You are helping a person install and start llmpool. Follow these steps in order.
 
    ```
    llmpool init path/to/model.gguf
+   ```
+
+   `init` writes `llmpool.json` and lists each machine that answered on the network, with its name, address and devices. Any machine can answer under any name.
+   - A worker started with `-secret` is listed with `asks for a secret` and never added, because the secret does not cross the network. Paste the line that worker printed between the `[ ]` of `"workers"` in `llmpool.json`. With one worker the file then reads:
+
+     ```json
+     {
+       "model": "C:/models/model.gguf",
+       "workers": [
+         {"name":"macbook","addr":"192.168.1.20:50052","devices":["MTL0"],"secret":"<32 characters>"}
+       ]
+     }
+     ```
+   - For a worker without a secret, `init` asks `Add NAME at ADDRESS (DEVICES)? [y/N]`. That question is for the person: ask them whether the address is one of their machines, and answer only what they say. Anything but `y` or `yes` is no.
+   - A line saying a machine `answered from` one address `but says it listens on` another is not added either. Show it to the person; paste that worker's own printed line only if they confirm the address is theirs.
+   - If `init` prints a `WARNING` that more than one machine answered under the same name, show it to the person and have them check the address on that machine itself before adding it.
+   - Without a terminal to ask on, `init` adds no worker; paste the lines instead. Do not use `init -yes`, which adds every machine that answered (except a name that answered from more than one address), unless the person asks for it.
+   - If no machine answers, a firewall is the usual reason: paste each worker's printed line instead, and do not change firewall settings without the person's go-ahead.
+
+   The file is written with mode 0600 (readable by its owner only on a Mac or Linux). Then, on the host:
+
+   ```
    llmpool plan
    llmpool start
    ```
 
-   `init` writes `llmpool.json` and lists the workers it found: ask the person to confirm each one is theirs. If it finds none, a firewall is the usual reason; paste each worker's printed line between the `[ ]` of `"workers"` in `llmpool.json` instead, and do not change firewall settings without the person's go-ahead. The first `start` sends each worker its share of the model and can take many minutes over Wi-Fi.
+   The first `start` sends each worker its share of the model and can take many minutes over Wi-Fi.
 8. **Finish.** When `start` prints `Ready`, tell the person to open the chat page it printed (`http://127.0.0.1:9931` by default) in a browser. `llmpool stop` on the host and Ctrl+C on each worker shut everything down.
 
 The [README](README.md) explains settings, speed and limits; [docs/index.html](docs/index.html) is a visual guide to every command.

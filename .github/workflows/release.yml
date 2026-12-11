@@ -5,13 +5,33 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: write # create the release
+  id-token: write # attestation: sign with the workflow's identity
+  attestations: write # attestation: store it
 
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # The notes are written by hand in CHANGELOG.md; --generate-notes gives
+      # empty notes without pull requests. Checked first, so a missing section
+      # stops the release before anything is built.
+      - name: Release notes
+        run: |
+          notes="$RUNNER_TEMP/notes.md"
+          awk -v v="$GITHUB_REF_NAME" '
+            /^## / { if (found) exit; split($0, w, " "); if (w[2] == v) { found = 1; next } }
+            found { print }
+          ' CHANGELOG.md > "$notes"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "::error::CHANGELOG.md has no section for $GITHUB_REF_NAME"
+            exit 1
+          fi
+          if grep -q "^## $GITHUB_REF_NAME .*unreleased" CHANGELOG.md; then
+            echo "::warning::the CHANGELOG.md heading for $GITHUB_REF_NAME still says unreleased"
+          fi
+          cat "$notes"
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -30,10 +50,18 @@ jobs:
           build darwin arm64 llmpool-macos-arm64
           build linux amd64 llmpool-linux-amd64
           # The installers ride with the binaries, so .../latest/download/install.sh
-          # always installs files from the same release.
-          cp install.sh install.ps1 dist/
-          cd dist && sha256sum llmpool-* install.sh install.ps1 > SHA256SUMS
+          # always installs files from the same release. The licences go with
+          # the binaries they cover.
+          cp install.sh install.ps1 LICENSE THIRD_PARTY_NOTICES dist/
+          cd dist && sha256sum llmpool-* install.sh install.ps1 LICENSE THIRD_PARTY_NOTICES > SHA256SUMS
+      # Attestations are available to public repositories on every plan, but
+      # to private ones only on GitHub Enterprise Cloud.
+      - name: Attest the binaries
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest@v4
+        with:
+          subject-path: dist/llmpool-*
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"

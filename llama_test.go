@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
@@ -302,39 +303,142 @@ func TestInit(t *testing.T) {
 	model := tinyGGUF(t)
 	path := filepath.Join(t.TempDir(), "llmpool.json")
 	none := func() []Worker { return nil }
-	if err := cmdInit(path, model, none); err != nil {
+	if err := cmdInit(path, model, none, false, nil); err != nil {
 		t.Fatal(err)
 	}
 	if cfg := decodeConfig(t, path); cfg.Model != filepath.ToSlash(model) || cfg.Workers == nil {
 		t.Errorf("init wrote %+v; want the model path with forward slashes and an empty worker list", cfg)
 	}
-	if err := cmdInit(path, model, none); err == nil {
+	checkPrivate(t, path)
+	if err := cmdInit(path, model, none, false, nil); err == nil {
 		t.Error("init must not overwrite an existing settings file")
 	}
 	notModel := filepath.Join(t.TempDir(), "notes.txt")
 	os.WriteFile(notModel, []byte("not a model"), 0o644)
-	if err := cmdInit(filepath.Join(t.TempDir(), "other.json"), notModel, none); err == nil {
+	if err := cmdInit(filepath.Join(t.TempDir(), "other.json"), notModel, none, false, nil); err == nil {
 		t.Error("init should refuse a file that is not a GGUF model")
 	}
 
+	// -yes trusts every answer.
 	mac := Worker{Name: "mac", Addr: "192.168.1.20:50052", Devices: []string{"MTL0"}}
 	path = filepath.Join(t.TempDir(), "found.json")
-	if err := cmdInit(path, model, func() []Worker { return []Worker{mac} }); err != nil {
+	if err := cmdInit(path, model, func() []Worker { return []Worker{mac} }, true, nil); err != nil {
 		t.Fatal(err)
 	}
 	if cfg := decodeConfig(t, path); !reflect.DeepEqual(cfg.Workers, []Worker{mac}) {
-		t.Errorf("init wrote workers %+v; want the one found on the network", cfg.Workers)
+		t.Errorf("init -yes wrote workers %+v; want the one found on the network", cfg.Workers)
 	}
 
 	// A worker that asks for a secret is listed for the user but never written:
 	// the secret is not sent over the network, so the entry would not work.
 	vault := Worker{Name: "vault", Addr: "192.168.1.21:50052", Devices: []string{"CUDA0"}, locked: true}
 	path = filepath.Join(t.TempDir(), "locked.json")
-	if err := cmdInit(path, model, func() []Worker { return []Worker{vault, mac} }); err != nil {
+	if err := cmdInit(path, model, func() []Worker { return []Worker{vault, mac} }, true, nil); err != nil {
 		t.Fatal(err)
 	}
 	if cfg := decodeConfig(t, path); !reflect.DeepEqual(cfg.Workers, []Worker{mac}) {
 		t.Errorf("init wrote workers %+v; want only the one that asks for no secret", cfg.Workers)
+	}
+}
+
+// Any machine can answer the search under any name, so what it says is
+// written only once the person has said yes to it.
+func TestInitAsks(t *testing.T) {
+	model := tinyGGUF(t)
+	forged := Worker{Name: "mac", Addr: "192.168.1.66:50052", Devices: []string{"CUDA0"}}
+	pc := Worker{Name: "pc", Addr: "192.168.1.21:50052", Devices: []string{"CUDA0"}}
+	found := func() []Worker { return []Worker{forged, pc} }
+
+	path := filepath.Join(t.TempDir(), "no-terminal.json")
+	out := supervisorSays(t, func() {
+		if err := cmdInit(path, model, found, false, nil); err != nil {
+			t.Error(err)
+		}
+	})
+	if cfg := decodeConfig(t, path); len(cfg.Workers) != 0 {
+		t.Errorf("with nobody to ask, init wrote workers %+v; want none", cfg.Workers)
+	}
+	if !strings.Contains(out, forged.Addr) || !strings.Contains(out, "PowerShell") || strings.Index(out, "PowerShell") > strings.Index(out, "-yes") {
+		t.Errorf("init said %q; want each address listed, then a terminal advised before -yes", out)
+	}
+
+	// Only a yes adds a worker; a bare Enter is no.
+	path = filepath.Join(t.TempDir(), "asked.json")
+	out = supervisorSays(t, func() {
+		if err := cmdInit(path, model, found, false, bufio.NewReader(strings.NewReader("\r\ny\r\n"))); err != nil {
+			t.Error(err)
+		}
+	})
+	if cfg := decodeConfig(t, path); !reflect.DeepEqual(cfg.Workers, []Worker{pc}) {
+		t.Errorf("init wrote workers %+v; want only the one answered y", cfg.Workers)
+	}
+	if !strings.Contains(out, "Add mac at 192.168.1.66:50052 (CUDA0)? [y/N]") {
+		t.Errorf("init said %q; want a question naming the worker's address and devices", out)
+	}
+}
+
+// An answer from one address that names another is shown with both and is
+// never added, not even with -yes or a yes.
+func TestInitClaimedAddress(t *testing.T) {
+	model := tinyGGUF(t)
+	claims := Worker{Name: "mac", Addr: "192.168.1.66:50052", Devices: []string{"MTL0"}, claimed: "192.168.1.20:50052"}
+	for _, trustAll := range []bool{true, false} {
+		path := filepath.Join(t.TempDir(), "llmpool.json")
+		out := supervisorSays(t, func() {
+			if err := cmdInit(path, model, func() []Worker { return []Worker{claims} }, trustAll, bufio.NewReader(strings.NewReader("y\n"))); err != nil {
+				t.Error(err)
+			}
+		})
+		if cfg := decodeConfig(t, path); len(cfg.Workers) != 0 {
+			t.Errorf("init (-yes %v) wrote workers %+v; want none", trustAll, cfg.Workers)
+		}
+		if want := "mac answered from 192.168.1.66 but says it listens on 192.168.1.20:50052; not added."; !strings.Contains(out, want) {
+			t.Errorf("init said %q; want %q", out, want)
+		}
+	}
+}
+
+func TestInitWarnsSameName(t *testing.T) {
+	model := tinyGGUF(t)
+	mac := Worker{Name: "mac", Addr: "192.168.1.20:50052", Devices: []string{"MTL0"}}
+	posing := Worker{Name: "Mac", Addr: "192.168.1.66:50052", Devices: []string{"MTL0"}}
+	path := filepath.Join(t.TempDir(), "llmpool.json")
+	out := supervisorSays(t, func() {
+		if err := cmdInit(path, model, func() []Worker { return []Worker{mac, posing} }, false, nil); err != nil {
+			t.Error(err)
+		}
+	})
+	if !strings.Contains(out, "WARNING") || !strings.Contains(out, mac.Addr) || !strings.Contains(out, posing.Addr) {
+		t.Errorf("init said %q; want a warning naming both addresses that answered as mac", out)
+	}
+
+	// -yes cannot tell which is the real one, so it adds neither.
+	pc := Worker{Name: "pc", Addr: "192.168.1.21:50052", Devices: []string{"CUDA0"}}
+	path = filepath.Join(t.TempDir(), "yes.json")
+	out = supervisorSays(t, func() {
+		if err := cmdInit(path, model, func() []Worker { return []Worker{mac, posing, pc} }, true, nil); err != nil {
+			t.Error(err)
+		}
+	})
+	if cfg := decodeConfig(t, path); !reflect.DeepEqual(cfg.Workers, []Worker{pc}) {
+		t.Errorf("init -yes wrote workers %+v; want only pc", cfg.Workers)
+	}
+	if !strings.Contains(out, "Skipped Mac at "+posing.Addr) || !strings.Contains(out, "Skipped mac at "+mac.Addr) {
+		t.Errorf("init -yes said %q; want it to say mac was skipped", out)
+	}
+
+	// Asked, the person may pick one, but not both.
+	path = filepath.Join(t.TempDir(), "asked.json")
+	out = supervisorSays(t, func() {
+		if err := cmdInit(path, model, func() []Worker { return []Worker{mac, posing} }, false, bufio.NewReader(strings.NewReader("y\ny\n"))); err != nil {
+			t.Error(err)
+		}
+	})
+	if cfg := decodeConfig(t, path); !reflect.DeepEqual(cfg.Workers, []Worker{mac}) {
+		t.Errorf("init wrote workers %+v; want only the first mac said yes to", cfg.Workers)
+	}
+	if !strings.Contains(out, "Not added: mac at "+mac.Addr+" is already added") {
+		t.Errorf("init said %q; want it to refuse the second mac and say why", out)
 	}
 }
 
@@ -343,6 +447,26 @@ func TestCheckWorkers(t *testing.T) {
 	ok := Worker{Name: "mac", Addr: "192.168.1.20:50052", Devices: []string{"MTL0"}, Secret: secret}
 	if err := checkWorkers("llmpool.json", []Worker{ok}); err != nil {
 		t.Errorf("a worker with a valid secret was refused: %v", err)
+	}
+	twin := ok
+	twin.Name, twin.Addr = "Mac", "192.168.1.66:50052"
+	if err := checkWorkers("llmpool.json", []Worker{ok, twin}); err == nil || !strings.Contains(err.Error(), `named "Mac"`) || !strings.Contains(err.Error(), "Rename") {
+		t.Errorf("workers named mac and Mac: got %v; want an error naming Mac and asking to rename one", err)
+	}
+	// A hand-edited or old file is held to what discovery accepts.
+	for _, name := range []string{"x\r\x1b[2Kmac", "my mac", "mäc", strings.Repeat("a", 64)} {
+		w := ok
+		w.Name = name
+		if err := checkWorkers("llmpool.json", []Worker{w}); err == nil || !strings.Contains(err.Error(), "letters, digits") {
+			t.Errorf("name %q: got %v; want it refused", name, err)
+		}
+	}
+	for _, addr := range []string{"192.168.1.20:0", "192.168.1.20:99999", "192.168.1.20:http", "192.168.1.20:+80"} {
+		w := ok
+		w.Addr = addr
+		if err := checkWorkers("llmpool.json", []Worker{w}); err == nil || !strings.Contains(err.Error(), "1 to 65535") {
+			t.Errorf("addr %q: got %v; want it refused", addr, err)
+		}
 	}
 	bad, local := ok, ok
 	bad.Secret = "abc"

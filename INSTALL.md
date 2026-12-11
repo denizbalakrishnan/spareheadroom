@@ -30,7 +30,9 @@ On a **Mac** or **Linux**, in a terminal:
 curl -fsSL https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.sh | sh
 ```
 
-You can read each script before running it: [install.ps1](install.ps1), [install.sh](install.sh). The release carries the same files, listed in its `SHA256SUMS`.
+You can read each script before running it: [install.ps1](install.ps1), [install.sh](install.sh).
+
+These commands need a public release that carries the same scripts, listed in its `SHA256SUMS`, and v0.1.0 does not. Until there is one, [install by hand](#install-by-hand) or [build from source](README.md#build-from-source).
 
 ### What the command does and changes
 
@@ -69,14 +71,13 @@ Open a new terminal and run:
 llmpool version
 ```
 
-It prints the llmpool version and the llama.cpp build it needs, then a line about the llama.cpp it found, such as:
+It prints the llmpool version and the llama.cpp build it needs, such as:
 
 ```
 llmpool v0.1.0 (llama.cpp b12774)
-  llama.cpp in C:\Users\you\AppData\Local\llmpool\llama: b12774 cuda
 ```
 
-If that second line says `not installed`, run `llmpool setup`.
+Builds newer than v0.1.0 add a second line about the llama.cpp they found. If it says `not installed`, run `llmpool setup`.
 
 ## Install by hand
 
@@ -106,7 +107,7 @@ Stop llmpool first: `llmpool stop` on the host, Ctrl+C in each worker's window.
 
 1. Delete the folder `%LOCALAPPDATA%\llmpool` (type that into File Explorer's address bar). It holds the program, llama.cpp, the logs and a worker's secret.
 2. Remove `%LOCALAPPDATA%\llmpool\bin` from your user PATH: in the Start menu, search for "Edit environment variables for your account", select `Path`, then Edit, select the llmpool line and Delete.
-3. If a worker ran with `-cache`, delete `%LOCALAPPDATA%\llama.cpp\rpc`.
+3. If a worker ran with `-cache`, delete llama.cpp's cache folder. It is probably `%LOCALAPPDATA%\llama.cpp\rpc`, but that has not been checked on a Windows worker, so look before you delete.
 
 **Mac**
 
@@ -148,7 +149,7 @@ Then delete the marked line from your shell's startup file.
 You are helping a person install and start llmpool. Follow these steps in order. Explain each step in one plain sentence before you do it or ask the person to do it. If you can only chat, give the person each command to paste and wait for them to tell you what it printed; if you can run commands, run them yourself and show what they printed.
 
 1. **Ask which computers take part.** Ask which computer the person sits at (the host) and which ones will help (the workers), and which system each one runs. Check each against "Which computers work" above. If one has no release file, say so and stop for that computer; building from source is a choice for the person to make.
-2. **Install on each computer** with the one-line command for its system, in a terminal opened as the person's normal user. Never use `sudo`, an administrator terminal, or "Run as administrator", and never change the execution policy, firewall or security settings. The installer does not need any of that.
+2. **Install on each computer** with the one-line command for its system, in a terminal opened as the person's normal user. If that command cannot find its files, no public release carries the installers yet: follow "Install by hand" instead. Never use `sudo`, an administrator terminal, or "Run as administrator", and never change the execution policy, firewall or security settings. The installer does not need any of that.
 3. **Check it worked** with `llmpool version` in a new terminal, as in "Check that it worked".
 4. **If a step fails, stop.** Find the message in "When something goes wrong" and do what it says. If the message is not there, or the fix does not work, show the person the exact message and ask before doing anything else. Do not improvise workarounds, download llmpool or llama.cpp from anywhere else, or edit the scripts.
 5. **Start each worker** on a worker computer:
@@ -163,7 +164,7 @@ You are helping a person install and start llmpool. Follow these steps in order.
 
    If Windows or macOS asks whether to allow the program on the network, that question is for the person to answer.
 6. **Get a model.** The host needs a model as a `.gguf` file, which is how models are shared on [Hugging Face](https://huggingface.co/models?library=gguf). Which model to use is the person's choice; help them find one and tell them its file size before they download it. For size, the README reports what was measured, and nothing more is known:
-   - The tested pool was a Windows PC with 16 GB of RAM and a 4 GB NVIDIA card plus a MacBook with 16 GB: a 16 GB file (Qwen3.8-27B at Q4) that neither could hold alone ran at about 5.5 tokens per second pooled, over Wi-Fi.
+   - The tested pool was a Windows PC with 16 GB of RAM and a 4 GB NVIDIA card plus a MacBook with 16 GB: a 16 GB file (Qwen3.8-27B at Q4) that neither could hold alone ran at 5.35 to 7.49 tokens per second pooled over the PC's 5 GHz Wi-Fi hotspot, from 2026-11-21 to 2026-12-01; 7.25 and 7.49 with the current settings.
    - A model that fits on one device is never spread across the network. Layers that fit on no graphics device run from the host's RAM, which is the slow part; a smaller file moves them onto faster devices.
    - On a Mac, llmpool leaves about 2 GB of memory free for the Mac itself.
    - `llmpool plan` shows how a model would be split, without loading it, and warns when layers fit on no device. Run it before `llmpool start`.

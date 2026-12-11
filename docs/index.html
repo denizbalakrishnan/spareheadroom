@@ -4,779 +4,824 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>llmpool visual guide</title>
-<meta name="description" content="A visual guide to llmpool: what it does on your computer, each command, the settings file, a first run on a Mac and a Windows PC, and how to remove it.">
+<title>llmpool(1): run one AI model across the computers you already own</title>
+<meta name="description" content="The llmpool manual page: what it does on each computer, every command, option and file, a first run on a Windows PC and a Mac, the measurements, the limits, and how to remove it.">
 <style>
+/* One monospace grid: every length is in ch or in 1.5rem lines. */
 :root{
-  color-scheme:light;
-  --page:#f9f9f7; --surface:#ffffff; --surface-2:#f3f2ee; --line:#dcdbd4; --line-2:#c3c2b7;
-  --ink:#0b0b0b; --ink-2:#4a4945; --ink-3:#6b6a65;
-  --gpu:#2a78d6; --mac:#eb6834; --cpu:#1baf7a; --old:#a3a29b;
-  --gpu-t:rgba(42,120,214,.10); --mac-t:rgba(235,104,52,.10); --cpu-t:rgba(27,175,122,.10);
-  --accent:#1f5fb0; --focus:#1f5fb0;
-  --warn-ink:#9a2a2a; --warn-bg:#fbeeee; --warn-line:#e6b8b8;
-  --code-bg:#f3f2ee;
-  --tip-bg:#1d1d1c; --tip-ink:#f4f3ef; --tip-ink-2:#c9c8bf;
-  --shadow:0 6px 24px rgba(0,0,0,.14);
+  --mono:ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;
+  --page:#f4efe4; --ink:#1d1a16; --dim:#5f574a; --acc:#a3460f;
+  --line:1.5rem;
+  --indent:7ch; --col:72ch; --gap:3ch; --note:34ch;
 }
 @media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    color-scheme:dark;
-    --page:#0f0f0e; --surface:#1a1a19; --surface-2:#232322; --line:#34342f; --line-2:#4a4a46;
-    --ink:#f0efec; --ink-2:#c3c2b7; --ink-3:#a3a29b;
-    --gpu:#3987e5; --mac:#d95926; --cpu:#199e70; --old:#6b6a65;
-    --gpu-t:rgba(57,135,229,.16); --mac-t:rgba(217,89,38,.16); --cpu-t:rgba(25,158,112,.16);
-    --accent:#7fb2f0; --focus:#7fb2f0;
-    --warn-ink:#f2a3a3; --warn-bg:#2a1a1a; --warn-line:#5a2e2e;
-    --code-bg:#232322;
-    --tip-bg:#f4f3ef; --tip-ink:#111110; --tip-ink-2:#4a4945;
-    --shadow:0 6px 24px rgba(0,0,0,.5);
-  }
-}
-:root[data-theme="dark"]{
-  color-scheme:dark;
-  --page:#0f0f0e; --surface:#1a1a19; --surface-2:#232322; --line:#34342f; --line-2:#4a4a46;
-  --ink:#f0efec; --ink-2:#c3c2b7; --ink-3:#a3a29b;
-  --gpu:#3987e5; --mac:#d95926; --cpu:#199e70; --old:#6b6a65;
-  --gpu-t:rgba(57,135,229,.16); --mac-t:rgba(217,89,38,.16); --cpu-t:rgba(25,158,112,.16);
-  --accent:#7fb2f0; --focus:#7fb2f0;
-  --warn-ink:#f2a3a3; --warn-bg:#2a1a1a; --warn-line:#5a2e2e;
-  --code-bg:#232322;
-  --tip-bg:#f4f3ef; --tip-ink:#111110; --tip-ink-2:#4a4945;
-  --shadow:0 6px 24px rgba(0,0,0,.5);
+  :root{ --page:#16130f; --ink:#e8e0d0; --dim:#a69c8a; --acc:#f2a93b; }
 }
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--page);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-code,kbd,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em}
-a{color:var(--accent)}
-:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
-.skip{position:absolute;left:-999px;top:8px;background:var(--surface);padding:8px 12px;border-radius:6px;z-index:50}
-.skip:focus{left:8px}
-.wrap{max-width:1040px;margin:0 auto;padding:0 16px}
-header.top{background:var(--surface);border-bottom:1px solid var(--line)}
-.top .wrap{display:flex;align-items:center;gap:12px;justify-content:space-between;padding-top:14px;padding-bottom:14px;flex-wrap:wrap}
-.brand{font-weight:700;font-size:1.15rem;letter-spacing:-.01em}
-.brand span{color:var(--ink-3);font-weight:500}
-nav.toc{display:flex;gap:4px 14px;flex-wrap:wrap;font-size:.92rem}
-nav.toc a{color:var(--ink-2);text-decoration:none;padding:6px 2px;min-height:44px;display:inline-flex;align-items:center}
-nav.toc a:hover{color:var(--ink);text-decoration:underline}
-.theme{appearance:none;border:1px solid var(--line-2);background:var(--surface-2);color:var(--ink);border-radius:8px;padding:0 12px;min-height:44px;font:inherit;font-size:.9rem;cursor:pointer}
-main{padding:8px 0 48px}
-section{padding:36px 0 8px;border-bottom:1px solid var(--line)}
-section:last-of-type{border-bottom:0}
-h1{font-size:clamp(1.7rem,4vw,2.3rem);line-height:1.2;margin:28px 0 10px;letter-spacing:-.02em}
-h2{font-size:1.45rem;line-height:1.25;margin:0 0 6px;letter-spacing:-.01em}
-h3{font-size:1.08rem;margin:22px 0 8px}
-p{margin:0 0 12px;max-width:72ch}
-.lede{font-size:1.08rem;color:var(--ink-2)}
-.hint{display:flex;gap:10px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:16px 0 4px;max-width:72ch;font-size:.95rem;color:var(--ink-2)}
-.hint svg{flex:none;margin-top:3px}
-.sub{color:var(--ink-2);margin-bottom:18px}
+html{font-size:16px;-webkit-text-size-adjust:100%;background:var(--page);color:var(--ink)}
+body{margin:0;font-family:var(--mono);font-size:1rem;line-height:var(--line);font-weight:400}
+h1,h2,h3,p,dl,dd,dt,pre,figure,figcaption,ul,ol,li,table{margin:0;padding:0;font-size:1rem;line-height:var(--line);font-weight:inherit}
+pre,code,kbd,button{font-family:inherit;font-size:1rem}
+b,strong,h2,h3,dt{font-weight:700}
+a{color:var(--acc);text-decoration:underline;text-underline-offset:.2em}
+a:hover{text-decoration-thickness:2px}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--acc);outline-offset:0;background:var(--ink);color:var(--page)}
+::selection{background:var(--ink);color:var(--page)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+.skip{position:absolute;left:-200ch;top:0;background:var(--ink);color:var(--page);padding:0 1ch}
+.skip:focus{left:3ch}
+.dim{color:var(--dim)}
+.nb{white-space:nowrap}
+.acc{color:var(--acc)}
 
-/* tip triggers */
-.tip{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:help;text-align:inherit;
-  text-decoration:underline dotted var(--ink-3);text-underline-offset:3px;text-decoration-thickness:1.5px;border-radius:4px}
-.tip:hover{text-decoration-color:var(--accent);color:var(--accent)}
-.tip[aria-expanded="true"]{background:var(--gpu-t)}
-button.card-tip{display:block;width:100%;text-decoration:none}
-#tip{position:fixed;z-index:40;max-width:min(360px,calc(100vw - 24px));background:var(--tip-bg);color:var(--tip-ink);border-radius:10px;
-  padding:12px 14px;box-shadow:var(--shadow);font-size:.9rem;line-height:1.5;pointer-events:auto}
-#tip[hidden]{display:none}
-#tip h4{margin:0 0 6px;font-size:.98rem}
-#tip dl{margin:0;display:grid;gap:6px}
-#tip dt{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--tip-ink-2);font-weight:700}
-#tip dd{margin:0}
-#tip .w dt{color:#e88}
-:root[data-theme="dark"] #tip .w dt{color:#a02626}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) #tip .w dt{color:#a02626}}
-#tip .close{position:absolute;top:4px;right:4px;width:32px;height:32px;border:0;background:none;color:var(--tip-ink-2);font-size:20px;line-height:1;cursor:pointer;border-radius:6px}
+.page{max-width:calc(var(--indent) + var(--col) + var(--gap) + var(--note) + 6ch);margin:0 auto;padding:var(--line) 3ch calc(var(--line) * 2)}
 
-/* the big picture */
-.pic{display:grid;grid-template-columns:minmax(120px,150px) 92px minmax(0,1.5fr) 110px minmax(0,1fr);align-items:stretch;gap:0;margin:22px 0 10px}
-.node{background:var(--surface);border:1px solid var(--line-2);border-radius:12px;padding:14px}
-.you{align-self:center;text-align:center}
-.machine{background:var(--surface-2);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
-.machine > .label{font-weight:700;font-size:1.02rem;line-height:1.3}
-.machine > .eg{color:var(--ink-2);font-size:.88rem;margin-top:-6px}
-.part{border-radius:10px;padding:10px 12px;border:1.5px solid var(--line-2);background:var(--surface)}
-.part strong{display:block;font-size:.95rem}
-.part small{display:block;color:var(--ink-2);font-size:.86rem;line-height:1.4}
-.part.gpu{border-color:var(--gpu);background:var(--gpu-t)}
-.part.mac{border-color:var(--mac);background:var(--mac-t)}
-.part.cpu{border-color:var(--cpu);background:var(--cpu-t)}
-.machine .note{font-size:.86rem;color:var(--ink-2);margin:0}
-.link{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:.82rem;color:var(--ink-2);padding:0 6px;gap:4px}
-.link .arrow{display:block;width:100%;height:2px;background:var(--ink-3);position:relative;margin:6px 0}
-.link .arrow::before,.link .arrow::after{content:"";position:absolute;top:-5px;border:6px solid transparent}
-.link .arrow::before{left:-2px;border-right:8px solid var(--ink-3);border-left:0}
-.link .arrow::after{right:-2px;border-left:8px solid var(--ink-3);border-right:0}
-.layers{margin:18px 0 6px}
-.bar{display:flex;gap:2px;height:30px;border-radius:6px;overflow:hidden}
-.bar > button{border:0;padding:0;cursor:help;height:100%}
-.bar .gpu{background:var(--gpu)}.bar .mac{background:var(--mac)}.bar .cpu{background:var(--cpu)}
-.key{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:8px;font-size:.9rem}
-.key span{display:inline-flex;align-items:center;gap:6px}
-.sw{width:12px;height:12px;border-radius:3px;display:inline-block;flex:none}
-.sw.gpu{background:var(--gpu)}.sw.mac{background:var(--mac)}.sw.cpu{background:var(--cpu)}.sw.old{background:var(--old)}
-.caption{font-size:.86rem;color:var(--ink-2);margin-top:6px}
-@media (max-width:760px){
-  .pic{grid-template-columns:1fr;gap:0}
-  .you{max-width:none}
-  .link{flex-direction:column;padding:8px 0;gap:2px}
-  .link .arrow{width:2px;height:30px;margin:6px 0}
-  .link .arrow::before{top:-2px;left:-5px;border:6px solid transparent;border-bottom:8px solid var(--ink-3);border-top:0}
-  .link .arrow::after{top:auto;bottom:-2px;right:auto;left:-5px;border:6px solid transparent;border-top:8px solid var(--ink-3);border-bottom:0}
+/* the header and footer lines of a man page */
+.mh{display:flex;justify-content:space-between;gap:2ch;flex-wrap:wrap}
+.mh .mid{color:var(--dim)}
+nav.toc{margin:var(--line) 0 calc(var(--line) * 2)}
+nav.toc ul{list-style:none;display:flex;flex-wrap:wrap;column-gap:2ch}
+nav.toc a{color:var(--ink);display:inline-block;padding:10px 0;margin:-10px 0}
+nav.toc li{margin:0}
+.foot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2ch;background:var(--ink);color:var(--page);padding:0 1ch;margin-top:calc(var(--line) * 2)}
+
+/* sections: name at the left edge, body indented */
+section{margin-bottom:calc(var(--line) * 2)}
+h2{text-transform:none}
+.sb{margin-left:var(--indent);max-width:calc(var(--col) + var(--gap) + var(--note))}
+.sb > *{margin-bottom:var(--line)}
+h3{margin-left:calc(var(--indent) * -1 + 3ch)}
+.sb > h3{margin-bottom:0}
+.sb p,.sb ul,.sb ol,.sb dl,.sb figure,.sb pre,.sb table,.cmd{max-width:var(--col)}
+
+/* margin notes: shell comments, dim, beside the line on wide screens */
+.r{margin-bottom:var(--line)}
+.r > :first-child{margin-bottom:0}
+.ns{margin-left:2ch}
+.n{color:var(--dim);padding-left:2ch;text-indent:-2ch}
+@media (min-width:74em){
+  .r{display:grid;grid-template-columns:minmax(0,var(--col)) var(--note);column-gap:var(--gap);align-items:start}
+  .r > :first-child{grid-column:1;grid-row:1}
+  .r > .ns{grid-column:2;grid-row:1;margin-left:0}
+  ul.d .r{grid-template-columns:minmax(0,calc(var(--col) - 2ch)) var(--note)}
 }
 
-/* commands */
-.cmds{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px;margin-top:14px}
-.cmd{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:8px}
-.cmd header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.cmd header .tip{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:700;font-size:1.02rem;min-height:32px}
-.where{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2);background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
-.cmd dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:.9rem}
-.cmd dt{color:var(--ink-3);font-weight:600;white-space:nowrap}
-.cmd dd{margin:0}
-.cmd .none{color:var(--ink-3)}
-.flags{display:flex;flex-wrap:wrap;gap:6px}
-.flag{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.84rem;background:var(--code-bg);border:1px solid var(--line);border-radius:6px;padding:4px 8px;min-height:32px;text-decoration:none}
-.flag:hover{border-color:var(--accent)}
-.cmd.stop{border-color:var(--line-2)}
-.warnbox{background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--ink);border-radius:10px;padding:12px 14px;margin:16px 0;max-width:72ch;font-size:.95rem}
-.warnbox strong{color:var(--warn-ink)}
+/* man-page definition lists: the term on its own line, the text indented under it */
+dl.m > dt{margin:0}
+dl.m > dd{margin-left:var(--indent)}
+dl.m > dd + dt{margin-top:var(--line)}
+dt .where{font-weight:400;color:var(--dim)}
+dl.k{display:grid;grid-template-columns:9ch minmax(0,1fr);margin-top:0}
+dl.k dt{font-weight:400;color:var(--dim)}
+dl.k dd{margin:0}
+.sb.syn > p{padding-left:4ch;text-indent:-4ch;margin-bottom:0}
+ul.d{list-style:none}
+ul.d > li{position:relative;padding-left:2ch}
+ul.d > li::before{content:"-";position:absolute;left:0;top:0}
+ul.d > li + li{margin-top:var(--line)}
+.sb ul.d{max-width:none}
+ul.d p{max-width:calc(var(--col) - 2ch)}
 
-/* answer */
-.lane{display:grid;grid-template-columns:170px 1fr;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
-.lane h3{margin:0;font-size:1rem}
-.lane .lt{font-size:.86rem;color:var(--ink-2)}
-.route{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.stop-pill{border-radius:8px;padding:6px 10px;font-size:.88rem;font-weight:600;border:1.5px solid}
-.stop-pill.h{border-color:var(--gpu);background:var(--gpu-t)}
-.stop-pill.m{border-color:var(--mac);background:var(--mac-t)}
-.hop{color:var(--ink-3);font-size:.85rem;white-space:nowrap}
-.toks{display:inline-flex;gap:4px;margin-left:6px}
-.tok{width:16px;height:16px;border-radius:4px;background:var(--gpu)}
-.tok.o{background:var(--old)}
-.result{font-size:.9rem}
-.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:14px 0;padding:0;list-style:none;counter-reset:s}
-.steps li{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;counter-increment:s;position:relative;padding-left:52px}
-.steps li::before{content:counter(s);position:absolute;left:14px;top:14px;width:26px;height:26px;border-radius:50%;background:var(--gpu);color:#fff;font-weight:700;display:grid;place-items:center;font-size:.9rem}
-.steps strong{display:block}
-.facts{padding-left:20px;max-width:80ch}
-.facts li{margin:4px 0}
-@media (max-width:640px){.lane{grid-template-columns:1fr}}
-
-/* settings */
-pre{background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto;line-height:1.55;margin:12px 0}
-pre .tip{font-family:inherit;font-size:inherit;color:var(--accent);font-weight:600}
-.s-str{color:var(--ink-2)}
-
-/* steps / first run */
-ol.run{list-style:none;padding:0;margin:14px 0;counter-reset:r;display:grid;gap:12px}
-ol.run > li{min-width:0;counter-increment:r;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px 14px 56px;position:relative}
-ol.run > li::before{content:counter(r);position:absolute;left:16px;top:14px;width:28px;height:28px;border-radius:50%;border:2px solid var(--accent);color:var(--accent);font-weight:700;display:grid;place-items:center}
-.on{display:inline-block;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;border-radius:999px;padding:2px 9px;margin-right:6px;border:1px solid var(--line-2);background:var(--surface-2)}
-.on.mac{border-color:var(--mac)}.on.win{border-color:var(--gpu)}
-ol.run h3{margin:0 0 6px;font-size:1rem;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-ol.run p{margin:6px 0}
-.cmdline{display:flex;align-items:stretch;gap:8px;margin:8px 0}
-.cmdline pre{margin:0;flex:1;min-width:0}
-.copy{flex:none;min-width:64px;min-height:44px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--ink);border-radius:8px;font:inherit;font-size:.85rem;cursor:pointer}
-
-/* leaves */
-.tablewrap{overflow-x:auto;margin:14px 0;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
-table{border-collapse:collapse;width:100%;font-size:.92rem}
-th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
-tr:last-child td{border-bottom:0}
-th{font-size:.8rem;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-2);background:var(--surface-2)}
-td code{white-space:normal;word-break:break-word}
-.num{text-align:right;font-variant-numeric:tabular-nums}
-@media (max-width:640px){
-  table.stack thead{display:none}
-  table.stack tr{display:block;border-bottom:1px solid var(--line);padding:6px 0}
-  table.stack td{display:block;border:0;padding:4px 12px}
-  table.stack td::before{content:attr(data-h);display:block;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3);font-weight:700}
+/* figures drawn in characters */
+figure pre{white-space:pre;letter-spacing:0;line-height:var(--line);overflow-x:auto;font-variant-ligatures:none;font-kerning:none}
+figure .nw{display:none}
+figcaption{color:var(--dim)}
+figcaption b{color:var(--ink)}
+@media (max-width:54em){
+  figure .w{display:none}
+  figure .nw{display:block}
 }
 
-/* chart */
-.chart{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0}
-.chart h3{margin:0 0 4px}
-.chart .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.88rem;margin:6px 0 10px}
-.chart .legend span{display:inline-flex;align-items:center;gap:6px}
-.rows{display:grid;grid-template-columns:minmax(110px,190px) 1fr;gap:6px 12px;align-items:center}
-.rows .lab{font-size:.9rem;text-align:right;color:var(--ink)}
-.track{position:relative;height:auto;display:flex;flex-direction:column;gap:3px;
-  background-image:linear-gradient(to right,var(--line) 1px,transparent 1px);background-size:calc(100% / 6) 100%}
-.b{display:flex;align-items:center;gap:8px;min-height:24px}
-.b > button{height:20px;border:0;border-radius:0 4px 4px 0;padding:0;cursor:help;min-width:3px}
-.b .v{font-size:.88rem;font-weight:700;font-variant-numeric:tabular-nums}
-.b .gpu{background:var(--gpu)}.b .old{background:var(--old)}
-.ticks{position:relative;height:1.2em;font-size:.78rem;color:var(--ink-3);font-variant-numeric:tabular-nums;margin:2px 0 0}
-.ticks span{position:absolute;top:0;transform:translateX(-50%)}
-.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
-.chart .foot{font-size:.84rem;color:var(--ink-2);margin:10px 0 0}
-details{margin:10px 0}
-summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--accent);font-weight:600}
-@media (max-width:640px){.rows{grid-template-columns:1fr}.rows .lab{text-align:left;margin-top:6px}}
+/* the headline numbers: the one display size */
+.hl{margin-bottom:var(--line)}
+.hl p{line-height:calc(var(--line) * 2)}
+.big{font-size:2rem;font-weight:700}
+.hl .big{display:inline-block;min-width:13ch}
+@media (max-width:34em){.hl .big{display:block;min-width:0}.hl p{line-height:var(--line)}.hl .big{line-height:calc(var(--line) * 2)}}
 
-dl.gloss{display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:10px 18px;max-width:880px}
-dl.gloss dt{font-weight:700}
-dl.gloss dd{margin:0;color:var(--ink-2)}
-@media (max-width:640px){dl.gloss{grid-template-columns:1fr;gap:2px}dl.gloss dd{margin-bottom:10px}}
-footer{padding:28px 0 40px;color:var(--ink-2);font-size:.9rem}
-@media (prefers-reduced-motion: no-preference){.tip,.flag,.copy{transition:color .15s,background-color .15s,border-color .15s}}
-@media (forced-colors: active){.bar > button,.b > button,.tok,.sw{forced-color-adjust:none;border:1px solid CanvasText}}
+/* commands, with the prompt of the machine they run on */
+.cmd{display:flex;align-items:center;gap:1ch}
+.cmd pre{flex:1;min-width:0;overflow-x:auto;white-space:pre}
+.pr{color:var(--acc);-webkit-user-select:none;user-select:none}
+.copy{display:none;flex:none;appearance:none;background:none;border:0;color:var(--acc);padding:0 1ch;min-width:44px;min-height:44px;margin:-10px 0;cursor:pointer}
+.js .copy{display:inline-block}
+.copy:hover{background:var(--ink);color:var(--page)}
+pre.out{color:var(--dim);overflow-x:auto;white-space:pre}
+pre.file{color:var(--ink)}
+.sb code{white-space:nowrap}
+
+/* plain columns, as a terminal prints them */
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;vertical-align:top;padding:0 2ch 0 0}
+th{font-weight:700}
+thead th{border-bottom:1px solid var(--ink)}
+td.num,th.num{text-align:right;padding-right:0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tw{overflow-x:auto}
+
+.cur{display:inline-block;color:var(--acc)}
+.mc{color:var(--acc)}
+@media (prefers-reduced-motion: no-preference){
+  .cur{animation:blink 1.06s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+}
+
+@media (max-width:34em){
+  html{font-size:15px}
+  :root{--indent:2ch}
+  .page{padding-left:1.5ch;padding-right:1.5ch}
+  h3{margin-left:0}
+  dl.m > dd{margin-left:2ch}
+  dl.k{grid-template-columns:1fr}
+  dl.k dd{margin-left:2ch}
+  .mh .mid{display:none}
+  .sb code{white-space:normal}
+  .sb pre code{white-space:inherit}
+  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  tbody tr{display:grid;grid-template-columns:1fr auto;column-gap:2ch;margin-bottom:var(--line)}
+  tbody td{padding:0}
+  tbody td:first-child{grid-column:1 / -1}
+}
+
+@media (forced-colors: active){
+  .foot,:focus-visible,::selection{forced-color-adjust:auto}
+  .foot{border:1px solid CanvasText}
+  :focus-visible{outline:2px solid Highlight}
+  thead th{border-bottom-color:CanvasText}
+}
+
+@media print{
+  :root{--page:#fff;--ink:#000;--dim:#333;--acc:#000}
+  html{font-size:10pt}
+  nav.toc,.copy,.skip,.cur{display:none !important}
+  .foot{background:none;color:#000;border-top:1px solid #000}
+  figure .w{display:block !important}
+  figure .nw{display:none !important}
+  .r{display:block}
+  .ns{margin-left:2ch}
+  a[href^="http"]::after{content:" <" attr(href) ">";color:#333;word-break:break-all}
+  section,figure,.r{break-inside:avoid-page}
+}
 </style>
 </head>
 <body>
-<a class="skip" href="#main">Skip to the guide</a>
-<header class="top">
-  <div class="wrap">
-    <div class="brand">llmpool <span>visual guide</span></div>
-    <nav class="toc" aria-label="Sections">
-      <a href="#picture">Big picture</a>
-      <a href="#commands">Commands</a>
-      <a href="#answer">One answer</a>
-      <a href="#settings">Settings</a>
-      <a href="#first-run">First run</a>
-      <a href="#leaves">Removing it</a>
-      <a href="#results">Results</a>
-      <a href="#words">Words</a>
-    </nav>
-    <button class="theme" id="theme" type="button" aria-label="Colour theme: follows your system. Press to change.">Theme: auto</button>
-  </div>
+<a class="skip" href="#main">Skip to the manual</a>
+<div class="page">
+<header>
+  <h1><span class="vh">llmpool(1), user manual: run one AI model across the computers you already own</span><span class="mh" aria-hidden="true"><span>LLMPOOL(1)</span><span class="mid">User Manual</span><span>LLMPOOL(1)</span></span></h1>
+  <nav class="toc" aria-label="Sections">
+    <ul>
+      <li><a href="#name">NAME</a></li>
+      <li><a href="#synopsis">SYNOPSIS</a></li>
+      <li><a href="#picture">DESCRIPTION</a></li>
+      <li><a href="#commands">COMMANDS</a></li>
+      <li><a href="#options">OPTIONS</a></li>
+      <li><a href="#files">FILES</a></li>
+      <li><a href="#first-run">EXAMPLES</a></li>
+      <li><a href="#results">MEASUREMENTS</a></li>
+      <li><a href="#limits">LIMITS</a></li>
+      <li><a href="#words">GLOSSARY</a></li>
+      <li><a href="#see-also">SEE ALSO</a></li>
+    </ul>
+  </nav>
 </header>
 
-<main id="main" class="wrap">
-<h1>Run one AI model across the computers you already own</h1>
-<p class="lede">llmpool joins ordinary computers, such as a Windows PC and a MacBook, into one machine for a large language model that is too big for any one of them. You use the result like any local model: a chat page in the browser, or one address that any program speaking the OpenAI API can use.</p>
-<p><strong>Alone, two 16 GB computers ran Qwen3.8-27B at 0.13 and 0.07 tokens per second. Pooled with llmpool, they ran it at 5.35 to 7.49.</strong> Alone, each machine ran out of memory and kept reading the model back from disk (2026-11-19, the 16.8 GB file). Pooled over the PC's 5 GHz Wi-Fi hotspot, a 16.1 GB file of the same model made 7.25 with the current settings and 5.40 with the earlier ones, back to back on 2026-11-30, and 7.49 on 2026-12-01 with the current settings and the split held at what <code>llmpool plan</code> gave; the earlier settings made 5.35 to 6.19 in seven benchmark sets from 2026-11-21 to 2026-11-30. One pair of machines, one link. <a href="#results">The measurements</a>.</p>
-<p>It does not do the AI work itself. <button class="tip" type="button" data-tip="llamacpp">llama.cpp</button> does. llmpool is the part around it: it downloads the right llama.cpp for each machine, works out which machine holds which part of the model, picks the speed settings, and starts and stops everything. This page describes the current code, which is newer than release v0.1.0.</p>
-<div class="hint" role="note">
-  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-  <span>Anything with a dotted underline, and every box in the pictures, explains itself. Hover over it, tap it, or move to it with Tab and press Enter. Escape closes the note.</span>
+<main id="main">
+
+<section id="name" aria-labelledby="h-name">
+<h2 id="h-name">NAME</h2>
+<div class="sb">
+<p><b>llmpool</b> - run one AI model across the computers you already own<span class="cur" aria-hidden="true">█</span></p>
+</div>
+</section>
+
+<section id="synopsis" aria-labelledby="h-synopsis">
+<h2 id="h-synopsis">SYNOPSIS</h2>
+<div class="sb syn">
+<p><b>llmpool setup</b> [<b>-backend</b> cuda|vulkan|cpu] [<b>-force</b>]</p>
+<p><b>llmpool worker</b> [<b>-listen</b> ADDRESS:PORT] [<b>-cache</b>] [<b>-secret</b>] [<b>-allow</b> ADDRESS] [<b>-devices</b> A,B] [<b>-threads</b> N]</p>
+<p><b>llmpool find</b></p>
+<p><b>llmpool init</b> MODEL.gguf</p>
+<p><b>llmpool plan</b> [<b>-config</b> FILE]</p>
+<p><b>llmpool start</b> [<b>-config</b> FILE]</p>
+<p><b>llmpool status</b></p>
+<p><b>llmpool bench</b> [<b>-n</b> RUNS] [<b>-max-tokens</b> N] [<b>-json</b>]</p>
+<p><b>llmpool stop</b></p>
+<p><b>llmpool version</b></p>
+</div>
+</section>
+
+<section id="picture" aria-labelledby="h-desc">
+<h2 id="h-desc">DESCRIPTION</h2>
+<div class="sb">
+
+<div class="r">
+<p>llmpool joins ordinary computers, such as a Windows PC and a MacBook, into one machine for a language model that is too big for any one of them. You use the result like any model you run at home: a chat page in your browser, or one address that any program speaking the OpenAI API can use.</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>OpenAI API: the way many chat apps and tools talk to a model. See GLOSSARY.</p></div>
 </div>
 
-<section id="picture" aria-labelledby="h-picture">
-<h2 id="h-picture">The big picture</h2>
-<p class="sub">One computer is the <button class="tip" type="button" data-tip="host">host</button>; the others are <button class="tip" type="button" data-tip="worker">workers</button>. The model is a stack of <button class="tip" type="button" data-tip="layer">layers</button>, and each machine holds the layers that fit in its fast memory.</p>
-
-<div class="pic" role="group" aria-label="Diagram: you, the host and a worker">
-  <div class="node you">
-    <button class="tip card-tip" type="button" data-tip="you"><strong>You</strong><br><span style="font-size:.88rem;color:var(--ink-2)">a chat page, or any program that speaks the OpenAI API</span></button>
-  </div>
-  <div class="link">
-    <span class="arrow" aria-hidden="true"></span>
-    <button class="tip" type="button" data-tip="address">one address</button>
-    <code style="font-size:.74rem">127.0.0.1:9931</code>
-  </div>
-  <div class="machine">
-    <button class="tip card-tip label" type="button" data-tip="host">Host: the computer you sit at</button>
-    <div class="eg">Example: a Windows PC with a 4 GB graphics card</div>
-    <button class="tip card-tip part" type="button" data-tip="server"><strong class="mono">llama-server</strong><small>reads the model file and answers you</small></button>
-    <button class="tip card-tip part gpu" type="button" data-tip="gpu"><strong>Graphics card</strong><small>7 layers, the first choice</small></button>
-    <button class="tip card-tip part cpu" type="button" data-tip="cpu"><strong>Processor and RAM</strong><small>16 layers that fit on no device: the slow part</small></button>
-    <p class="note">llmpool plans the split, starts and stops everything, and refuses to start when a worker is missing.</p>
-  </div>
-  <div class="link">
-    <span class="arrow" aria-hidden="true"></span>
-    <button class="tip" type="button" data-tip="network">home network</button>
-    <span>port 50052</span>
-  </div>
-  <div class="machine">
-    <button class="tip card-tip label" type="button" data-tip="worker">Worker: a helper computer</button>
-    <div class="eg">Example: a MacBook with 16 GB</div>
-    <button class="tip card-tip part" type="button" data-tip="rpc"><strong class="mono">rpc-server</strong><small>started by <code>llmpool worker</code></small></button>
-    <button class="tip card-tip part mac" type="button" data-tip="macgpu"><strong>Mac graphics</strong><small>43 layers, in memory shared with the Mac itself</small></button>
-    <p class="note">More workers are added the same way, fastest first. More than two machines has not been tested yet.</p>
-  </div>
+<div class="hl" role="group" aria-label="Qwen3.8-27B: 0.13 and 0.07 tokens per second on each 16 GB machine alone, 5.35 to 7.49 pooled with llmpool">
+<p><span class="big">0.13 0.07</span> <span class="dim">tokens per second, each machine alone</span></p>
+<p><span class="big acc">5.35 to 7.49</span> <span class="dim">tokens per second, the two pooled</span></p>
 </div>
 
-<div class="layers">
-  <h3 style="margin-top:8px">Where the 66 layers went in this example</h3>
-  <div class="bar" role="group" aria-label="Layer split: 7 on the host's graphics card, 43 on the Mac, 16 on the host's processor">
-    <button type="button" class="gpu" style="flex:7" data-tip="seg-gpu" aria-label="7 layers on the host's graphics card"></button>
-    <button type="button" class="mac" style="flex:43" data-tip="seg-mac" aria-label="43 layers on the Mac"></button>
-    <button type="button" class="cpu" style="flex:16" data-tip="seg-cpu" aria-label="16 layers on the host's processor"></button>
-  </div>
-  <div class="key" aria-hidden="true"><span><i class="sw gpu"></i>7 on the host's graphics card</span><span><i class="sw mac"></i>43 on the Mac</span><span><i class="sw cpu"></i>16 on the host's processor</span></div>
-  <p class="caption">Qwen3.8-27B at Q4 quality, a 16 GB file, as <code>llmpool start</code> printed it on 2026-11-27 on the test pair. Neither 16 GB machine can hold it alone.</p>
+<div class="r">
+<p>I tested it on two 16 GB computers, my Windows PC and my MacBook Pro. Alone, the PC ran Qwen3.8-27B at 0.13 tokens per second and the Mac at 0.07. Neither has the memory for it, so each kept reading the model back from disk (<span class="nb">2026-11-19</span>, the 16.8 GB file). Pooled over my PC's 5 GHz Wi-Fi hotspot, a 16.1 GB file of the same model ran at 7.25 with the current settings and 5.40 with the earlier ones, back to back on <span class="nb">2026-11-30</span>. On <span class="nb">2026-12-01</span> it made 7.49 with the current settings and the split held at what <code>llmpool plan</code> gave. The earlier settings made 5.35 to 6.19 in seven benchmark sets from <span class="nb">2026-11-21</span> to <span class="nb">2026-11-30</span>. That's one pair of machines on one link. The details are under <a href="#results">MEASUREMENTS</a>.</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>token: a piece of text, often part of a word. Speed is counted in tokens per second.</p></div>
+</div>
+
+<div class="r">
+<p>llmpool doesn't do the AI work itself. llama.cpp does. llmpool is the part around it: it downloads the right llama.cpp for each machine, works out which machine holds which part of the model, picks the speed settings, and starts and stops everything. This page describes the current code, which is newer than release v0.1.0.</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>llama.cpp's RPC mode lets one machine use another's memory. See GLOSSARY.</p></div>
+</div>
+
+<div class="r">
+<p>One computer is the host: the one you sit at. The others are workers. A model is a stack of layers that run in order, and each machine holds the layers that fit in its fast memory. llmpool plans that split, starts and stops everything, and refuses to start when a worker is missing. Fig. 1 is my test pair.</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>layer: one step of the model. Different layers can sit on different machines.</p></div>
+</div>
+
+<figure class="fig">
+<pre class="w" role="img" aria-label="Diagram. You, through a chat page or any OpenAI-style program, reach the host at one address, 127.0.0.1:9931. The host is the computer you sit at, for example a Windows PC with a 4 GB graphics card. It runs llama-server, which reads the model file and answers you, and holds 7 layers on its graphics card and 16 in its processor and RAM. Over the home network, port 50052, it reaches a worker, a helper computer such as a 16 GB MacBook, which runs rpc-server, started by llmpool worker, and holds 43 layers in its graphics memory.">you: a chat page, or any program that speaks the OpenAI API
+     │
+     │ one address, 127.0.0.1:9931
+     v
+┌─ HOST ─────────────────────┐            ┌─ WORKER ───────────────────┐
+│ the computer you sit at    │            │ a helper computer          │
+│ e.g. a Windows PC with a   │            │ e.g. a MacBook, 16 GB      │
+│ 4 GB graphics card         │            │                            │
+│                            │            │                            │
+│ llama-server               │  &lt;──────&gt;  │ rpc-server                 │
+│   reads the model file     │    home    │   started by               │
+│   and answers you          │  network   │   llmpool worker           │
+│                            │ port 50052 │                            │
+│ ███████ graphics card    7 │            │ <span class="mc">▒▒▒▒▒▒▒</span> Mac graphics    43 │
+│ ░░░░░░░ processor, RAM  16 │            │                            │
+└────────────────────────────┘            └────────────────────────────┘</pre>
+<pre class="nw" role="img" aria-label="Diagram. You, through a chat page or any OpenAI-style program, reach the host at one address, 127.0.0.1:9931. The host is the computer you sit at, for example a Windows PC with a 4 GB graphics card. It runs llama-server, which reads the model file and answers you, and holds 7 layers on its graphics card and 16 in its processor and RAM. Over the home network, port 50052, it reaches a worker, a helper computer such as a 16 GB MacBook, which runs rpc-server, started by llmpool worker, and holds 43 layers in its graphics memory.">you: a chat page, or any
+program that speaks the
+OpenAI API
+   │
+   │ one address,
+   │ 127.0.0.1:9931
+   v
+┌─ HOST ───────────────────────┐
+│ the computer you sit at      │
+│ e.g. a Windows PC with a     │
+│ 4 GB graphics card           │
+│                              │
+│ llama-server                 │
+│   reads the model file       │
+│   and answers you            │
+│                              │
+│ ███████ graphics card    7   │
+│ ░░░░░░░ processor, RAM  16   │
+└──────────────────────────────┘
+   ^
+   │ home network,
+   │ port 50052
+   v
+┌─ WORKER ─────────────────────┐
+│ a helper computer            │
+│ e.g. a MacBook, 16 GB        │
+│                              │
+│ rpc-server                   │
+│   started by llmpool worker  │
+│                              │
+│ <span class="mc">▒▒▒▒▒▒▒</span> Mac graphics    43   │
+└──────────────────────────────┘</pre>
+<figcaption><b>Fig.&nbsp;1</b>&nbsp; You, the host and one worker. The layer counts are what <code>llmpool start</code> printed on my test pair on <span class="nb">2026-11-27</span>.</figcaption>
+</figure>
+
+<div class="r">
+<p>More workers join the same way, listed fastest first. I haven't tested more than two machines.</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>every listed worker must be running, or start refuses.</p></div>
+</div>
+
+<p>The model in these tests has 66 layers. Fig. 2 draws it one character per layer: solid for the host's graphics card, medium shade for the Mac, light shade for the host's processor.</p>
+
+<figure class="fig">
+<pre class="w" role="img" aria-label="The 66 layers of the model, one character each: layers 1 to 7 on the host's graphics card, 8 to 50 on the Mac's graphics memory, 51 to 66 on the host's processor. 7, 43 and 16 layers.">1      8                                          51            66
+███████<span class="mc">▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒</span>░░░░░░░░░░░░░░░░
+
+█  7 on the host's graphics card
+<span class="mc">▒</span> 43 on the Mac's graphics memory
+░ 16 on the host's processor</pre>
+<pre class="nw" role="img" aria-label="The 66 layers of the model, one character each, in three rows of 22: layers 1 to 7 on the host's graphics card, 8 to 50 on the Mac's graphics memory, 51 to 66 on the host's processor. 7, 43 and 16 layers."> 1-22  ███████<span class="mc">▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒</span>
+23-44  <span class="mc">▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒</span>
+45-66  <span class="mc">▒▒▒▒▒▒</span>░░░░░░░░░░░░░░░░
+
+█  7 on the host's graphics card
+<span class="mc">▒</span> 43 on the Mac's graphics memory
+░ 16 on the host's processor</pre>
+<figcaption><b>Fig.&nbsp;2</b>&nbsp; Where the 66 layers went: Qwen3.8-27B at Q4, a 16 GB file, as <code>llmpool start</code> printed it on <span class="nb">2026-11-27</span>. Neither 16 GB machine can hold it alone.</figcaption>
+</figure>
+
+<h3>The parts in Fig. 1</h3>
+<div class="r"><dl class="m"><dt>host</dt><dd>The computer you sit at. It holds the model file, runs llama-server, and keeps the layers that fit on its graphics card. After <code>llmpool start</code> it runs llama-server in the background and keeps its state and logs in llmpool's folder.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>it needs enough RAM for the layers that fit on no graphics device.</p></div></div>
+
+<div class="r"><dl class="m"><dt>llama-server</dt><dd>llama.cpp's server program. It reads the model file, plans with the workers and answers requests. <code>llmpool start</code> starts it in the background; its output goes to <code>host.log</code> in llmpool's folder.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>it ends if a worker stops answering. llmpool status then says so, and what to do.</p></div></div>
+
+<div class="r"><dl class="m"><dt>graphics card</dt><dd>The first device llmpool fills: the host's own card, <code>CUDA0</code> for an NVIDIA card. It holds as many layers as fit, leaving 1024 MiB spare by default; <code>margin_mib</code> changes that. In Fig. 1 a GTX 1650 with 4 GB held 7 layers.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>the card also drives your screen: a much smaller spare leaves little for others.</p></div></div>
+
+<div class="r"><dl class="m"><dt>processor and RAM</dt><dd>Layers that fit on no graphics device stay in the host's ordinary RAM and run on its processor. With drafting on, llmpool also passes <code>--no-host</code>, which repacks them into a faster layout and uses 2.1 to 3.8 GB more RAM (<span class="nb">2026-11-30</span>). In Fig. 1 there were 16 of them. llmpool printed a <code>WARNING</code> for these, and chose a smaller processing batch, which made room for 3 more layers on the devices.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>the slow part: each layer moved off it made a trip 1 to 3% shorter (<span class="nb">2026-12-01</span>).</p><p class="n"><span aria-hidden="true"># </span>llmpool plan warns when there are any. A smaller model file moves them.</p></div></div>
+
+<div class="r"><dl class="m"><dt>rpc-server</dt><dd>llama.cpp's worker program. It holds layers in the worker's memory and computes them when the host asks. <code>llmpool worker</code> starts it in the same window; Ctrl+C stops both. With <code>-secret</code> or <code>-allow</code> it listens on that machine only, behind llmpool.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>llama.cpp's docs call it fragile, and it has no password. Prefer -secret away from home.</p></div></div>
+
+<div class="r"><dl class="m"><dt>Mac graphics memory</dt><dd>A Mac's graphics memory is its RAM, shared with everything else the Mac is running. llmpool asks the Mac how much is really free, leaves it about 2 GB, and waits for memory to come back before each step. In Fig. 1 the Mac had 12.0 GB really free and took 43 layers.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>a 16 GB MacBook ran out of memory with too little spare and slowed the whole pool.</p><p class="n"><span aria-hidden="true"># </span>set your own margin_mib for a Mac only if it does nothing else.</p></div></div>
+
+<div class="r"><dl class="m"><dt>one address</dt><dd>llama-server's web address: a chat page, and an OpenAI-style API at <code>/v1</code>. It listens on <code>127.0.0.1:9931</code> by default, which only the host can reach. Nothing new runs on your side; you open the address.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>"listen" in llmpool.json opens it to other machines. It has no password of its own.</p></div></div>
+
+<div class="r"><dl class="m"><dt>home network</dt><dd>TCP from the host to the worker's <code>-listen</code> port (50052 in the examples), and UDP 50051 for finding workers. At load the host sends each worker its share of the model, once. After that only a few numbers cross per trip.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>a firewall on either machine is the usual reason a worker isn't found.</p></div></div>
+
+<h3 id="answer">How one answer is made</h3>
+<div class="r">
+<p>A model writes one token at a time, and every token needs every layer. So each step is a trip: through the host's layers, over the network to the worker's layers, and back. Drafting gets more out of each trip. The model file's own draft layer, on the host's graphics card, guesses the next 3 tokens. That's cheap and needs no network. The full model then reads all the guesses at once, through every layer on every machine, in one trip. The guesses that match what it would have written are kept, plus one token of its own, so a wrong guess costs little. When at most 4 layers are on the host's processor, it guesses 5 instead of 3.</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>drafting is also called speculative decoding.</p></div>
+</div>
+
+<div class="r">
+<p>llmpool turns drafting on at <code>start</code> when the model file has its own draft layer and <code>"parallel"</code> is 1. It needs about 1.3 GB more RAM on the host.</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>your own --spec-type in server_args leaves drafting to you.</p></div>
+</div>
+
+<div class="r">
+<figure class="fig">
+<pre class="w" role="img" aria-label="Two trips between the host and the Mac over Wi-Fi. Without drafting each trip brings one token: about 270 ms per token, 3.64 and 3.72 tokens per second. With drafting the host guesses 3 tokens on its graphics card with no network, the full model checks all 3 in one trip: 518 ms per trip, 2.93 tokens kept on average, 5.60 tokens per second.">WITHOUT DRAFTING
+  host ─────── Wi-Fi ───────&gt; Mac     each trip brings 1 token
+       &lt;────── Wi-Fi ────────         about 270 ms per token
+                                      3.64 and 3.72 tokens/s
+
+WITH DRAFTING
+  host guesses 3 tokens ▒▒▒           on its card, no network
+  host ─────── Wi-Fi ───────&gt; Mac     checks all 3 in one trip
+       &lt;────── Wi-Fi ────────         518 ms per trip
+                                      2.93 tokens kept: 5.60 tokens/s</pre>
+<pre class="nw" role="img" aria-label="Two trips between the host and the Mac over Wi-Fi. Without drafting each trip brings one token: about 270 ms per token, 3.64 and 3.72 tokens per second. With drafting the host guesses 3 tokens on its graphics card with no network, the full model checks all 3 in one trip: 518 ms per trip, 2.93 tokens kept on average, 5.60 tokens per second.">WITHOUT DRAFTING
+  host ──── Wi-Fi ───&gt; Mac
+       &lt;─── Wi-Fi ────
+  1 token per trip
+  about 270 ms per token
+  3.64 and 3.72 tokens/s
+
+WITH DRAFTING
+  host guesses 3 tokens ▒▒▒
+  on its card, no network
+  host ──── Wi-Fi ───&gt; Mac
+       &lt;─── Wi-Fi ────
+  checks all 3 in one trip
+  518 ms per trip, 2.93 kept
+  5.60 tokens/s</pre>
+<figcaption><b>Fig.&nbsp;3</b>&nbsp; One trip, without and with drafting. <span class="nb">2026-11-21</span>, a seeded test on the Q4_0 file, one Windows PC and one MacBook; from BASELINES.md.</figcaption>
+</figure>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>host's part: its layers, and the draft layer on its card. Every trip starts and ends there.</p><p class="n"><span aria-hidden="true"># </span>Mac's part: its 41 layers took about 74 ms for one token, 11 to 15 ms more for two to eight.</p></div>
+</div>
+
+<p>What I measured about the trip:</p>
+<ul class="d">
+<li><div class="r"><p>It has a large fixed cost: roughly 261 ms, plus 62 ms per token checked (<span class="nb">2026-11-30</span>). That's why checking several guesses at once paid off.</p><div class="ns"><p class="n"><span aria-hidden="true"># </span>the host processor's layers are where each extra checked token costs the most.</p></div></div></li>
+<li><p>Very little crosses per token: about 53 KB to the Mac and 23 KB back (<span class="nb">2026-11-19</span>).</p></li>
+<li><p>On 2.4 GHz Wi-Fi the delay to the Mac was 19 ms when idle, and while generating 36 ms (median) and 121 ms at the 90th percentile (<span class="nb">2026-11-19</span>).</p></li>
+<li><div class="r"><p>A faster 5 GHz link sped up reading the prompt but not generating. There, the Mac's memory was the limit.</p><div class="ns"><p class="n"><span aria-hidden="true"># </span>if the Mac runs short of memory it starts swapping, and the whole pool slows.</p></div></div></li>
+<li><p>The model itself crosses only when it loads: 25 minutes for the Mac's 10 GB share over slow Wi-Fi, under a minute later with <code>-cache</code>.</p></li>
+<li><div class="r"><p>A model that reads little per token can lose: a mixture-of-experts model made 10.54 tokens per second pooled and 16.68 on my PC alone (<span class="nb">2026-11-30</span>).</p><div class="ns"><p class="n"><span aria-hidden="true"># </span>mixture of experts: see GLOSSARY.</p></div></div></li>
+</ul>
+
 </div>
 </section>
 
 <section id="commands" aria-labelledby="h-commands">
-<h2 id="h-commands">What each command does on your computer</h2>
-<p class="sub">Every command, with what crosses the network, which programs start, which <button class="tip" type="button" data-tip="port">ports</button> open and which files are written. Tap a command or a flag for more.</p>
+<h2 id="h-commands">COMMANDS</h2>
+<div class="sb">
 
-<div class="warnbox" role="note"><strong>Watch out:</strong> a worker started without <button class="tip" type="button" data-tip="f-secret"><code>-secret</code></button> or <button class="tip" type="button" data-tip="f-allow"><code>-allow</code></button> has no password. Anyone who can reach its port can use that machine. Run it like that only on a network you trust, such as your home network.</div>
+<div class="r">
+<p>Each command, with what crosses the network, which programs start, which ports open and which files are written.</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>port: a numbered door on a computer that one program listens behind.</p></div>
+</div>
 
-<div class="cmds">
-  <article class="cmd" aria-labelledby="c-setup">
-    <header><button id="c-setup" class="tip" type="button" data-tip="setup">llmpool setup</button><span class="where">every machine, once</span></header>
-    <dl>
-      <dt>Network</dt><dd>Downloads llama.cpp build b12774 from llama.cpp's GitHub releases and checks each file against its published checksum. 16 MB on a Mac, 24 MB for a PC without a graphics card, about 715 MB for a Windows PC with an NVIDIA card.</dd>
-      <dt>Starts</dt><dd class="none">nothing</dd>
-      <dt>Listens</dt><dd class="none">nothing</dd>
-      <dt>Writes</dt><dd><code>llama</code> inside <button class="tip" type="button" data-tip="folder">llmpool's folder</button></dd>
-    </dl>
-    <div class="flags"><button class="tip flag" type="button" data-tip="f-backend">-backend</button><button class="tip flag" type="button" data-tip="f-force">-force</button></div>
-  </article>
+<p><b class="acc">CAUTION</b>&nbsp; A worker started without <code>-secret</code> or <code>-allow</code> has no password. Anyone who can reach its port can use that machine. Run it like that only on a network you trust, such as your home network.</p>
 
-  <article class="cmd" aria-labelledby="c-worker">
-    <header><button id="c-worker" class="tip" type="button" data-tip="worker-cmd">llmpool worker</button><span class="where">each helper</span></header>
-    <dl>
-      <dt>Network</dt><dd>Waits for the host. Answers when the host searches the network, and on a Mac says how much memory is really free.</dd>
-      <dt>Starts</dt><dd>llama.cpp's <code>rpc-server</code>, in the same window. Ctrl+C stops it.</dd>
-      <dt>Listens</dt><dd>TCP on the <code>-listen</code> port (for example 50052), and UDP 50051 so the host can find it.</dd>
-      <dt>Writes</dt><dd><code>worker-secret</code> with <code>-secret</code>; its share of the model with <code>-cache</code>.</dd>
-    </dl>
-    <div class="flags"><button class="tip flag" type="button" data-tip="f-listen">-listen</button><button class="tip flag" type="button" data-tip="f-cache">-cache</button><button class="tip flag" type="button" data-tip="f-secret">-secret</button><button class="tip flag" type="button" data-tip="f-allow">-allow</button><button class="tip flag" type="button" data-tip="f-devices">-devices</button><button class="tip flag" type="button" data-tip="f-threads">-threads</button></div>
-  </article>
+<div class="r"><dl class="m"><dt>llmpool setup <span class="where">&nbsp; every machine, once</span></dt><dd>Downloads the llama.cpp build llmpool is tested with, for this machine: CUDA if it finds an NVIDIA card, Metal on a Mac, otherwise the processor-only build.
+<dl class="k"><dt>network</dt><dd>llama.cpp build b12774 from llama.cpp's GitHub releases, each file checked against its published checksum. 16 MB on a Mac, 24 MB for a PC without a graphics card, about 715 MB for a Windows PC with an NVIDIA card.</dd>
+<dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
+<dt>writes</dt><dd><code>llama</code>, unpacked inside llmpool's folder</dd>
+<dt>options</dt><dd><a href="#o-backend">-backend</a>, <a href="#o-force">-force</a></dd></dl></dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>won't replace a working install without -force. A failed download leaves the old one.</p></div></div>
 
-  <article class="cmd" aria-labelledby="c-find">
-    <header><button id="c-find" class="tip" type="button" data-tip="find">llmpool find</button><span class="where">host</span></header>
-    <dl>
-      <dt>Network</dt><dd>Asks the local network who runs a worker (UDP port 50051) and waits 2 seconds for answers.</dd>
-      <dt>Starts</dt><dd class="none">nothing</dd>
-      <dt>Listens</dt><dd class="none">nothing</dd>
-      <dt>Writes</dt><dd class="none">nothing; prints one settings line per worker</dd>
-    </dl>
-  </article>
+<div class="r"><dl class="m"><dt>llmpool worker <span class="where">&nbsp; each helper</span></dt><dd>Lends this machine to a host until you press Ctrl+C, and prints the line the host needs.
+<dl class="k"><dt>network</dt><dd>Waits for the host. Answers when the host searches the network, and on a Mac says how much memory is really free.</dd>
+<dt>starts</dt><dd>llama.cpp's <code>rpc-server</code>, in the same window. Ctrl+C stops it.</dd>
+<dt>listens</dt><dd>TCP on the <code>-listen</code> port (for example 50052), and UDP 50051 so the host can find it.</dd>
+<dt>writes</dt><dd><code>worker-secret</code> with <code>-secret</code>; its share of the model with <code>-cache</code>.</dd>
+<dt>options</dt><dd><a href="#o-listen">-listen</a>, <a href="#o-cache">-cache</a>, <a href="#o-secret">-secret</a>, <a href="#o-allow">-allow</a>, <a href="#o-devices">-devices</a>, <a href="#o-threads">-threads</a></dd></dl></dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>with no -secret and no -allow it prints a warning: the port has no password.</p><p class="n"><span aria-hidden="true"># </span>the default -listen, 127.0.0.1, accepts this machine only.</p></div></div>
 
-  <article class="cmd" aria-labelledby="c-init">
-    <header><button id="c-init" class="tip" type="button" data-tip="init">llmpool init MODEL.gguf</button><span class="where">host</span></header>
-    <dl>
-      <dt>Network</dt><dd>The same search as <code>find</code>.</dd>
-      <dt>Starts</dt><dd class="none">nothing</dd>
-      <dt>Listens</dt><dd class="none">nothing</dd>
-      <dt>Writes</dt><dd><code>llmpool.json</code> in the folder you run it from. It refuses to overwrite one that exists.</dd>
-    </dl>
-  </article>
+<div class="r"><dl class="m"><dt>llmpool find <span class="where">&nbsp; host</span></dt><dd>Lists the workers on your network, as lines ready for <code>llmpool.json</code>.
+<dl class="k"><dt>network</dt><dd>One broadcast question on UDP port 50051, then 2 seconds waiting for answers.</dd>
+<dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
+<dt>writes</dt><dd>nothing; prints one settings line per worker</dd></dl></dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>sees only the same local network, and firewalls can hide machines.</p><p class="n"><span aria-hidden="true"># </span>a worker with a secret says it needs one, but never sends it.</p></div></div>
 
-  <article class="cmd" aria-labelledby="c-plan">
-    <header><button id="c-plan" class="tip" type="button" data-tip="plan">llmpool plan</button><span class="where">host</span></header>
-    <dl>
-      <dt>Network</dt><dd>Reaches every worker, and asks a Mac how much memory it really has free.</dd>
-      <dt>Starts</dt><dd>llama.cpp's <button class="tip" type="button" data-tip="fitter">fitter</button>, briefly. Nothing is left running.</dd>
-      <dt>Listens</dt><dd class="none">nothing</dd>
-      <dt>Writes</dt><dd class="none">nothing it keeps; prints the split</dd>
-    </dl>
-    <div class="flags"><button class="tip flag" type="button" data-tip="f-config">-config</button></div>
-  </article>
+<div class="r"><dl class="m"><dt>llmpool init MODEL.gguf <span class="where">&nbsp; host</span></dt><dd>Writes a starting <code>llmpool.json</code> for the model, with the workers it finds.
+<dl class="k"><dt>network</dt><dd>The same search as <code>find</code>.</dd>
+<dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
+<dt>writes</dt><dd><code>llmpool.json</code> in the folder you run it from. It refuses to overwrite one that exists.</dd></dl></dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>check that the workers it lists are your own machines.</p><p class="n"><span aria-hidden="true"># </span>workers with a secret aren't added: paste the line they printed.</p></div></div>
 
-  <article class="cmd" aria-labelledby="c-start">
-    <header><button id="c-start" class="tip" type="button" data-tip="start">llmpool start</button><span class="where">host</span></header>
-    <dl>
-      <dt>Network</dt><dd>Everything <code>plan</code> does, then sends each worker its share of the model. Slow the first time.</dd>
-      <dt>Starts</dt><dd><code>llama-server</code> in the background, and a small encrypted link for each worker that has a secret.</dd>
-      <dt>Listens</dt><dd><code>127.0.0.1:9931</code> by default, which only this computer can reach.</dd>
-      <dt>Writes</dt><dd><code>state.json</code>, <code>host.log</code> and a log per link, in llmpool's folder.</dd>
-    </dl>
-    <div class="flags"><button class="tip flag" type="button" data-tip="f-config">-config</button></div>
-  </article>
+<div class="r"><dl class="m"><dt>llmpool plan <span class="where">&nbsp; host</span></dt><dd>Shows how the model would be split, without loading it.
+<dl class="k"><dt>network</dt><dd>Reaches every worker, and asks a Mac how much memory it really has free.</dd>
+<dt>starts</dt><dd>llama.cpp's fitter, briefly. Nothing is left running.</dd>
+<dt>listens</dt><dd>nothing</dd>
+<dt>writes</dt><dd>nothing it keeps; prints the split</dd>
+<dt>options</dt><dd><a href="#o-config">-config</a></dd></dl></dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>if part of the model fits on no device, it says how much and what would fix it.</p></div></div>
 
-  <article class="cmd" aria-labelledby="c-status">
-    <header><button id="c-status" class="tip" type="button" data-tip="status">llmpool status</button><span class="where">host</span></header>
-    <dl>
-      <dt>Network</dt><dd>Asks the running server whether it is ready.</dd>
-      <dt>Starts</dt><dd class="none">nothing</dd>
-      <dt>Listens</dt><dd class="none">nothing</dd>
-      <dt>Writes</dt><dd class="none">nothing; shows each program and its memory</dd>
-    </dl>
-  </article>
+<div class="r"><dl class="m"><dt>llmpool start <span class="where">&nbsp; host</span></dt><dd>Starts the pool and waits until it answers.
+<dl class="k"><dt>network</dt><dd>Everything <code>plan</code> does, then sends each worker its share of the model. Slow the first time.</dd>
+<dt>starts</dt><dd><code>llama-server</code> in the background, and a small encrypted link for each worker that has a secret.</dd>
+<dt>listens</dt><dd><code>127.0.0.1:9931</code> by default, which only this computer can reach.</dd>
+<dt>writes</dt><dd><code>state.json</code>, which records everything it started, <code>host.log</code> and a log per link, in llmpool's folder.</dd>
+<dt>options</dt><dd><a href="#o-config">-config</a></dd></dl></dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>the first load took 25 minutes for 10 GB over Wi-Fi in the tests; -cache speeds up later ones.</p></div></div>
 
-  <article class="cmd" aria-labelledby="c-bench">
-    <header><button id="c-bench" class="tip" type="button" data-tip="bench">llmpool bench</button><span class="where">host</span></header>
-    <dl>
-      <dt>Network</dt><dd>Sends a fixed test prompt to the running pool a few times.</dd>
-      <dt>Starts</dt><dd class="none">nothing</dd>
-      <dt>Listens</dt><dd class="none">nothing</dd>
-      <dt>Writes</dt><dd class="none">nothing; prints speed and memory</dd>
-    </dl>
-    <div class="flags"><button class="tip flag" type="button" data-tip="f-n">-n</button><button class="tip flag" type="button" data-tip="f-max">-max-tokens</button><button class="tip flag" type="button" data-tip="f-json">-json</button></div>
-  </article>
+<div class="r"><dl class="m"><dt>llmpool status <span class="where">&nbsp; host</span></dt><dd>Shows what is running and how much memory it holds. It reads <code>state.json</code> and changes nothing.
+<dl class="k"><dt>network</dt><dd>Asks the running server whether it is ready.</dd>
+<dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
+<dt>writes</dt><dd>nothing; shows each program and its memory</dd></dl></dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>it can't see memory on other machines.</p><p class="n"><span aria-hidden="true"># </span>it says when the pool stopped because a worker went away.</p></div></div>
 
-  <article class="cmd stop" aria-labelledby="c-stop">
-    <header><button id="c-stop" class="tip" type="button" data-tip="stop">llmpool stop</button><span class="where">host</span></header>
-    <dl>
-      <dt>Undoes</dt><dd><code>start</code>: ends <code>llama-server</code> and the links, which closes their ports, and deletes <code>state.json</code>.</dd>
-      <dt>Keeps</dt><dd>The logs, llama.cpp and <code>llmpool.json</code>, so the next <code>start</code> is quick. See <a href="#leaves">removing it</a>.</dd>
-    </dl>
-  </article>
+<div class="r"><dl class="m"><dt>llmpool bench <span class="where">&nbsp; host</span></dt><dd>Measures the running pool: tokens per second, and the wait for the first token.
+<dl class="k"><dt>network</dt><dd>Sends a fixed test prompt of about 120 tokens to the pool a few times.</dd>
+<dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
+<dt>writes</dt><dd>nothing; prints speed and memory</dd>
+<dt>options</dt><dd><a href="#o-n">-n</a>, <a href="#o-max">-max-tokens</a>, <a href="#o-json">-json</a></dd></dl></dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>runs differ by about 15%, as each writes different text. Compare several sets, not one.</p></div></div>
+
+<div class="r"><dl class="m"><dt>llmpool stop <span class="where">&nbsp; host</span></dt><dd>Stops everything this machine started.
+<dl class="k"><dt>undoes</dt><dd><code>start</code>: ends <code>llama-server</code>, the encrypted links and any local workers listed in <code>state.json</code>, which closes their ports, then deletes <code>state.json</code>.</dd>
+<dt>keeps</dt><dd>The logs, llama.cpp and <code>llmpool.json</code>, so the next <code>start</code> is quick. See <a href="#leaves">removing llmpool</a>.</dd></dl></dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>workers on other machines keep running until you press Ctrl+C there.</p></div></div>
+
+<dl class="m"><dt>llmpool version <span class="where">&nbsp; every machine</span></dt><dd>Shows the llmpool version, the llama.cpp build it needs and the one it found. v0.1.0 shows only the build it needs.</dd></dl>
+
 </div>
 </section>
 
-<section id="answer" aria-labelledby="h-answer">
-<h2 id="h-answer">How one answer is made</h2>
-<p class="sub">A model writes one <button class="tip" type="button" data-tip="token">token</button> at a time, and every token needs every layer. So each step is a trip: through the host's layers, over the network to the worker's layers, and back.</p>
+<section id="options" aria-labelledby="h-options">
+<h2 id="h-options">OPTIONS</h2>
+<div class="sb">
 
-<div class="lane">
-  <div><h3>Without drafting</h3><div class="lt">one token per trip</div></div>
-  <div class="route">
-    <button class="tip stop-pill h" type="button" data-tip="trip-host">Host</button><span class="hop" aria-hidden="true">&harr; Wi-Fi &harr;</span><button class="tip stop-pill m" type="button" data-tip="trip-mac">Mac</button>
-    <span class="toks" aria-hidden="true"><i class="tok o"></i></span>
-    <span class="result">about 270 ms per token: 3.64 and 3.72 tokens per second</span>
-  </div>
+<h3>setup</h3>
+<div class="r"><dl class="m"><dt id="o-backend">-backend cuda|vulkan|cpu</dt><dd>Which llama.cpp build <code>setup</code> downloads. Without it: CUDA if an NVIDIA card is found, Metal on a Mac, otherwise cpu.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>for an AMD or Intel graphics card on Windows, try -backend vulkan.</p></div></div>
+<div class="r"><dl class="m"><dt id="o-force">-force</dt><dd>Replaces an existing llama.cpp install. The new one is downloaded and checked first; the old one is moved aside, and removed only after the swap.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>stop the pool and any worker on this machine first, or the swap fails.</p></div></div>
+
+<h3>worker</h3>
+<div class="r"><dl class="m"><dt id="o-listen">-listen ADDRESS:PORT</dt><dd>Where the worker accepts the host's connection. <code>0.0.0.0:50052</code> listens on every network this machine is on. The default, <code>127.0.0.1:50052</code>, accepts this machine only.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>0.0.0.0 opens the port to your whole network. Outside one you trust, add -secret or -allow.</p></div></div>
+<div class="r"><dl class="m"><dt id="o-cache">-cache</dt><dd>Keeps the share of the model this worker receives on its own disk, in llama.cpp's cache folder. Later loads read it from there and took under a minute, against 25 minutes for the first.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>uses disk space about the size of the share: 10 GB for the Mac in the tests.</p></div></div>
+<div class="r"><dl class="m"><dt id="o-secret">-secret</dt><dd>Encrypts the link and admits only a host that knows this worker's secret. It makes a 32-character secret the first time, keeps it in <code>worker-secret</code> in llmpool's folder, and prints a line that includes it. llmpool puts TLS 1.3 at both ends.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>the secret never crosses the network, so init can't add this worker: paste its line.</p><p class="n"><span aria-hidden="true"># </span>it cost no measurable speed in the tests.</p></div></div>
+<div class="r"><dl class="m"><dt id="o-allow">-allow ADDRESS</dt><dd>Refuses every machine except the addresses named: your host's. <code>rpc-server</code> then listens on this machine only, and llmpool passes on connections from the allowed addresses.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>encrypts nothing. No measurable speed cost on the test pair.</p></div></div>
+<div class="r"><dl class="m"><dt id="o-devices">-devices A,B</dt><dd>Which of this machine's devices to lend, fastest first. Default: all its graphics devices, or the processor if it has none.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>device names come from llama.cpp, such as MTL0 on a Mac.</p></div></div>
+<div class="r"><dl class="m"><dt id="o-threads">-threads N</dt><dd>Processor threads for the processor device, when a worker lends its processor. Passed to <code>rpc-server</code>; 0 means llama.cpp's default.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>matters only for a worker without a graphics device.</p></div></div>
+
+<h3>plan, start</h3>
+<div class="r"><dl class="m"><dt id="o-config">-config FILE</dt><dd>Uses another settings file instead of <code>llmpool.json</code>. It is read from the folder you run llmpool in, unless you give a path.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>handy for one file per model, or a copy with no workers to try the host alone.</p></div></div>
+
+<h3>bench</h3>
+<div class="r"><dl class="m"><dt id="o-n">-n RUNS</dt><dd>How many runs <code>bench</code> makes. Default 3. Each run sends the same prompt again.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>more runs give a steadier median.</p></div></div>
+<div class="r"><dl class="m"><dt id="o-max">-max-tokens N</dt><dd>How many tokens each run generates. Default 200. A thinking model's thinking counts as generated tokens.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>short runs say little about long conversations.</p></div></div>
+<dl class="m"><dt id="o-json">-json</dt><dd>Prints the results as JSON, for scripts. The same measurements, machine-readable.</dd></dl>
+
 </div>
-<div class="lane">
-  <div><h3><button class="tip" type="button" data-tip="drafting">With drafting</button></h3><div class="lt">guess, then check in one trip</div></div>
-  <div class="route">
-    <button class="tip stop-pill h" type="button" data-tip="trip-host">Host</button><span class="hop" aria-hidden="true">&harr; Wi-Fi &harr;</span><button class="tip stop-pill m" type="button" data-tip="trip-mac">Mac</button>
-    <span class="toks" aria-hidden="true"><i class="tok"></i><i class="tok"></i><i class="tok"></i></span>
-    <span class="result">518 ms per trip, 2.93 tokens kept on average: 5.60 tokens per second</span>
-  </div>
-</div>
-<ol class="steps">
-  <li><strong>Guess</strong>The model file's own draft layer, on the host's graphics card, guesses the next 3 tokens (5 when at most 4 layers are on the host's processor). It is cheap and needs no network.</li>
-  <li><strong>Check in one trip</strong>The full model reads all the guesses at once, through every layer on every machine: one trip through the pool.</li>
-  <li><strong>Keep</strong>The guesses that match what the full model would have written are kept, plus one token of its own. A wrong guess costs little.</li>
-</ol>
-<h3>Why the network trip matters</h3>
-<ul class="facts">
-  <li>A trip has a large fixed cost: roughly 261 ms plus 62 ms per token checked (2026-11-30). That is why checking several guesses at once paid off.</li>
-  <li>What crosses per token is small: about 53 KB to the Mac and 23 KB back (2026-11-19).</li>
-  <li>On 2.4 GHz Wi-Fi the delay to the Mac was 19 ms when idle and 36 ms (median) while generating, 121 ms at the 90th percentile (2026-11-19).</li>
-  <li>A faster 5 GHz link sped up reading the prompt but not generating; there, the Mac's memory was the limit.</li>
-  <li>The model itself crosses only when it loads: 25 minutes for the Mac's 10 GB share over slow Wi-Fi, under a minute later with <code>-cache</code>.</li>
-  <li>A model that reads little per token can lose: a <button class="tip" type="button" data-tip="moe">mixture-of-experts</button> model made 10.54 tokens per second pooled and 16.68 on the PC alone (2026-11-30).</li>
-</ul>
-<p class="caption">The two lanes: 2026-11-21, a seeded test on the Q4_0 file, from BASELINES.md. One Windows PC and one MacBook.</p>
 </section>
 
-<section id="settings" aria-labelledby="h-settings">
-<h2 id="h-settings">The settings file, <code>llmpool.json</code></h2>
-<p class="sub"><code>llmpool init</code> writes it in the folder you run it from. Only <code>model</code> is required. Tap a key.</p>
-<pre aria-label="Example llmpool.json with every key"><code>{
-  "<button class="tip" type="button" data-tip="k-model">model</button>": <span class="s-str">"C:/models/some-model-Q4_0.gguf"</span>,
-  "<button class="tip" type="button" data-tip="k-ctx">ctx</button>": 8192,
-  "<button class="tip" type="button" data-tip="k-parallel">parallel</button>": 1,
-  "<button class="tip" type="button" data-tip="k-listen">listen</button>": <span class="s-str">"127.0.0.1:9931"</span>,
-  "<button class="tip" type="button" data-tip="k-margin">margin_mib</button>": { "CUDA0": 1024 },
-  "<button class="tip" type="button" data-tip="k-workers">workers</button>": [
-    { "<button class="tip" type="button" data-tip="k-name">name</button>": <span class="s-str">"macbook"</span>, "<button class="tip" type="button" data-tip="k-addr">addr</button>": <span class="s-str">"192.168.1.20:50052"</span>, "<button class="tip" type="button" data-tip="k-devices">devices</button>": [<span class="s-str">"MTL0"</span>] }
+<section id="files" aria-labelledby="h-files">
+<h2 id="h-files">FILES</h2>
+<div class="sb">
+
+<p>llmpool installs nothing system-wide and adds no service. The installer's one change to your settings is your own PATH. Everything it keeps is in these places:</p>
+
+<div class="r"><dl class="m"><dt>llmpool</dt><dd>The program. With the installer, in <code>%LOCALAPPDATA%\llmpool\bin</code> on Windows and <code>~/.local/bin</code> on a Mac or Linux; otherwise wherever you saved it. Small.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>PATH: the list of folders a terminal searches for commands.</p></div></div>
+
+<div class="r"><dl class="m"><dt>llmpool's folder</dt><dd><code>%LOCALAPPDATA%\llmpool</code> on Windows, <code>~/Library/Caches/llmpool</code> on a Mac, <code>~/.cache/llmpool</code> on Linux. Holds <code>llama</code> (the llama.cpp download, unpacked), <code>state.json</code>, <code>host.log</code>, a log per link, and a worker's <code>worker-secret</code>.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>deleting it removes llama.cpp. llmpool setup gets it back.</p></div></div>
+
+<dl class="m"><dt>llmpool.json</dt><dd>The settings, in the folder you ran <code>init</code> in. Tiny. Every key is below.</dd></dl>
+
+<div class="r"><dl class="m"><dt>a worker's cache</dt><dd>Its copy of its share of the model, with <code>-cache</code>. In llama.cpp's own cache folder: normally <code>~/Library/Caches/llama.cpp/rpc</code> on a Mac; on Windows probably <code>%LOCALAPPDATA%\llama.cpp\rpc</code>. About the size of the share: 10 GB for the Mac in the tests.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>the Windows location isn't checked on a Windows worker yet.</p></div></div>
+
+<dl class="m"><dt>the model file</dt><dd>Wherever you downloaded it. Many GB.</dd></dl>
+
+<h3 id="settings">llmpool.json</h3>
+<p><code>llmpool init</code> writes it in the folder you run it from. Only <code>model</code> is required. Here is every key:</p>
+<pre class="out file" aria-label="Example llmpool.json with every key">{
+  "model": "C:/models/some-model-Q4_0.gguf",
+  "ctx": 8192,
+  "parallel": 1,
+  "listen": "127.0.0.1:9931",
+  "margin_mib": { "CUDA0": 1024 },
+  "workers": [
+    { "name": "macbook", "addr": "192.168.1.20:50052",
+      "devices": ["MTL0"] }
   ],
-  "<button class="tip" type="button" data-tip="k-server">server_args</button>": [<span class="s-str">"--reasoning-budget"</span>, <span class="s-str">"0"</span>],
-  "<button class="tip" type="button" data-tip="k-llama">llama_dir</button>": <span class="s-str">"C:/tools/llama"</span>
-}</code></pre>
-<p>Two more keys can appear inside a worker's entry: <button class="tip" type="button" data-tip="k-secret"><code>"secret"</code></button> and <button class="tip" type="button" data-tip="k-local"><code>"local": true</code></button>.</p>
-</section>
+  "server_args": ["--reasoning-budget", "0"],
+  "llama_dir": "C:/tools/llama"
+}</pre>
 
-<section id="first-run" aria-labelledby="h-first">
-<h2 id="h-first">A first run: a Windows PC and a Mac</h2>
-<p class="sub">This is the way round that has been tested: the Windows PC with an NVIDIA card is the host, and an Apple Silicon Mac is the worker. A Mac as the host has not been tested yet.</p>
-<ol class="run">
-  <li>
-    <h3><span class="on win">PC</span><span class="on mac">Mac</span>Put llmpool on both machines</h3>
-    <p>On the PC, in PowerShell (not as administrator):</p>
-    <div class="cmdline"><pre><code>irm https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.ps1 | iex</code></pre><button class="copy" type="button">Copy</button></div>
-    <p>On the Mac, in Terminal:</p>
-    <div class="cmdline"><pre><code>curl -fsSL https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.sh | sh</code></pre><button class="copy" type="button">Copy</button></div>
-    <p>Each downloads llmpool from the project's <a href="https://github.com/denizbalakrishnan/llmpool/releases">releases page</a>, checks it against the published checksum, puts it in a folder for your account only (<code>%LOCALAPPDATA%\llmpool\bin</code> on the PC, <code>~/.local/bin</code> on the Mac) and adds that folder to your PATH, the list of folders a terminal searches for commands. Then it runs <button class="tip" type="button" data-tip="setup"><code>llmpool setup</code></button>, which fetches llama.cpp: about 715 MB on the PC with an NVIDIA card, 16 MB on the Mac. Nothing starts yet. Open a new terminal afterwards. To install by hand instead, or to read the scripts first, see <a href="https://github.com/denizbalakrishnan/llmpool/blob/main/INSTALL.md">INSTALL.md</a>.</p>
-  </li>
-  <li>
-    <h3><span class="on win">PC</span><span class="on mac">Mac</span>Check it</h3>
-    <div class="cmdline"><pre><code>llmpool version</code></pre><button class="copy" type="button">Copy</button></div>
-    <p>It shows the llmpool version, the llama.cpp build it needs and the one it found (v0.1.0 shows only the build it needs). If it says llama.cpp is not installed, run <code>llmpool setup</code>.</p>
-  </li>
-  <li>
-    <h3><span class="on mac">Mac</span>Start the worker and leave it running</h3>
-    <div class="cmdline"><pre><code>llmpool worker -listen 0.0.0.0:50052 -cache</code></pre><button class="copy" type="button">Copy</button></div>
-    <p>The first start after <code>setup</code> can take more than 5 seconds on a Mac while macOS checks the new programs. It prints a line for the host, such as:</p>
-    <pre><code>{"name":"macbook","addr":"192.168.1.20:50052","devices":["MTL0"]}</code></pre>
-    <p><strong>Not on your own home network?</strong> Add <button class="tip" type="button" data-tip="f-secret"><code>-secret</code></button>, then paste the line it prints, which ends with <code>"secret":"..."</code>, between the <code>[ ]</code> of <code>"workers"</code> on the PC. Or add <button class="tip" type="button" data-tip="f-allow"><code>-allow</code></button> with the PC's address.</p>
-  </li>
-  <li>
-    <h3><span class="on win">PC</span>Write the settings file</h3>
-    <p>You need a model as a <button class="tip" type="button" data-tip="gguf">.gguf</button> file. In the folder where you want <code>llmpool.json</code>:</p>
-    <div class="cmdline"><pre><code>llmpool init path/to/model.gguf</code></pre><button class="copy" type="button">Copy</button></div>
-    <p>Check that the workers it lists are yours. If it finds none, a firewall on either machine is the usual reason: paste the Mac's line instead.</p>
-  </li>
-  <li>
-    <h3><span class="on win">PC</span>See the split, without loading anything</h3>
-    <div class="cmdline"><pre><code>llmpool plan</code></pre><button class="copy" type="button">Copy</button></div>
-    <p>A <code>WARNING</code> line means some layers fit on no device and will run from the PC's RAM, the slow part. A smaller model file moves them.</p>
-  </li>
-  <li>
-    <h3><span class="on win">PC</span>Start the pool</h3>
-    <div class="cmdline"><pre><code>llmpool start</code></pre><button class="copy" type="button">Copy</button></div>
-    <p>The first load sends the Mac its share over the network, which can take many minutes on slow Wi-Fi. When it prints <code>Ready</code>, open <code>http://127.0.0.1:9931</code> in a browser, or point a program at <code>http://127.0.0.1:9931/v1</code>.</p>
-  </li>
-  <li>
-    <h3><span class="on win">PC</span><span class="on mac">Mac</span>Stop</h3>
-    <div class="cmdline"><pre><code>llmpool stop</code></pre><button class="copy" type="button">Copy</button></div>
-    <p>On the PC. Then press Ctrl+C in the Mac's worker window. If the worker stops while the pool runs, the pool ends too: start the worker again, then <code>llmpool stop</code> and <code>llmpool start</code>.</p>
-  </li>
-</ol>
-</section>
+<div class="r"><dl class="m"><dt>model</dt><dd>Path to the <code>.gguf</code> model file on the host. The only required key. llama-server reads it when the pool starts.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>use forward slashes, on Windows too.</p></div></div>
+<div class="r"><dl class="m"><dt>ctx</dt><dd>How much text the model keeps in view, in tokens. Default 8192. A larger value uses more memory on every device.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>a smaller ctx makes some room when layers are left on the processor.</p></div></div>
+<div class="r"><dl class="m"><dt>parallel</dt><dd>Requests answered at the same time. Default 1, which gives one answer the fastest. More than 1 turns drafting off.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>with 4, four jobs ran at about 2 tokens per second each.</p></div></div>
+<div class="r"><dl class="m"><dt>listen</dt><dd>Where the chat page and API are served. Default <code>127.0.0.1:9931</code>, which only this computer can reach.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>another address makes the API reachable from your network, with no password.</p></div></div>
+<div class="r"><dl class="m"><dt>margin_mib</dt><dd>Memory to leave free on a device, by label, in MiB. Default 1024 for a graphics card. For a Mac, llmpool asks the Mac and leaves it about 2 GB, or keeps 3072 if it can't ask. A host's devices are labelled by name (<code>CUDA0</code>, <code>MTL0</code>), a worker's as worker/device (<code>macbook/MTL0</code>).</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>a margin you set for a Mac replaces its memory check.</p></div></div>
+<div class="r"><dl class="m"><dt>workers</dt><dd>The helper machines, fastest first. llmpool fills the host's card, then each worker in this order, then the host's processor.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>every listed worker must be running, or start refuses.</p></div></div>
+<dl class="m"><dt>name</dt><dd>A short name for the worker, used in labels and log names. Shown by <code>plan</code> and <code>status</code>, and in <code>margin_mib</code> labels such as <code>macbook/MTL0</code>.</dd></dl>
+<div class="r"><dl class="m"><dt>addr</dt><dd>The worker's address and port, such as <code>192.168.1.20:50052</code>. The host connects there when it plans and starts.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>if the router gives the worker's machine a new address, update this line.</p></div></div>
+<dl class="m"><dt>devices</dt><dd>Which of the worker's devices to use, such as <code>MTL0</code>. The worker prints it in the line for the host.</dd></dl>
+<div class="r"><dl class="m"><dt>"secret"</dt><dd>Inside a worker's entry: the worker's secret, from the line a worker started with <code>-secret</code> prints. The host then reaches that worker through an encrypted link it starts itself.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>treat llmpool.json like a password file when it holds a secret.</p></div></div>
+<dl class="m"><dt>"local": true</dt><dd>Inside a worker's entry: the host starts and stops this worker itself, on the same machine. Useful for trying llmpool on one computer.</dd></dl>
+<div class="r"><dl class="m"><dt>server_args</dt><dd>Extra arguments passed to llama-server unchanged. <code>"--reasoning-budget", "0"</code> limits a thinking model; <code>"--spec-type", "none"</code> turns drafting off. <code>-b</code>, <code>-ub</code>, <code>-ctk</code>, <code>-ctv</code>, <code>-fa</code>, <code>-nkvo</code>, <code>--swa-full</code> and <code>--no-op-offload</code> here also go to the fitter, so the split counts the memory they change.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>your own --spec-type here leaves drafting, and --no-host, to you.</p></div></div>
+<div class="r"><dl class="m"><dt>llama_dir</dt><dd>Where llama.cpp is, if you didn't use <code>llmpool setup</code>. Without it llmpool uses the copy <code>setup</code> put in its folder.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>it must be the same build on every machine: b12774.</p></div></div>
 
-<section id="leaves" aria-labelledby="h-leaves">
-<h2 id="h-leaves">What it leaves on your machine, and how to remove it</h2>
-<p class="sub">llmpool installs nothing system-wide and adds no service. The installer's one change to your settings is your own PATH, described in the first row. Everything it keeps is in the places below. Run <code>llmpool stop</code> on the host and press Ctrl+C on each worker first.</p>
-<div class="tablewrap">
-<table class="stack">
-  <thead><tr><th scope="col">What</th><th scope="col">Where</th><th scope="col">Size</th><th scope="col">To remove</th></tr></thead>
-  <tbody>
-    <tr><td data-h="What">The <code>llmpool</code> program</td><td data-h="Where">With the installer: <code>%LOCALAPPDATA%\llmpool\bin</code> on Windows, <code>~/.local/bin</code> on a Mac or Linux. Otherwise wherever you saved it.</td><td data-h="Size">small</td><td data-h="To remove">Delete the file. Then take its folder off your PATH: on Windows, search the Start menu for "Edit environment variables for your account" and remove it from <code>Path</code>; on a Mac or Linux, delete the line ending in <code># added by the llmpool installer</code> from your shell's startup file, such as <code>~/.zshrc</code>.</td></tr>
-    <tr><td data-h="What">llama.cpp, state and logs (<code>llama</code>, <code>state.json</code>, <code>host.log</code>, <code>worker-secret</code>)</td><td data-h="Where">llmpool's folder: <code>%LOCALAPPDATA%\llmpool</code> on Windows, <code>~/Library/Caches/llmpool</code> on a Mac, <code>~/.cache/llmpool</code> on Linux</td><td data-h="Size">the llama.cpp download, unpacked</td><td data-h="To remove">Delete the folder. Deleting <code>worker-secret</code> also means each host needs the worker's new line.</td></tr>
-    <tr><td data-h="What">Settings, <code>llmpool.json</code></td><td data-h="Where">the folder you ran <code>init</code> in</td><td data-h="Size">tiny</td><td data-h="To remove">Delete the file.</td></tr>
-    <tr><td data-h="What">A worker's copy of its share, with <code>-cache</code></td><td data-h="Where">llama.cpp's own cache folder, normally <code>~/Library/Caches/llama.cpp/rpc</code> on a Mac; on Windows probably <code>%LOCALAPPDATA%\llama.cpp\rpc</code>, not yet checked on a Windows worker</td><td data-h="Size">about the share's size: 10 GB for the Mac in the tests</td><td data-h="To remove">Delete that <code>rpc</code> folder.</td></tr>
-    <tr><td data-h="What">The model file</td><td data-h="Where">wherever you downloaded it</td><td data-h="Size">many GB</td><td data-h="To remove">Delete it if you no longer want it.</td></tr>
-  </tbody>
-</table>
-</div>
+<h3 id="leaves">Removing llmpool</h3>
+<p>Run <code>llmpool stop</code> on the host and press Ctrl+C on each worker first. Then:</p>
+<dl class="m">
+<dt>the program</dt><dd>Delete the file, then take its folder off your PATH. On Windows, search the Start menu for "Edit environment variables for your account" and remove it from <code>Path</code>. On a Mac or Linux, delete the line ending in <code># added by the llmpool installer</code> from your shell's startup file, such as <code>~/.zshrc</code>.</dd>
+<dt>llmpool's folder</dt><dd>Delete the folder. Deleting <code>worker-secret</code> also means each host needs the worker's new line.</dd>
+<dt>llmpool.json</dt><dd>Delete the file.</dd>
+<dt>a worker's cache</dt><dd>Delete that <code>rpc</code> folder.</dd>
+<dt>the model file</dt><dd>Delete it if you no longer want it.</dd>
+</dl>
 <p>Open ports close when the programs end. <code>llmpool status</code> on the host says <code>Not running.</code> once everything has stopped.</p>
+
+</div>
+</section>
+
+<section id="first-run" aria-labelledby="h-examples">
+<h2 id="h-examples">EXAMPLES</h2>
+<div class="sb">
+
+<p>A first run on a Windows PC and a Mac. This is the way round I've tested: the Windows PC with an NVIDIA card is the host, and an Apple Silicon Mac is the worker. I haven't tested a Mac as the host yet. <span class="acc">PS&gt;</span> is PowerShell on the PC; <span class="acc">%</span> is Terminal on the Mac.</p>
+
+<h3>1. Put llmpool on both machines</h3>
+<p>On the PC, in PowerShell (not as administrator):</p>
+<div class="cmd"><pre><span class="pr">PS&gt; </span><code>irm https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.ps1 | iex</code></pre><button type="button" class="copy" data-copy="irm https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.ps1 | iex" aria-label="Copy the command: irm https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.ps1 | iex">[copy]</button></div>
+<p>On the Mac, in Terminal:</p>
+<div class="cmd"><pre><span class="pr">% </span><code>curl -fsSL https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.sh | sh</code></pre><button type="button" class="copy" data-copy="curl -fsSL https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.sh | sh" aria-label="Copy the command: curl -fsSL https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.sh | sh">[copy]</button></div>
+<div class="r">
+<p>Each one downloads llmpool from the project's <a href="https://github.com/denizbalakrishnan/llmpool/releases">releases page</a>, checks it against the published checksum, and puts it in a folder for your account only: <code>%LOCALAPPDATA%\llmpool\bin</code> on the PC, <code>~/.local/bin</code> on the Mac. It adds that folder to your PATH. Then it runs <code>llmpool setup</code>, which fetches llama.cpp: about 715 MB on the PC with an NVIDIA card, 16 MB on the Mac. Nothing starts yet. Open a new terminal afterwards.</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>v0.1.0 carries no installers. Until one does, <a href="https://github.com/denizbalakrishnan/llmpool/blob/main/INSTALL.md">INSTALL.md</a> has the steps by hand.</p><p class="n"><span aria-hidden="true"># </span>it's also where to read the scripts first.</p></div>
+</div>
+
+<h3>2. Check it, on both</h3>
+<div class="cmd"><pre><span class="pr">PS&gt; </span><code>llmpool version</code></pre><button type="button" class="copy" data-copy="llmpool version" aria-label="Copy the command: llmpool version">[copy]</button></div>
+<div class="cmd"><pre><span class="pr">% </span><code>llmpool version</code></pre><button type="button" class="copy" data-copy="llmpool version" aria-label="Copy the command: llmpool version">[copy]</button></div>
+<p>It shows the llmpool version, the llama.cpp build it needs and the one it found. If it says llama.cpp is not installed, run <code>llmpool setup</code>.</p>
+
+<h3>3. Start the worker on the Mac, and leave it running</h3>
+<div class="cmd"><pre><span class="pr">% </span><code>llmpool worker -listen 0.0.0.0:50052 -cache</code></pre><button type="button" class="copy" data-copy="llmpool worker -listen 0.0.0.0:50052 -cache" aria-label="Copy the command: llmpool worker -listen 0.0.0.0:50052 -cache">[copy]</button></div>
+<p>The first start after <code>setup</code> can take more than 5 seconds on a Mac while macOS checks the new programs. Then it prints a line for the host, such as:</p>
+<pre class="out">{"name":"macbook","addr":"192.168.1.20:50052","devices":["MTL0"]}</pre>
+<p>Away from your own home network, add <code>-secret</code>, then paste the line it prints, which ends with <code>"secret":"..."</code>, between the <code>[ ]</code> of <code>"workers"</code> on the PC. Or add <code>-allow</code> with the PC's address.</p>
+
+<h3>4. Write the settings file on the PC</h3>
+<div class="r">
+<p>You need a model as a <code>.gguf</code> file. In the folder where you want <code>llmpool.json</code>:</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>.gguf: the file format llama.cpp reads. See GLOSSARY.</p></div>
+</div>
+<div class="cmd"><pre><span class="pr">PS&gt; </span><code>llmpool init path/to/model.gguf</code></pre><button type="button" class="copy" data-copy="llmpool init path/to/model.gguf" aria-label="Copy the command: llmpool init path/to/model.gguf">[copy]</button></div>
+<p>Check that the workers it lists are yours. If it finds none, a firewall on either machine is the usual reason: paste the Mac's line instead.</p>
+
+<h3>5. See the split on the PC, without loading anything</h3>
+<div class="cmd"><pre><span class="pr">PS&gt; </span><code>llmpool plan</code></pre><button type="button" class="copy" data-copy="llmpool plan" aria-label="Copy the command: llmpool plan">[copy]</button></div>
+<p>A <code>WARNING</code> line means some layers fit on no device and will run from the PC's RAM, the slow part. A smaller model file moves them.</p>
+
+<h3>6. Start the pool on the PC</h3>
+<div class="cmd"><pre><span class="pr">PS&gt; </span><code>llmpool start</code></pre><button type="button" class="copy" data-copy="llmpool start" aria-label="Copy the command: llmpool start">[copy]</button></div>
+<p>The first load sends the Mac its share over the network, which can take many minutes on slow Wi-Fi. When it prints <code>Ready</code>, open <code>http://127.0.0.1:9931</code> in a browser, or point a program at <code>http://127.0.0.1:9931/v1</code>.</p>
+
+<h3>7. Stop</h3>
+<div class="cmd"><pre><span class="pr">PS&gt; </span><code>llmpool stop</code></pre><button type="button" class="copy" data-copy="llmpool stop" aria-label="Copy the command: llmpool stop">[copy]</button></div>
+<p>That's on the PC. Then press Ctrl+C in the Mac's worker window. If the worker stops while the pool runs, the pool ends too: start the worker again, then <code>llmpool stop</code> and <code>llmpool start</code>.</p>
+
+</div>
 </section>
 
 <section id="results" aria-labelledby="h-results">
-<h2 id="h-results">What it did, measured</h2>
-<p class="sub">Tokens per second, higher is better. One Windows PC (Ryzen 5 5600X, 16 GB RAM, GTX 1650 4 GB) and one MacBook Pro (M5, 16 GB). Every number is copied from BASELINES.md; tap a bar for its source.</p>
+<h2 id="h-results">MEASUREMENTS</h2>
+<div class="sb">
 
-<div class="chart">
-  <h3>One machine alone, against the pool</h3>
-  <div class="legend"><span><i class="sw old"></i>one machine</span><span><i class="sw gpu"></i>the pool</span></div>
-  <div class="rows">
-    <div class="lab">Windows PC alone</div><div class="track"><div class="b"><button type="button" class="old" style="width:calc(0.13 / 12 * 100%)" data-tip="r-pc" aria-label="Windows PC alone: 0.13 tokens per second"></button><span class="v">0.13</span></div></div>
-    <div class="lab">MacBook alone</div><div class="track"><div class="b"><button type="button" class="old" style="width:calc(0.07 / 12 * 100%)" data-tip="r-mac" aria-label="MacBook alone: 0.07 tokens per second"></button><span class="v">0.07</span></div></div>
-    <div class="lab">Pool, earlier settings</div><div class="track"><div class="b"><button type="button" class="gpu" style="width:calc(5.40 / 12 * 100%)" data-tip="r-old" aria-label="Pool with earlier settings: 5.40 tokens per second"></button><span class="v">5.40</span></div></div>
-    <div class="lab">Pool, current settings</div><div class="track"><div class="b"><button type="button" class="gpu" style="width:calc(7.25 / 12 * 100%)" data-tip="r-new" aria-label="Pool with current settings: 7.25 tokens per second"></button><span class="v">7.25</span></div></div>
-    <div></div><div class="ticks" aria-hidden="true"><span style="left:0%">0</span><span style="left:16.67%">2</span><span style="left:33.33%">4</span><span style="left:50%">6</span><span style="left:66.67%">8</span><span style="left:83.33%">10</span><span style="left:100%">12</span></div>
-  </div>
-  <p class="foot">Alone: 2026-11-19, the Q4_K_M file (16.8 GB), 3 runs each; neither machine can hold the model, so each falls back to its disk. Pool: 2026-11-30, the Q4_0 file (16.1 GB), the same split in both rows (7 on the card, 46 on the Mac, 13 on the processor), median of 5 <code>llmpool bench</code> runs, one set each, over the PC's 5 GHz Wi-Fi hotspot.</p>
+<p>Tokens per second; higher is better. The machines are my Windows PC (Ryzen 5 5600X, 16 GB RAM, GTX 1650 4 GB) and my MacBook Pro (M5, 16 GB). Every number here is copied from BASELINES.md, with its date.</p>
+
+<figure class="fig">
+<pre class="w" role="img" aria-label="The split behind the pooled rows, one character per layer: layers 1 to 7 on the host's graphics card, 8 to 53 on the Mac, 54 to 66 on the host's processor. 7, 46 and 13 layers.">1      8                                             54         66
+███████<span class="mc">▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒</span>░░░░░░░░░░░░░
+
+█  7 on the host's graphics card
+<span class="mc">▒</span> 46 on the Mac's graphics memory
+░ 13 on the host's processor</pre>
+<pre class="nw" role="img" aria-label="The split behind the pooled rows, one character per layer: layers 1 to 7 on the host's graphics card, 8 to 53 on the Mac, 54 to 66 on the host's processor. 7, 46 and 13 layers."> 1-22  ███████<span class="mc">▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒</span>
+23-44  <span class="mc">▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒▒</span>
+45-66  <span class="mc">▒▒▒▒▒▒▒▒▒</span>░░░░░░░░░░░░░
+
+█  7 on the host's graphics card
+<span class="mc">▒</span> 46 on the Mac's graphics memory
+░ 13 on the host's processor</pre>
+<figcaption><b>Fig.&nbsp;4</b>&nbsp; The split behind every pooled row below, 7 / 46 / 13: the 16.1 GB Q4_0 file on <span class="nb">2026-11-30</span>.</figcaption>
+</figure>
+
+<div class="r">
+<figure class="fig">
+<pre class="w" role="img" aria-label="Bar chart, tokens per second: Windows PC alone 0.13, MacBook alone 0.07, pool with earlier settings 5.40, pool with current settings 7.25.">Windows PC alone        │ 0.13
+MacBook alone           │ 0.07
+Pool, earlier settings  │████████████████ 5.40
+Pool, current settings  │██████████████████████ 7.25
+                        └─────┴─────┴─────┴─────┴─────┴─────┴
+                        0     2     4     6     8    10    12
+                        tokens per second</pre>
+<pre class="nw" role="img" aria-label="Bar chart, tokens per second: Windows PC alone 0.13, MacBook alone 0.07, pool with earlier settings 5.40, pool with current settings 7.25.">Windows PC alone
+│ 0.13
+MacBook alone
+│ 0.07
+Pool, earlier settings
+│███████████ 5.40
+Pool, current settings
+│██████████████ 7.25
+└───┴───┴───┴───┴───┴───┴
+0   2   4   6   8  10  12
+tokens per second</pre>
+<figcaption><b>Fig.&nbsp;5</b>&nbsp; One machine alone, against the pool. Alone: <span class="nb">2026-11-19</span>, the Q4_K_M file (16.8 GB), 3 runs each; neither machine can hold the model, so each falls back to its disk. Pool: <span class="nb">2026-11-30</span>, the Q4_0 file (16.1 GB), the same split in both rows, median of 5 <code>llmpool bench</code> runs, one set each, over the PC's 5 GHz Wi-Fi hotspot.</figcaption>
+</figure>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>PC alone: 5 layers on the card, 61 in RAM. Windows re-read parts of it from disk per token.</p><p class="n"><span aria-hidden="true"># </span>Mac alone, on battery: swap grew from 2.3 to 17.9 GB during the test.</p><p class="n"><span aria-hidden="true"># </span>pool ranges: earlier 5.16 to 5.93, current 5.69 to 7.51.</p></div>
 </div>
 
-<div class="chart">
-  <h3>What the drafting settings changed</h3>
-  <div class="legend"><span><i class="sw old"></i>before: drafts cut at 50% confidence</span><span><i class="sw gpu"></i>current: full drafts and <code>--no-host</code></span></div>
-  <div class="rows">
-    <div class="lab">llmpool bench</div><div class="track"><div class="b"><button type="button" class="old" style="width:calc(5.40 / 12 * 100%)" data-tip="r-b-old" aria-label="llmpool bench, before: 5.40"></button><span class="v">5.40</span></div><div class="b"><button type="button" class="gpu" style="width:calc(7.25 / 12 * 100%)" data-tip="r-b-new" aria-label="llmpool bench, current: 7.25"></button><span class="v">7.25</span></div></div>
-    <div class="lab">Code rewrite</div><div class="track"><div class="b"><button type="button" class="old" style="width:calc(8.17 / 12 * 100%)" data-tip="r-c-old" aria-label="Code rewrite, before: 8.17"></button><span class="v">8.17</span></div><div class="b"><button type="button" class="gpu" style="width:calc(10.26 / 12 * 100%)" data-tip="r-c-new" aria-label="Code rewrite, current: 10.26"></button><span class="v">10.26</span></div></div>
-    <div class="lab">Short story</div><div class="track"><div class="b"><button type="button" class="old" style="width:calc(4.12 / 12 * 100%)" data-tip="r-s-old" aria-label="Short story, before: 4.12"></button><span class="v">4.12</span></div><div class="b"><button type="button" class="gpu" style="width:calc(5.40 / 12 * 100%)" data-tip="r-s-new" aria-label="Short story, current: 5.40"></button><span class="v">5.40</span></div></div>
-    <div></div><div class="ticks" aria-hidden="true"><span style="left:0%">0</span><span style="left:16.67%">2</span><span style="left:33.33%">4</span><span style="left:50%">6</span><span style="left:66.67%">8</span><span style="left:83.33%">10</span><span style="left:100%">12</span></div>
-  </div>
-  <p class="foot">2026-11-30, the Q4_0 file, the same split for both (7 / 46 / 13). Code and story: median of 3 seeded runs of 200 tokens. One set each, in one session. The cost: a 1,030-token prompt was read at 31.0 and 30.9 tokens per second, against 36.8 and 37.7 before. Drafting itself took the pool from 3.6 to 5.6 tokens per second in a seeded test on 2026-11-21.</p>
+<div class="r">
+<p>The two pool rows differ only in the drafting settings. Before, drafts were cut short below 50% confidence. Now they run to full length, and llmpool passes <code>--no-host</code>. I compared the two on a code rewrite and a short story too:</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>--no-host: see "processor and RAM" under DESCRIPTION.</p></div>
 </div>
 
-<details>
-  <summary>Show these numbers as a table</summary>
-  <div class="tablewrap">
-  <table>
-    <thead><tr><th scope="col">Setup</th><th scope="col">Date</th><th scope="col" class="num">Tokens per second</th></tr></thead>
-    <tbody>
-      <tr><td>Windows PC alone, Q4_K_M file</td><td>2026-11-19</td><td class="num">0.13</td></tr>
-      <tr><td>MacBook alone, Q4_K_M file</td><td>2026-11-19</td><td class="num">0.07</td></tr>
-      <tr><td>Pool, earlier settings, llmpool bench</td><td>2026-11-30</td><td class="num">5.40</td></tr>
-      <tr><td>Pool, current settings, llmpool bench</td><td>2026-11-30</td><td class="num">7.25</td></tr>
-      <tr><td>Pool, earlier settings, code rewrite</td><td>2026-11-30</td><td class="num">8.17</td></tr>
-      <tr><td>Pool, current settings, code rewrite</td><td>2026-11-30</td><td class="num">10.26</td></tr>
-      <tr><td>Pool, earlier settings, short story</td><td>2026-11-30</td><td class="num">4.12</td></tr>
-      <tr><td>Pool, current settings, short story</td><td>2026-11-30</td><td class="num">5.40</td></tr>
-    </tbody>
-  </table>
-  </div>
-</details>
-<p>These come from one pair of machines and short tests, with other programs open on both. The method and everything that went wrong are in <a href="https://github.com/denizbalakrishnan/llmpool/blob/main/BASELINES.md">BASELINES.md</a>.</p>
+<div class="r">
+<figure class="fig">
+<pre class="w" role="img" aria-label="Bar chart, tokens per second, before and with the current drafting settings: llmpool bench 5.40 then 7.25, code rewrite 8.17 then 10.26, short story 4.12 then 5.40. Light shade is before, solid is current.">bench, before           │░░░░░░░░░░░░░░░░ 5.40
+bench, current          │██████████████████████ 7.25
+code rewrite, before    │░░░░░░░░░░░░░░░░░░░░░░░░░ 8.17
+code rewrite, current   │███████████████████████████████ 10.26
+short story, before     │░░░░░░░░░░░░ 4.12
+short story, current    │████████████████ 5.40
+                        └─────┴─────┴─────┴─────┴─────┴─────┴
+                        0     2     4     6     8    10    12
+                        tokens per second</pre>
+<pre class="nw" role="img" aria-label="Bar chart, tokens per second, before and with the current drafting settings: llmpool bench 5.40 then 7.25, code rewrite 8.17 then 10.26, short story 4.12 then 5.40. Light shade is before, solid is current.">bench, before
+│░░░░░░░░░░░ 5.40
+bench, current
+│██████████████ 7.25
+code rewrite, before
+│░░░░░░░░░░░░░░░░ 8.17
+code rewrite, current
+│█████████████████████ 10.26
+short story, before
+│░░░░░░░░ 4.12
+short story, current
+│███████████ 5.40
+└───┴───┴───┴───┴───┴───┴
+0   2   4   6   8  10  12
+tokens per second</pre>
+<figcaption><b>Fig.&nbsp;6</b>&nbsp; What the drafting settings changed. ░ before, █ current. <span class="nb">2026-11-30</span>, the Q4_0 file, the same split for both. Code and story: median of 3 seeded runs of 200 tokens. One set each, in one session.</figcaption>
+</figure>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>per trip, code: 441 ms before, 346 ms now. Story: 465 and 359 ms.</p><p class="n"><span aria-hidden="true"># </span>code ranged 8.01 to 8.20 before, 10.18 to 10.64 now.</p><p class="n"><span aria-hidden="true"># </span>story ranged 3.80 to 4.44 before, 5.28 to 5.61 now.</p></div>
+</div>
+
+<p>The catch: with the current settings a 1,030-token prompt was read at 31.0 and 30.9 tokens per second, against 36.8 and 37.7 before. Drafting itself took the pool from 3.6 to 5.6 tokens per second in a seeded test on <span class="nb">2026-11-21</span>.</p>
+
+<div class="tw">
+<table>
+<caption class="vh">Every measurement on this page, by setup and date</caption>
+<thead><tr><th scope="col">setup</th><th scope="col">date</th><th scope="col" class="num">tokens/s</th></tr></thead>
+<tbody>
+<tr><td>Windows PC alone, Q4_K_M file</td><td><span class="nb">2026-11-19</span></td><td class="num">0.13</td></tr>
+<tr><td>MacBook alone, Q4_K_M file</td><td><span class="nb">2026-11-19</span></td><td class="num">0.07</td></tr>
+<tr><td>pool, earlier settings, llmpool bench, 7 sets</td><td><span class="nb">2026-11-21</span> to <span class="nb">11-30</span></td><td class="num">5.35 to 6.19</td></tr>
+<tr><td>pool, earlier settings, llmpool bench</td><td><span class="nb">2026-11-30</span></td><td class="num">5.40</td></tr>
+<tr><td>pool, current settings, llmpool bench</td><td><span class="nb">2026-11-30</span></td><td class="num">7.25</td></tr>
+<tr><td>pool, earlier settings, code rewrite</td><td><span class="nb">2026-11-30</span></td><td class="num">8.17</td></tr>
+<tr><td>pool, current settings, code rewrite</td><td><span class="nb">2026-11-30</span></td><td class="num">10.26</td></tr>
+<tr><td>pool, earlier settings, short story</td><td><span class="nb">2026-11-30</span></td><td class="num">4.12</td></tr>
+<tr><td>pool, current settings, short story</td><td><span class="nb">2026-11-30</span></td><td class="num">5.40</td></tr>
+<tr><td>pool, current settings, split held at llmpool plan's, llmpool bench</td><td><span class="nb">2026-12-01</span></td><td class="num">7.49</td></tr>
+</tbody>
+</table>
+</div>
+
+<p>These come from one pair of machines and short tests, with other programs open on both. The method, and everything that went wrong, is in <a href="https://github.com/denizbalakrishnan/llmpool/blob/main/BASELINES.md">BASELINES.md</a>.</p>
+
+</div>
+</section>
+
+<section id="limits" aria-labelledby="h-limits">
+<h2 id="h-limits">LIMITS</h2>
+<div class="sb">
+<ul class="d">
+<li><div class="r"><p><b class="acc">A worker without -secret or -allow trusts its network.</b> It has no password, and anyone who can reach its port can use that machine. Run it like that only on a network you trust, such as your home network.</p><div class="ns"><p class="n"><span aria-hidden="true"># </span>an open port answers any machine that can reach it, unless the program checks the caller.</p></div></div></li>
+<li><p>I've tested one way round: a Windows host with an NVIDIA card, and an Apple Silicon Mac as the worker. A Mac as the host, and more than two machines, are untested.</p></li>
+<li><p>Layers left on the host's processor are the slow part. <code>llmpool plan</code> warns when there are any; a smaller model file moves them.</p></li>
+<li><p>The first load is slow. The host sends each worker its share of the model: 25 minutes for 10 GB over slow Wi-Fi. With <code>-cache</code>, later loads took under a minute.</p></li>
+<li><p>A worker that stops ends the pool. Start the worker again, then <code>llmpool stop</code> and <code>llmpool start</code>.</p></li>
+<li><p>Every machine needs the same llama.cpp build, b12774. <code>llmpool setup</code> takes care of that. A copy you installed by hand must match; <code>llmpool version</code> shows which build llmpool expects.</p></li>
+<li><p>A Mac's memory is the thing to watch. A 16 GB MacBook ran out of memory with too little spare and slowed the whole pool, which is why llmpool now asks the Mac what is really free and leaves it about 2 GB.</p></li>
+<li><p>Drafting's memory isn't planned for: llama.cpp's fitter doesn't count it. The default margins covered it in my tests.</p></li>
+<li><p>A thinking model can spend thousands of tokens thinking before it answers. At pooled speeds that's minutes. <code>"--reasoning-budget", "0"</code> in <code>server_args</code> limits it.</p></li>
+<li><p>Spread over workers, a mixture-of-experts model can be slower than on the host alone. <code>llmpool plan</code> says so.</p></li>
+</ul>
+</div>
 </section>
 
 <section id="words" aria-labelledby="h-words">
-<h2 id="h-words">Words used on this page</h2>
-<dl class="gloss">
-  <dt>Model</dt><dd>The AI itself: a large file of numbers that turns text into more text.</dd>
-  <dt>Layer</dt><dd>The model is a stack of layers that run in order. Different layers can sit on different machines.</dd>
-  <dt>Token</dt><dd>A piece of text, often part of a word. Speed is measured in tokens per second.</dd>
-  <dt>.gguf file</dt><dd>The file format llama.cpp reads models from. Q4 in a file name means the numbers are stored at about 4 bits each, which makes the file smaller.</dd>
-  <dt>Host</dt><dd>The computer you sit at. It holds the model file and answers your questions.</dd>
-  <dt>Worker</dt><dd>A helper computer that lends its graphics memory to the host.</dd>
-  <dt>Graphics memory</dt><dd>The fast memory beside a graphics card. On a Mac it is the same memory as its RAM.</dd>
-  <dt>RPC</dt><dd>Remote procedure call: one program asking another, on another machine, to do work for it. llama.cpp's <code>rpc-server</code> is what a worker runs.</dd>
-  <dt>Port</dt><dd>A numbered door on a computer that a program listens behind, such as 50052 for a worker.</dd>
-  <dt>Drafting</dt><dd>Also called speculative decoding: guess a few tokens cheaply, then check them all in one trip.</dd>
-  <dt>Context</dt><dd>How much text the model keeps in view at once, in tokens.</dd>
-  <dt>OpenAI API</dt><dd>A common way for programs to talk to a language model. Many chat apps and tools can use any address that speaks it.</dd>
+<h2 id="h-words">GLOSSARY</h2>
+<div class="sb">
+<dl class="m">
+<dt>model</dt><dd>The AI itself: a large file of numbers that turns text into more text.</dd>
+<dt>layer</dt><dd>The model is a stack of layers that run in order. Different layers can sit on different machines.</dd>
+<dt>token</dt><dd>A piece of text, often part of a word. The model writes one at a time, and speed is measured in tokens per second.</dd>
+<dt>.gguf file</dt><dd>The file format llama.cpp reads models from. Models are shared in it on Hugging Face. llmpool reads its header to count layers and to see whether it has a draft layer.</dd>
+<dt>Q4</dt><dd>In a file name: the numbers are stored at about 4 bits each, which makes the file smaller. A smaller file leaves fewer layers on the processor, at some cost in quality.</dd>
+<dt>host</dt><dd>The computer you sit at. It holds the model file and answers your questions.</dd>
+<dt>worker</dt><dd>A helper computer that lends the graphics memory of its devices to the host, and does the work for the layers it holds.</dd>
+<dt>graphics memory</dt><dd>The fast memory beside a graphics card. On a Mac it is the same memory as its RAM.</dd>
+<dt>llama.cpp</dt><dd>An open-source program that runs language models on ordinary hardware. Its RPC mode lets one machine use another's memory. llmpool runs its programs: <code>llama-server</code> on the host, <code>rpc-server</code> on workers.</dd>
+<dt>RPC</dt><dd>Remote procedure call: one program asking another, on another machine, to do work for it. llama.cpp's <code>rpc-server</code> is what a worker runs.</dd>
+<dt>port</dt><dd>A numbered door on a computer that one program listens behind. A worker listens on its <code>-listen</code> port (50052 in the examples) and on UDP 50051 to be found; the host's server listens on 9931.</dd>
+<dt>fitter</dt><dd>llama.cpp's own tool, <code>llama-fit-params</code>, which works out how many layers fit on each device. llmpool adds devices one at a time until the model fits, and asks the fitter at each step.</dd>
+<dt>drafting</dt><dd>Also called speculative decoding: guess a few tokens cheaply, then check them all in one trip.</dd>
+<dt>mixture of experts</dt><dd>A model in which most of the file is experts, and each token reads only a few of them. llmpool keeps the experts that don't fit in the host's RAM, where reading a few per token is cheap.</dd>
+<dt>context</dt><dd>How much text the model keeps in view at once, in tokens.</dd>
+<dt>OpenAI API</dt><dd>A common way for programs to talk to a language model. Many chat apps and tools can use any address that speaks it.</dd>
 </dl>
+</div>
 </section>
+
+<section id="see-also" aria-labelledby="h-see">
+<h2 id="h-see">SEE ALSO</h2>
+<div class="sb">
+<p><a href="https://github.com/denizbalakrishnan/llmpool">README.md</a>, <a href="https://github.com/denizbalakrishnan/llmpool/blob/main/INSTALL.md">INSTALL.md</a>, <a href="https://github.com/denizbalakrishnan/llmpool/blob/main/BASELINES.md">BASELINES.md</a>, <a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a></p>
+<p>llmpool is released under Apache-2.0. This page is one file and makes no network requests; the links above go out only if you follow them.</p>
+</div>
+</section>
+
 </main>
 
-<footer class="wrap">
-  <p>llmpool is released under Apache-2.0. Source, README and measurements: <a href="https://github.com/denizbalakrishnan/llmpool">github.com/denizbalakrishnan/llmpool</a>. This page is one file and makes no network requests; the links above go out only if you follow them.</p>
-</footer>
-
-<div id="tip" role="tooltip" hidden></div>
+<p id="live" class="vh" aria-live="polite"></p>
+<footer class="foot"><span>llmpool, current code (after v0.1.0)</span><span><span class="nb">2026-12-11</span></span><span>LLMPOOL(1)</span></footer>
+</div>
 
 <script>
+// Only the [copy] controls need script; the page works without it.
 (function(){
-"use strict";
-// Each note: title, what it is, what it does on your computer, what to watch out for.
-var T = {
-  llamacpp:["llama.cpp","An open-source program that runs language models on ordinary hardware. Its RPC mode lets one machine use another's memory.","llmpool downloads one tested build of it (b12774) with llmpool setup and runs its programs: llama-server on the host, rpc-server on workers.","Every machine in a pool needs the same build. A hand-installed copy must match; llmpool version shows which build llmpool expects."],
-  you:["You","You, or any program you use: the chat page in a browser, or a tool that speaks the OpenAI API.","Nothing new runs for you: you just open an address on the host.","By default only the host itself can reach that address."],
-  address:["One ordinary address","llama-server's web address. It serves a chat page, and an OpenAI-style API at /v1.","Listens on 127.0.0.1:9931 by default, which only the host computer can reach.","Change \"listen\" in llmpool.json to reach it from other machines. It has no password of its own, so do that only on a network you trust."],
-  host:["Host","The computer you sit at. It holds the model file, runs llama-server and keeps the layers that fit on its graphics card.","Runs llama-server in the background after llmpool start, and keeps its state and logs in llmpool's folder.","It needs enough RAM for any layers that fit on no graphics device. Those run from its processor, the slowest place."],
-  worker:["Worker","A helper computer. It lends the graphics memory of its own devices and does the work for the layers it holds.","Runs llama.cpp's rpc-server while llmpool worker is open, listening on the port you give with -listen.","Without -secret or -allow it has no password: anyone who can reach the port can use the machine."],
-  server:["llama-server","llama.cpp's server program. It reads the model file, plans with the workers and answers requests.","Started by llmpool start in the background. Its output goes to host.log in llmpool's folder.","It ends if a worker stops answering. llmpool status then says so and what to do."],
-  gpu:["The host's graphics card","The first device llmpool fills: the host's own graphics card (CUDA0 for an NVIDIA card).","Holds as many layers as fit, leaving 1024 MiB spare by default, which you can change with margin_mib.","The card also drives your screen. Making the spare much smaller leaves little for other programs."],
-  cpu:["The host's processor and RAM","Layers that fit on no graphics device stay in the host's ordinary RAM and run on its processor.","llama-server holds them in RAM. With drafting on, llmpool also passes --no-host, which repacks them into a faster layout and uses 2.1 to 3.8 GB more RAM (2026-11-30).","These layers are the slow part: each one moved to a graphics device made a trip 1 to 3% shorter (2026-12-01). llmpool plan warns when there are any."],
-  network:["The home network","How the host and the workers talk: TCP to the worker's -listen port (50052 in the examples), and UDP 50051 for finding workers.","At load the host sends each worker its share of the model, once. After that only a few numbers cross per trip.","Use a network you trust, or start workers with -secret. A firewall on either machine is the usual reason a worker is not found."],
-  rpc:["rpc-server","llama.cpp's worker program. It holds layers in this machine's memory and computes them when the host asks.","llmpool worker starts it in the same window; Ctrl+C stops both. With -secret or -allow it listens on this machine only, behind llmpool.","llama.cpp's own documentation calls it fragile, and it has no password. Prefer -secret away from home."],
-  macgpu:["Mac graphics memory","A Mac's graphics memory is its RAM, shared with everything else the Mac is running.","llmpool asks the Mac how much memory is really free and leaves it about 2 GB, then waits for memory to come back before each step.","A 16 GB MacBook ran out of memory with too little spare and slowed the whole pool. Set your own margin_mib for a Mac only if it does nothing else."],
-  "seg-gpu":["7 layers on the host's graphics card","The host's card is filled first.","In this example a GTX 1650 with 4 GB held 7 layers, keeping 1024 MiB spare.","Printed by llmpool start on 2026-11-27."],
-  "seg-mac":["43 layers on the Mac","The worker's graphics memory takes the next share.","The Mac had 12.0 GB really free, so llmpool kept about 2 GB of it for the Mac.","Printed by llmpool start on 2026-11-27."],
-  "seg-cpu":["16 layers on the host's processor","What fits on no device runs from the host's RAM.","llmpool printed a WARNING for these, and chose a smaller processing batch that made room for 3 more layers on the devices.","A smaller model file is what moves these off the processor."],
-  port:["Port","A numbered door on a computer that one program listens behind.","A worker listens on its -listen port (50052 in the examples) and on UDP 50051 to be found. The host's server listens on 9931.","An open port can be reached by any machine that can reach yours, unless the program checks who is calling. A worker checks only with -secret or -allow."],
-  folder:["llmpool's folder","Where llmpool keeps llama.cpp, its state and its logs.","%LOCALAPPDATA%\\llmpool on Windows, ~/Library/Caches/llmpool on a Mac, ~/.cache/llmpool on Linux.","Deleting it removes llama.cpp; run llmpool setup again to get it back."],
-  setup:["llmpool setup","Downloads the llama.cpp build llmpool is tested with, for this machine.","Picks CUDA if it finds an NVIDIA card, Metal on a Mac, otherwise the processor-only build. Checks every file against llama.cpp's published checksum, then unpacks it into llmpool's folder.","It refuses to replace a working install unless you pass -force, and a failed download leaves the old one untouched."],
-  "worker-cmd":["llmpool worker","Lends this machine to a host until you press Ctrl+C.","Starts llama.cpp's rpc-server, listens on the -listen port, answers searches on UDP 50051, and prints the line the host needs.","With no -secret and no -allow it prints a warning: the port has no password. The default -listen, 127.0.0.1, accepts this machine only."],
-  find:["llmpool find","Lists the workers on your network, as lines ready for llmpool.json.","Sends one broadcast question on UDP 50051 and waits 2 seconds. Writes nothing.","It only sees machines on the same local network, and firewalls can hide them. A worker with a secret says it needs one but never sends it."],
-  init:["llmpool init","Writes a starting llmpool.json for your model, with the workers it finds.","Searches like find, then writes llmpool.json in the current folder. It will not overwrite an existing one.","Check the workers it lists are your own machines. Workers with a secret are not added: paste the line they printed."],
-  plan:["llmpool plan","Shows how the model would be split, without loading it.","Reaches each worker, asks a Mac its free memory and runs llama.cpp's fitter. Nothing is left running.","If part of the model fits on no device it says how much, and what would fix it."],
-  start:["llmpool start","Starts the pool and waits until it answers.","Plans the split, starts llama-server in the background (plus an encrypted link per worker that has a secret), sends each worker its share, and records everything in state.json.","The first load can take many minutes over Wi-Fi: 25 minutes for 10 GB in the tests. Workers started with -cache make later loads fast."],
-  status:["llmpool status","Shows what is running and how much memory it holds.","Reads state.json and asks the server whether it is ready. Changes nothing.","It cannot see memory on other machines. It also says when the pool stopped because a worker went away."],
-  bench:["llmpool bench","Measures the running pool: tokens per second and the wait for the first token.","Sends a fixed prompt of about 120 tokens several times and prints the results. Writes nothing.","Runs differ by about 15% because each generates different text. Compare settings with several sets, not one."],
-  stop:["llmpool stop","Stops everything this machine started.","Ends llama-server, the encrypted links and any local workers listed in state.json, then deletes state.json.","Workers on other machines keep running until you press Ctrl+C there."],
-  "f-backend":["-backend","Chooses which llama.cpp build setup downloads: cuda, vulkan or cpu.","Without it: CUDA if an NVIDIA card is found, Metal on a Mac, otherwise cpu.","For an AMD or Intel graphics card on Windows, try -backend vulkan."],
-  "f-force":["-force","Replaces an existing llama.cpp install.","The new one is downloaded and checked first; the old one is moved aside and removed only after the swap.","Stop the pool and any worker on this machine first, or the swap fails."],
-  "f-listen":["-listen ADDRESS:PORT","Where the worker accepts the host's connection.","0.0.0.0:50052 listens on every network this machine is on. The default, 127.0.0.1:50052, accepts this machine only.","0.0.0.0 makes the port reachable by any machine on your network. Add -secret or -allow outside a network you trust."],
-  "f-cache":["-cache","Keeps the model share this worker receives on its own disk.","Stored in llama.cpp's cache folder. Later loads read it from there and took under a minute, against 25 minutes for the first.","It takes disk space about the size of the share: 10 GB for the Mac in the tests."],
-  "f-secret":["-secret","Encrypts the link and admits only a host that knows this worker's secret.","Makes a 32-character secret the first time and keeps it in worker-secret in llmpool's folder, then prints a line that includes it. llmpool puts TLS 1.3 at both ends.","The secret is never sent over the network, so init cannot add this worker: paste its line into llmpool.json. It cost no measurable speed in the tests."],
-  "f-allow":["-allow ADDRESS","Refuses every machine except the addresses you name: your host's.","rpc-server then listens on this machine only, and llmpool passes on connections from allowed addresses.","It encrypts nothing. On the test pair it cost no measurable speed."],
-  "f-devices":["-devices A,B","Which of this machine's devices to lend, fastest first.","Default: all its graphics devices, or the processor if it has none.","Device names come from llama.cpp, such as MTL0 on a Mac."],
-  "f-threads":["-threads N","Processor threads for the processor device, when a worker lends its processor.","Passed to rpc-server. 0 means llama.cpp's default.","Matters only for a worker without a graphics device."],
-  "f-config":["-config FILE","Uses another settings file instead of llmpool.json.","Useful for keeping one file per model, or a copy with no workers to try the host alone.","The file is read from the folder you run llmpool in unless you give a path."],
-  "f-n":["-n","How many runs bench makes. Default 3.","Each run sends the same prompt again.","More runs give a steadier median."],
-  "f-max":["-max-tokens","How many tokens each bench run generates. Default 200.","A thinking model's thinking counts as generated tokens.","Short runs say little about long conversations."],
-  "f-json":["-json","Prints bench results as JSON for scripts.","Same measurements, machine-readable.",""],
-  token:["Token","A piece of text, often part of a word. The model writes one at a time.","Speed is counted in tokens per second.","A thinking model can spend thousands of tokens thinking before it answers; at pooled speeds that is minutes."],
-  "trip-host":["The host's part of a trip","The host runs its layers on its graphics card and processor, and the draft layer on its card.","Each trip starts and ends here.","The processor's layers are where extra checked tokens cost the most."],
-  "trip-mac":["The Mac's part of a trip","The Mac runs the layers it holds, once per trip, then sends the result back.","On the test pair its 41 layers took about 74 ms for one token and only 11 to 15 ms more for two to eight.","If the Mac runs short of memory it starts swapping and the whole pool slows."],
-  drafting:["Drafting","Also called speculative decoding. A small part of the model guesses a few tokens; the full model checks them together.","llmpool turns it on in start when the model file has its own draft layer and \"parallel\" is 1. It needs about 1.3 GB more RAM on the host.","Setting your own --spec-type in server_args leaves drafting to you. \"--spec-type\", \"none\" turns it off."],
-  moe:["Mixture of experts","A model in which most of the file is experts, and each token reads only a few of them.","llmpool keeps the experts that do not fit in the host's RAM, where reading a few per token is cheap.","Spread over workers such a model can be slower than on the host alone. llmpool plan says so."],
-  fitter:["The fitter","llama.cpp's own tool (llama-fit-params) that works out how many layers fit on each device.","llmpool adds devices one at a time until the model fits, and asks the fitter at each step.","It does not count drafting's memory; the default margins covered it in the tests."],
-  gguf:["A .gguf file","The file format llama.cpp reads models from. Models are shared in it on Hugging Face.","llmpool reads its header to count layers and to see whether it has a draft layer.","Q4 in a name means about 4 bits per number. A smaller file means fewer layers left on the processor, at some cost in quality."],
-  "k-model":["model","Path to the .gguf model file on the host. The only required key.","Read by llama-server when the pool starts.","Use forward slashes, on Windows too."],
-  "k-ctx":["ctx","How much text the model keeps in view, in tokens. Default 8192.","A larger value uses more memory on every device.","A smaller ctx makes some room when layers are left on the processor."],
-  "k-parallel":["parallel","Requests answered at the same time. Default 1, which gives one answer the fastest.","More than 1 turns drafting off.","With 4, four jobs ran at about 2 tokens per second each."],
-  "k-listen":["listen","Where the chat page and API are served. Default 127.0.0.1:9931.","Only this computer can reach the default.","Another address makes the API reachable from your network, with no password."],
-  "k-margin":["margin_mib","Memory to leave free on a device, by label, in MiB.","Defaults: 1024 for a graphics card. For a Mac, llmpool asks the Mac and leaves it about 2 GB, or keeps 3072 if it cannot ask.","A host's devices are labelled by name (CUDA0, MTL0), a worker's as worker/device (macbook/MTL0). A margin you set for a Mac replaces its memory check."],
-  "k-workers":["workers","The helper machines, fastest first.","llmpool fills the host's card, then each worker in this order, then the host's processor.","Every listed worker must be running, or start refuses."],
-  "k-name":["name","A short name for the worker, used in labels and log names.","Shown by plan and status, and in margin_mib labels such as macbook/MTL0.",""],
-  "k-addr":["addr","The worker's address and port, such as 192.168.1.20:50052.","The host connects there when it plans and starts.","If the worker's machine gets a new address from the router, update this line."],
-  "k-devices":["devices","Which of the worker's devices to use, such as MTL0.","Printed by the worker in the line for the host.",""],
-  "k-secret":["\"secret\"","The worker's secret, from the line a worker started with -secret prints.","The host then reaches that worker through an encrypted link it starts itself.","Treat llmpool.json like a password file when it holds a secret."],
-  "k-local":["\"local\": true","Makes the host start and stop this worker itself, on the same machine.","Useful for trying llmpool on one computer.",""],
-  "k-server":["server_args","Extra arguments passed to llama-server unchanged.","For example \"--reasoning-budget\", \"0\" limits a thinking model, and \"--spec-type\", \"none\" turns drafting off.","-b, -ub, -ctk, -ctv, -fa, -nkvo, --swa-full and --no-op-offload here are also given to the fitter, so the split counts the memory they change."],
-  "k-llama":["llama_dir","Where llama.cpp is, if you did not use llmpool setup.","Without it llmpool uses the copy setup put in its folder.","It must be the same build on every machine: b12774."],
-  "r-pc":["Windows PC alone: 0.13 tokens per second","Ryzen 5 5600X, 16 GB RAM, GTX 1650 4 GB.","2026-11-19, the Q4_K_M file (16.8 GB), 3 runs. 5 layers on the card, 61 in RAM.","The model does not fit, so Windows re-reads parts of it from the disk for every token."],
-  "r-mac":["MacBook alone: 0.07 tokens per second","MacBook Pro, M5, 16 GB.","2026-11-19, the Q4_K_M file, 3 runs, on battery.","Swap grew from 2.3 to 17.9 GB during the test."],
-  "r-old":["Pool, earlier settings: 5.40 tokens per second","Drafts cut at 50% confidence, no --no-host.","2026-11-30, Q4_0 file, split 7 / 46 / 13, median of 5 llmpool bench runs (5.16 to 5.93).","One set, in one session."],
-  "r-new":["Pool, current settings: 7.25 tokens per second","Full-length drafts and --no-host.","2026-11-30, Q4_0 file, split 7 / 46 / 13, median of 5 llmpool bench runs (5.69 to 7.51).","One set, in one session."],
-  "r-b-old":["llmpool bench, before: 5.40","Median of 5 runs, range 5.16 to 5.93.","2026-11-30, Q4_0, 7 / 46 / 13.",""],
-  "r-b-new":["llmpool bench, current: 7.25","Median of 5 runs, range 5.69 to 7.51.","2026-11-30, Q4_0, 7 / 46 / 13.",""],
-  "r-c-old":["Code rewrite, before: 8.17","Median of 3 seeded runs of 200 tokens, range 8.01 to 8.20; 441 ms per trip.","2026-11-30, Q4_0, 7 / 46 / 13.",""],
-  "r-c-new":["Code rewrite, current: 10.26","Median of 3 seeded runs of 200 tokens, range 10.18 to 10.64; 346 ms per trip.","2026-11-30, Q4_0, 7 / 46 / 13.",""],
-  "r-s-old":["Short story, before: 4.12","Median of 3 seeded runs of 200 tokens, range 3.80 to 4.44; 465 ms per trip.","2026-11-30, Q4_0, 7 / 46 / 13.",""],
-  "r-s-new":["Short story, current: 5.40","Median of 3 seeded runs of 200 tokens, range 5.28 to 5.61; 359 ms per trip.","2026-11-30, Q4_0, 7 / 46 / 13.",""]
-};
-
-var tip = document.getElementById("tip");
-var current = null, pinned = false, hideTimer = 0, quiet = false;
-function later(){ clearTimeout(hideTimer); hideTimer = setTimeout(function(){ if (!pinned) hide(); }, 120); }
-
-function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
-
-function fill(id){
-  var d = T[id]; if (!d) return false;
-  var h = "<h4>" + esc(d[0]) + "</h4><dl>";
-  h += "<div><dt>What it is</dt><dd>" + esc(d[1]) + "</dd></div>";
-  if (d[2]) h += "<div><dt>On your computer</dt><dd>" + esc(d[2]) + "</dd></div>";
-  if (d[3]) h += "<div class=\"w\"><dt>Watch out</dt><dd>" + esc(d[3]) + "</dd></div>";
-  h += "</dl>";
-  tip.innerHTML = h;
-  return true;
-}
-
-function place(el){
-  var r = el.getBoundingClientRect();
-  var vw = document.documentElement.clientWidth, vh = window.innerHeight;
-  tip.style.left = "0px"; tip.style.top = "0px";
-  var tw = tip.offsetWidth, th = tip.offsetHeight;
-  var left = Math.min(Math.max(12, r.left + r.width / 2 - tw / 2), vw - tw - 12);
-  var top = r.bottom + 8;
-  if (top + th > vh - 8 && r.top - th - 8 > 8) top = r.top - th - 8;
-  tip.style.left = left + "px"; tip.style.top = Math.max(8, top) + "px";
-}
-
-function show(el, pin){
-  clearTimeout(hideTimer);
-  if (current && current !== el) { current.removeAttribute("aria-describedby"); current.setAttribute("aria-expanded","false"); }
-  if (!fill(el.getAttribute("data-tip"))) return;
-  current = el; pinned = !!pin;
-  el.setAttribute("aria-describedby","tip");
-  el.setAttribute("aria-expanded","true");
-  tip.hidden = false;
-  place(el);
-}
-
-function hide(){
-  if (!current) return;
-  current.removeAttribute("aria-describedby");
-  current.setAttribute("aria-expanded","false");
-  current = null; pinned = false; tip.hidden = true;
-}
-
-var triggers = document.querySelectorAll("[data-tip]");
-for (var i = 0; i < triggers.length; i++) {
-  var el = triggers[i];
-  el.setAttribute("aria-expanded","false");
-  el.addEventListener("pointerenter", function(e){ if (e.pointerType === "mouse" && !pinned) show(this, false); });
-  el.addEventListener("pointerleave", function(e){ if (e.pointerType === "mouse" && !pinned) later(); });
-  el.addEventListener("focus", function(){ if (!quiet && !pinned) show(this, false); });
-  el.addEventListener("blur", function(){ if (!pinned) later(); });
-  el.addEventListener("click", function(e){
-    e.preventDefault();
-    if (current === this && pinned) { hide(); } else { show(this, true); }
-  });
-}
-tip.addEventListener("pointerenter", function(){ clearTimeout(hideTimer); });
-tip.addEventListener("pointerleave", function(e){ if (e.pointerType === "mouse" && !pinned) later(); });
-document.addEventListener("keydown", function(e){
-  if (e.key === "Escape" && current) { var c = current; hide(); quiet = true; c.focus(); quiet = false; }
-});
-document.addEventListener("click", function(e){
-  if (current && !tip.contains(e.target) && !e.target.closest("[data-tip]")) hide();
-});
-window.addEventListener("scroll", function(){ if (current) place(current); }, {passive:true});
-window.addEventListener("resize", function(){ if (current) place(current); });
-
-// Copy buttons
-var copies = document.querySelectorAll(".copy");
-for (var j = 0; j < copies.length; j++) {
-  copies[j].setAttribute("aria-label","Copy this command");
-  copies[j].addEventListener("click", function(){
-    var btn = this, text = btn.parentNode.querySelector("code").textContent;
-    function done(ok){ btn.textContent = ok ? "Copied" : "Select it"; setTimeout(function(){ btn.textContent = "Copy"; }, 1600); }
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ done(false); });
-      else done(false);
-    } catch (err) { done(false); }
-  });
-}
-
-// Theme: auto, light, dark. Remembered in this browser only.
-var root = document.documentElement, btn = document.getElementById("theme");
-var modes = ["auto","light","dark"], mode = "auto";
-try { mode = localStorage.getItem("llmpool-theme") || "auto"; } catch (err) {}
-if (modes.indexOf(mode) < 0) mode = "auto";
-function apply(){
-  if (mode === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", mode);
-  btn.textContent = "Theme: " + mode;
-  btn.setAttribute("aria-label", "Colour theme: " + (mode === "auto" ? "follows your system" : mode) + ". Press to change.");
-}
-apply();
-btn.addEventListener("click", function(){
-  mode = modes[(modes.indexOf(mode) + 1) % modes.length];
-  try { localStorage.setItem("llmpool-theme", mode); } catch (err) {}
-  apply();
-});
+  "use strict";
+  document.documentElement.className += " js";
+  var live = document.getElementById("live");
+  var buttons = document.querySelectorAll(".copy");
+  for (var i = 0; i < buttons.length; i++) {
+    buttons[i].addEventListener("click", function(){
+      var b = this, text = b.getAttribute("data-copy");
+      function done(ok){
+        b.textContent = ok ? "[copied]" : "[select it]";
+        live.textContent = ok ? "Copied." : "Could not copy. Select the command instead.";
+        setTimeout(function(){ b.textContent = "[copy]"; live.textContent = ""; }, 1600);
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function(){ done(true); }, function(){ done(false); });
+        else done(false);
+      } catch (e) { done(false); }
+    });
+  }
 })();
 </script>
 </body>

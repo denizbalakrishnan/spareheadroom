@@ -14,7 +14,7 @@ Each release's notes are the section below with its version. The release workflo
 
 - `llmpool init` shows each worker it finds on the network with its address, and adds none to `llmpool.json` until you confirm. `llmpool init` and `llmpool find` warn when one name answers from more than one address.
 - The address shown for a found worker is the one its answer came from. An answer that names a different address is listed but never added, and answers with an unusable name, device or port are ignored.
-- Worker names may use only letters, digits, `.`, `-` and `_`, and two workers cannot share a name.
+- Worker names may use only letters, digits, `.`, `-` and `_`, and two workers cannot share a name. Device names in `llmpool.json` may use only letters, digits and `_`.
 - `llmpool.json` is written readable only by its owner on a Mac or Linux.
 - A worker started with `-secret` prints its secret only when it first creates it, not at every start.
 - A worker started with `-secret` limits how many connections it sets up at once.

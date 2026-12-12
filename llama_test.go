@@ -461,6 +461,19 @@ func TestCheckWorkers(t *testing.T) {
 			t.Errorf("name %q: got %v; want it refused", name, err)
 		}
 	}
+	// Names llama.cpp gives devices on each backend pass; anything else is refused.
+	real := ok
+	real.Devices = []string{"CUDA0", "CUDA1", "MTL0", "Vulkan0", "Vulkan1", "ROCm0", "SYCL0", "CANN0", "OpenCL0", "BLAS", "CPU"}
+	if err := checkWorkers("llmpool.json", []Worker{real}); err != nil {
+		t.Errorf("real device names were refused: %v", err)
+	}
+	for _, devs := range [][]string{{"CUDA0\x1b[2K"}, {"CUDA 0"}, {""}, {strings.Repeat("A", 33)}, slices.Repeat([]string{"CPU"}, 17)} {
+		w := ok
+		w.Devices = devs
+		if err := checkWorkers("llmpool.json", []Worker{w}); err == nil || !strings.Contains(err.Error(), `worker "mac"`) {
+			t.Errorf("devices %q: got %v; want an error naming the worker", devs, err)
+		}
+	}
 	for _, addr := range []string{"192.168.1.20:0", "192.168.1.20:99999", "192.168.1.20:http", "192.168.1.20:+80"} {
 		w := ok
 		w.Addr = addr

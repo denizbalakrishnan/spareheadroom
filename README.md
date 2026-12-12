@@ -39,7 +39,7 @@ Tokens per second. A seeded test repeats the same prompt with fixed random seeds
 
 ## What limits it now
 
-The layers that fit on no graphics device run on the host's processor, and they set the ceiling: 13 of the model's 66 layers were there in the 7.25 run. Checking one more drafted token in a trip cost about 62 ms with 18 layers on the processor and about 28 ms with 4 (2026-11-30). The same session, with the earlier settings on both, a 13.1 GB file of the same model, a step lower in quality, left one layer there and ran at 7.20 tokens per second, where the 16.1 GB file, with 11 to 13 there, ran at 5.88 and 5.40. On 2026-12-01 no change to llmpool's own settings beat the spread between repeated loads of the same settings. So what would raise the ceiling is a smaller file, a graphics card that other programs are not also using, or more graphics memory.
+The layers that fit on no graphics device run on the host's processor, and they set the ceiling: 13 of the model's 66 layers were there in the 7.25 run. Checking one more drafted token in a trip cost about 62 ms with 18 layers on the processor and about 28 ms with 4 (2026-11-30). The same session, with the earlier settings on both, a 13.1 GB file of the same model, a step lower in quality, left one layer there and ran at 7.20 tokens per second, where the 16.1 GB file, with 11 to 13 there, ran at 5.88 and 5.40. On 2026-12-01 no change to llmpool's own settings beat the spread between repeated loads of the same settings. So what would raise the ceiling is a smaller file, a graphics card that other programs are not also using, or more graphics memory. On 2026-12-12 the 13.1 GB file was at least 54% faster than the 16.1 GB file on code and 24% on prose, no worse by perplexity on one text, but picked a different most-likely token about one time in seven. The Wi-Fi link took about 3% of a typical trip and about 7% on average, so a cable could not make the pool much faster; none was tested.
 
 ## Quick start
 
@@ -222,6 +222,8 @@ One setting is left to you because it depends on how the pool is used. llama-ser
 | **Both, pooled with llmpool over Wi-Fi** | **5.35 to 7.25 tokens per second** | **5.3 to 6.0 s** |
 
 The single-machine rows are from 2026-11-19, with the 16.8 GB Q4_K_M file of Qwen3.8-27B. The pooled row covers seven benchmark sets from 2026-11-21 to 2026-11-30, each the median of five runs, with the 16.1 GB Q4_0 file; the first-word wait was recorded for six. One pair of machines, short tests, other programs open on both. Every figure, the method and the things that went wrong are in [BASELINES.md](BASELINES.md).
+
+On 2026-12-12 (the Q4_0 file; 3 loads with llmpool, 3 by hand and 2 of stock llama.cpp, one session, one pair), llmpool's defaults tied with the same llama.cpp arguments typed by hand while generating, and took 10 to 18 s longer to start. Against stock llama.cpp RPC at the same layer split, llmpool's settings were 1.63 to 1.85 times faster on the `llmpool bench` prompt, 2.4 to 2.7 times on code and 12 to 33% on prose; stock read a 1,030-token prompt 38% faster by medians.
 
 ## Status
 

@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"crypto/tls"
 	"encoding/hex"
 	"io"
 	"net"
@@ -194,6 +196,169 @@ func TestHandshakeLimit(t *testing.T) {
 		t.Fatalf("after failed and timed-out handshakes, the host was refused: %v", err)
 	}
 	again.Close()
+}
+
+// A machine in the middle that ends the host's TLS and opens its own to the
+// worker holds two sessions, so the proof it passes on is for the wrong one and
+// neither side opens the link. A relay that only copies bytes is just a wire.
+func TestRelayInTheMiddle(t *testing.T) {
+	key := []byte("0123456789abcdef")
+	var accepted, received atomic.Int32
+	backend := listenLocal(t)
+	go func() {
+		for {
+			c, err := backend.Accept()
+			if err != nil {
+				return
+			}
+			accepted.Add(1)
+			go func() {
+				defer c.Close()
+				buf := make([]byte, 256)
+				for {
+					n, err := c.Read(buf)
+					received.Add(int32(n))
+					if err != nil {
+						return
+					}
+					c.Write(buf[:n])
+				}
+			}()
+		}
+	}()
+	open, err := secureServer(key, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	refusals := make(chan error, 16)
+	guard := listenLocal(t)
+	go serveGuard(guard, backend.Addr().String(), nil, func(c net.Conn) (net.Conn, error) {
+		s, err := open(c)
+		if err != nil {
+			refusals <- err
+		}
+		return s, err
+	})
+
+	cert, err := newCert()
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorded := make(chan []byte, 16)
+	middle := listenLocal(t)
+	go func() {
+		for {
+			hc, err := middle.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer hc.Close()
+				h := tls.Server(hc, &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS13})
+				wc, err := net.Dial("tcp", guard.Addr().String())
+				if err != nil {
+					return
+				}
+				w := tls.Client(wc, &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS13})
+				if h.Handshake() != nil || w.Handshake() != nil {
+					wc.Close()
+					return
+				}
+				p := make([]byte, sha256.Size)
+				if _, err := io.ReadFull(h, p); err != nil {
+					wc.Close()
+					return
+				}
+				recorded <- p
+				w.Write(p)
+				pipe(h, w)
+			}()
+		}
+	}()
+
+	if c, err := dialSecure(middle.Addr().String(), key); err == nil {
+		c.Close()
+		t.Fatal("the host opened a link through a relay that ends TLS")
+	}
+	// A host that sends its proof and then a prompt at once, without waiting
+	// for the worker's proof: the prompt must still not reach rpc-server.
+	raw, err := net.Dial("tcp", middle.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := tls.Client(raw, &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS13})
+	h.SetDeadline(time.Now().Add(5 * time.Second))
+	if err := h.Handshake(); err != nil {
+		t.Fatal(err)
+	}
+	sendProof(h, key, "host")
+	h.Write([]byte("a prompt"))
+	if got, err := io.ReadAll(h); len(got) != 0 || os.IsTimeout(err) {
+		t.Errorf("through the relay the host read %q, %v; want the link closed with nothing sent", got, err)
+	}
+	h.Close()
+	for range 2 {
+		select {
+		case err := <-refusals:
+			if !strings.Contains(err.Error(), "did not know") {
+				t.Errorf("the worker refused the relay with %v; want a failed proof", err)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("the worker did not refuse the relay's connection")
+		}
+	}
+
+	// A proof recorded by the relay, replayed on a fresh connection, is refused too.
+	proofSeen := <-recorded
+	wc, err := net.Dial("tcp", guard.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := tls.Client(wc, &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS13})
+	w.SetDeadline(time.Now().Add(5 * time.Second))
+	if err := w.Handshake(); err != nil {
+		t.Fatal(err)
+	}
+	w.Write(proofSeen)
+	w.Write([]byte("a prompt"))
+	if got, err := io.ReadAll(w); len(got) != 0 || os.IsTimeout(err) {
+		t.Errorf("a replayed proof read %q, %v; want the link closed with nothing sent", got, err)
+	}
+	w.Close()
+	select {
+	case err := <-refusals:
+		if !strings.Contains(err.Error(), "did not know") {
+			t.Errorf("the worker refused the replay with %v; want a failed proof", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the worker did not refuse the replayed proof")
+	}
+	if a, r := accepted.Load(), received.Load(); a != 0 || r != 0 {
+		t.Fatalf("rpc-server took %d connections and %d bytes from the relay; want none", a, r)
+	}
+
+	// A relay that only copies bytes changes nothing.
+	wire := listenLocal(t)
+	go func() {
+		for {
+			c, err := wire.Accept()
+			if err != nil {
+				return
+			}
+			go relay(c, guard.Addr().String())
+		}
+	}()
+	c, err := dialSecure(wire.Addr().String(), key)
+	if err != nil {
+		t.Fatalf("through a relay that copies bytes: %v", err)
+	}
+	defer c.Close()
+	c.SetDeadline(time.Now().Add(5 * time.Second))
+	c.Write([]byte("ping"))
+	buf := make([]byte, 4)
+	if _, err := io.ReadFull(c, buf); err != nil || string(buf) != "ping" {
+		t.Errorf("through a relay that copies bytes: got %q, %v; want the backend's echo", buf, err)
+	}
 }
 
 // Two workers starting together must end up with one secret, or the host's

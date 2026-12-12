@@ -149,6 +149,14 @@ func checkWorkers(path string, ws []Worker) error {
 		if !validName(w.Name) {
 			return fmt.Errorf("%s: worker name %q: use only letters, digits, '.', '-' and '_', at most 63 of them", path, w.Name)
 		}
+		if len(w.Devices) > maxDevices {
+			return fmt.Errorf("%s: worker %q lists %d devices; at most %d are allowed", path, w.Name, len(w.Devices), maxDevices)
+		}
+		for _, d := range w.Devices {
+			if !validDevice(d) {
+				return fmt.Errorf("%s: worker %q: device %q: use the name llama.cpp gives it, such as CUDA0, MTL0 or CPU (letters, digits and '_', at most 32)", path, w.Name, d)
+			}
+		}
 		_, port, err := net.SplitHostPort(w.Addr)
 		if err != nil {
 			return fmt.Errorf("worker %q addr: %w", w.Name, err)

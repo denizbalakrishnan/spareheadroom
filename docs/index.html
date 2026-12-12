@@ -685,7 +685,7 @@ Wrote llmpool.json for model.gguf.</pre>
 █  7 on the host's graphics card
 <span class="mc">▒</span> 46 on the Mac's graphics memory
 ░ 13 on the host's processor</pre>
-<figcaption><b>Fig.&nbsp;4</b>&nbsp; The split behind every pooled row below, 7 / 46 / 13: the 16.1 GB Q4_0 file on <span class="nb">2026-11-30</span>.</figcaption>
+<figcaption><b>Fig.&nbsp;4</b>&nbsp; The split behind the pooled rows of Figs.&nbsp;5 and 6, 7 / 46 / 13: the 16.1 GB Q4_0 file on <span class="nb">2026-11-30</span>.</figcaption>
 </figure>
 
 <div class="r">
@@ -751,6 +751,8 @@ tokens per second</pre>
 
 <p>The catch: with the current settings a 1,030-token prompt was read at 31.0 and 30.9 tokens per second, against 36.8 and 37.7 before. Drafting itself took the pool from 3.6 to 5.6 tokens per second in a seeded test on <span class="nb">2026-11-21</span>.</p>
 
+<p>Is llmpool faster than llama.cpp itself? On <span class="nb">2026-12-12</span> I raced them with the Q4_0 file: 3 loads of llmpool, 3 by hand and 2 of stock llama.cpp, one session, one pair. llmpool's defaults tied with the same llama.cpp arguments typed by hand while generating, and took 10 to 18 s longer to start. Against stock llama.cpp RPC at the same layer split, llmpool's settings were 1.63 to 1.85 times faster on the <code>llmpool bench</code> prompt, 2.4 to 2.7 times on code and 12 to 33% on prose; stock read a 1,030-token prompt 38% faster by medians. My reading, not measured: what llmpool brings is the choice of settings, which you could type yourself once you know them.</p>
+
 <div class="tw">
 <table>
 <caption class="vh">Every measurement on this page, by setup and date</caption>
@@ -766,6 +768,13 @@ tokens per second</pre>
 <tr><td>pool, earlier settings, short story</td><td><span class="nb">2026-11-30</span></td><td class="num">4.12</td></tr>
 <tr><td>pool, current settings, short story</td><td><span class="nb">2026-11-30</span></td><td class="num">5.40</td></tr>
 <tr><td>pool, current settings, split held at llmpool plan's, llmpool bench</td><td><span class="nb">2026-12-01</span></td><td class="num">7.49</td></tr>
+<tr><td>pool, llmpool's defaults, llmpool bench prompt, 3 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">6.21 to 6.90</td></tr>
+<tr><td>pool, the same llama.cpp arguments by hand, llmpool bench prompt, 3 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">6.68 to 6.89</td></tr>
+<tr><td>pool, stock llama.cpp RPC, same split, llmpool bench prompt, 2 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">3.72 to 3.81</td></tr>
+<tr><td>pool, llmpool's defaults, code, 3 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">9.19 to 9.28</td></tr>
+<tr><td>pool, stock llama.cpp RPC, same split, code, 2 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">3.48 to 3.78</td></tr>
+<tr><td>pool, llmpool's defaults, prose, 3 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">4.24 to 4.79</td></tr>
+<tr><td>pool, stock llama.cpp RPC, same split, prose, 2 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">3.59 to 3.79</td></tr>
 </tbody>
 </table>
 </div>

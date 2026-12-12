@@ -239,7 +239,8 @@ Early. As of 2026-11-30:
 | `setup` on Windows (NVIDIA download) and on a Mac | `setup` on Linux, and its processor-only download on Windows |
 | `init` and `find` on a Windows host finding a Mac worker over Wi-Fi, and the line the worker prints for the host | The worker search across a firewall |
 | `-allow` between the two test machines: the pool ran through it at the same speed | `-allow` turning away a third machine on a real network (covered by a test on one machine) |
-| `-secret` between the two test machines over Wi-Fi: same speed, wrong or missing secret refused with a message | A request in flight when a worker's machine sleeps |
+| `-secret` between the two test machines over Wi-Fi: same speed, wrong or missing secret refused with a message | |
+| A Mac worker put to sleep mid-answer, once: the pool ended about 23 s later with the answer lost (2026-12-12) | |
 | Two conversations taking turns on the pool, and one five-turn conversation past 2,000 tokens | |
 | A mixture-of-experts model on a Windows host alone, its experts in RAM, and on the pool (slower there) | |
 | A worker that stops mid-answer: `status` and `bench` say so, and `stop` then `start` recover | |
@@ -258,7 +259,7 @@ Newer than those pair tests, and covered by unit tests only: `init` asking befor
 - **Every machine needs the same llama.cpp build.** `llmpool setup` takes care of that; a hand-installed copy must match. `llmpool version` shows the build llmpool needs and the one installed (v0.1.0 shows only the first).
 - Workers are started by hand on each machine, and `bench` cannot see memory on other machines.
 - **Not done yet:** signed release files, filling a worker's `-cache` before its first load, and ranking workers by speed (list them fastest first).
-- **A worker that disappears ends the pool.** llama.cpp's RPC code ends the server as soon as a worker stops answering: on the test pair, within 3 s, with the answer in progress cut off. llmpool does not plan again without that worker. `llmpool status` and `llmpool bench` say what happened and what to do: start the worker again, then `llmpool stop` and `llmpool start`. A sleeping worker is not noticed: an idle pool did not notice a sleeping Mac for 6 min 41 s, and `status` kept saying it was ready (2026-12-01). A request in flight when the worker sleeps is untested.
+- **A worker that disappears ends the pool.** llama.cpp's RPC code ends the server as soon as a worker stops answering: on the test pair, within 3 s, with the answer in progress cut off. llmpool does not plan again without that worker. `llmpool status` and `llmpool bench` say what happened and what to do: start the worker again, then `llmpool stop` and `llmpool start`. A sleeping worker is not noticed: an idle pool did not notice a sleeping Mac for 6 min 41 s, and `status` kept saying it was ready (2026-12-01). On 2026-12-12 a Mac worker was put to sleep mid-answer, once: the pool stalled for about 23 s while `status` still said ready, then ended with the answer lost, and the worker stayed stuck holding its share of the model until it was stopped by hand.
 
 ## Where llmpool keeps its files
 

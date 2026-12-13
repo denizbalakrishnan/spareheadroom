@@ -253,7 +253,7 @@ func benchRunLines(i int, run benchRun) {
 			fmt.Printf("run %d: %d reasoning chunks and no answer within -max-tokens\n", i, run.ReasoningChunks)
 		}
 	}
-	if run.DraftN != nil && run.DraftAccepted != nil {
+	if run.DraftN != nil && run.DraftAccepted != nil && *run.DraftN > 0 {
 		fmt.Printf("run %d: drafting: %d of %d drafted tokens accepted\n", i, *run.DraftAccepted, *run.DraftN)
 	}
 }

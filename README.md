@@ -236,7 +236,7 @@ Early. As of 2026-11-30:
 | Apple Silicon Mac as a worker (macOS 26), over Wi-Fi | More than two machines |
 | Apple Silicon Mac on its own | Linux |
 | A worker on the same PC | A wired link between machines |
-| OpenAI-style API on Windows | Agent jobs on the pool |
+| OpenAI-style API on Windows | Agent jobs on the pool, beyond one try: Claude Code 2.1.332 got an error on every request as shipped, and finished a one-tool task only through a relay that is not part of llmpool (2026-12-13) |
 | `setup` on Windows (NVIDIA download) and on a Mac | `setup` on Linux, and its processor-only download on Windows |
 | `init` and `find` on a Windows host finding a Mac worker over Wi-Fi, and the line the worker prints for the host | The worker search across a firewall |
 | `-allow` between the two test machines: the pool ran through it at the same speed | `-allow` turning away a third machine on a real network (covered by a test on one machine) |

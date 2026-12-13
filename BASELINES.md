@@ -499,6 +499,25 @@ Not measured: a context that is actually filled. Every prompt here was under 1,1
 
 *A tool call*, on the 32,768 pool. One function, `get_weather(city)`, and a question about the weather in one city, with the instruction to use the tool. Through `/v1/chat/completions`, thinking off: a structured call came back, `finish_reason` `tool_calls` with `get_weather` and the city as its one argument, in 17.8 s (284 prompt tokens read at 24.5 tok/s, 26 generated at 9.07 tok/s). With the tool's result sent back, a one-sentence answer that gave the temperature and the conditions from that result took 4.5 s. Through `/v1/messages`, the Anthropic-style route, thinking on: a `tool_use` block with the same input and `stop_reason` `tool_use`, in 23.1 s for 320 input tokens. Without a tool, `/v1/messages` and `/v1/responses` each answered in their own format but spent all 64 tokens the test allowed on thinking, so no final text came back; that is the test's budget, not the route. One request each. No agent program was connected to the pool, so agent jobs stay untested.
 
+**An agent program on the pool: Claude Code** (2026-12-13). The pair over the hotspot, llama.cpp b12774, llmpool c318531 (the test build of commit c318531) with a plain config at `"ctx": 32768`, the 16.1 GB Q4_0 file, one load. Split 6 / 43 / 17, ready in 59 s. The Mac was on mains with 83% of its memory free before the load and 9 to 11% while loaded; its swap did not change. The PC was short of memory: 5.5 GB available before the load and 0.6 to 1.5 GB while loaded, with llama-server at 8.0 to 8.5 GB. Every speed in this note was taken in that state.
+
+The agent program was Claude Code 2.1.332, run without a person at it (`claude -p`) in an empty folder outside the project, with a fresh settings folder, pointed at the pool's Anthropic-style route (`/v1/messages`) by `ANTHROPIC_BASE_URL`. The task: read a 7-line text file in that folder and say how many lines it has. That needs one tool call (Read) and has one right answer.
+
+*As shipped, it failed.* Every request came back from llama-server as HTTP 500, `Jinja Exception: System message must be at the beginning.` After the user's message Claude Code sends a second message with the role `system`, describing the folder and the machine, and this model's chat template refuses a system message that is not first. Six requests, six failures, then stopped by hand. Three settings were tried against a stand-in server, not the pool: `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1`, a model name of our own in `ANTHROPIC_MODEL`, and `CLAUDE_CODE_FORCE_MID_CONVERSATION_SYSTEM=0`. The message was sent with each.
+
+*Through a relay, it worked.* The relay is a 70-line Python script written for this test and is not part of llmpool. It sits between Claude Code and the pool, moves that one message to the end of the request's own `system` list, and passes everything else through unchanged. One run per row:
+
+| Claude Code started with | Opening prompt | Read in | Tool call arrived | Second request | Answer | Total |
+|---|---|---|---|---|---|---|
+| `--tools Read` | 2,740 tokens | 95.0 s (28.8 tok/s) | 110.5 s | 41 tokens read, 6.2 s | 7 lines, correct | 117.0 s |
+| its default tools | 20,996 tokens | 797.6 s (26.3 tok/s) | 824.3 s | 41 tokens read, 20.3 s | 7 lines, correct | 845.1 s |
+
+Token counts, reading times and the second request are llama-server's own figures from the pool's log; the time to the tool call and the total are from Claude Code's event stream, counted from the start of the program. Both prompts fitted in 32,768 with nothing truncated; the default one would not fit in 16,384. The second request carries the tool's result, and in both runs only 41 tokens of it had to be read, so the long prompt is read once per conversation. Generating ran at 8.1 and 7.8 tok/s in the first run (88 and 34 tokens) and at 5.6 and 4.4 tok/s in the second (119 and 72 tokens).
+
+So with its default tools, Claude Code's first answer on this pool came 14 minutes after the question, nearly all of it spent reading the prompt once. Limited to one tool it came in under 2 minutes. In the second run the model's reasoning text before its final answer was about a translation nobody had asked for; the answer itself was right.
+
+Not tested: a task with more than one tool call, a longer conversation, writing a file or running a command, any other agent program, and the same runs on a PC with memory to spare.
+
 **Mac alone, graphics memory + RAM, on battery** (2026-11-19). MacBook Pro, Apple M5, 16 GB, macOS 26.6.2, Low Power Mode off, battery 61% falling to 40%. Driven from the PC over SSH. Split chosen by llama.cpp's fitter: 43 layers on Metal, 23 in RAM. Metal reported 12.1 GB free before loading.
 
 The server's own timers gave 0.08, 0.07 and 0.07 tok/s (80 tokens in 974 s, 1,144 s and 1,155 s). The three runs took 3,401 s in total.

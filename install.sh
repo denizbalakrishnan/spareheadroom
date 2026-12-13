@@ -187,13 +187,14 @@ main() {
 	cat <<'EOF'
 
 Next, on each computer that helps (a worker), start it and leave it running:
-  llmpool worker -listen 0.0.0.0:50052 -cache
-On its own a worker has no password, so do this only on a network you trust,
-such as your home network. Adding -allow with the host's address, or -secret,
-keeps other machines out: see INSTALL.md.
+  llmpool worker -listen 0.0.0.0:50052 -cache -secret
+-secret encrypts the link and lets in only a host that has this worker's
+secret. The first time, the worker prints a line that ends with the secret.
+Copy that line now: later starts print it without the secret.
 
 On the computer you sit at (the host), with a model file in .gguf format:
   llmpool init path/to/model.gguf
+Paste each worker's line between the [ ] of "workers" in llmpool.json, then:
   llmpool start
 EOF
 }

@@ -1,0 +1,103 @@
+package main
+
+import (
+	"bytes"
+	"encoding/binary"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// writeGGUF writes a GGUF file at path with the given text and whole-number
+// metadata, and one tensor per entry of sizes, named by its key, its data
+// following the table at llama.cpp's default 32-byte alignment.
+func writeGGUF(t *testing.T, path string, text map[string]string, nums map[string]uint32, tensors []string, sizes []int) {
+	t.Helper()
+	var b bytes.Buffer
+	le := func(v any) { binary.Write(&b, binary.LittleEndian, v) }
+	str := func(s string) { le(uint64(len(s))); b.WriteString(s) }
+
+	b.WriteString("GGUF")
+	le(uint32(3))
+	le(uint64(len(tensors)))
+	le(uint64(len(text) + len(nums)))
+	for k, v := range text {
+		str(k)
+		le(uint32(ggufString))
+		str(v)
+	}
+	for k, v := range nums {
+		str(k)
+		le(uint32(4))
+		le(v)
+	}
+	offset := uint64(0)
+	for i, name := range tensors {
+		str(name)
+		le(uint32(1))            // dimensions
+		le(uint64(sizes[i] / 4)) // elements
+		le(uint32(0))            // F32
+		le(offset)               // from the start of the data
+		offset += uint64(sizes[i]+31) / 32 * 32
+	}
+	b.Write(make([]byte, (32-b.Len()%32)%32))
+	for i := range tensors {
+		b.Write(make([]byte, (sizes[i]+31)/32*32))
+	}
+	if err := os.WriteFile(path, b.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestMetaString(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "m.gguf")
+	writeGGUF(t, path, map[string]string{"general.architecture": "qwen3", "general.basename": "Qwen3.8"},
+		map[string]uint32{"qwen3.block_count": 4}, nil, nil)
+	if s, ok, err := metaString(path, "general.basename"); err != nil || !ok || s != "Qwen3.8" {
+		t.Errorf("basename = %q, %v, %v; want Qwen3.8", s, ok, err)
+	}
+	// A whole number is not text.
+	if _, ok, err := metaString(path, ".block_count"); err != nil || ok {
+		t.Errorf("block_count as text: ok = %v, err = %v; want false, nil", ok, err)
+	}
+	if n, err := blockCount(path); err != nil || n != 4 {
+		t.Errorf("blockCount = %d, %v; want 4 after the text keys", n, err)
+	}
+	os.WriteFile(path, []byte("not a model"), 0o644)
+	if _, _, err := metaString(path, "general.basename"); err == nil {
+		t.Error("want an error for a file that is not GGUF")
+	}
+}
+
+func TestSmallerSibling(t *testing.T) {
+	dir := t.TempDir()
+	model := func(name, base string, blocks uint32, size int) string {
+		path := filepath.Join(dir, name)
+		writeGGUF(t, path, map[string]string{"general.architecture": "qwen3", "general.basename": base},
+			map[string]uint32{"qwen3.block_count": blocks}, []string{"blk.0.w"}, []int{size})
+		return path
+	}
+	q4 := model("Qwen-Q4_0.gguf", "Qwen3.8", 64, 4096)
+	if name, ok := smallerSibling(q4); ok {
+		t.Errorf("alone in its folder: got %q", name)
+	}
+	model("Qwen-Q8_0.gguf", "Qwen3.8", 64, 8192) // larger
+	model("Other-Q2.gguf", "Llama", 64, 1024)    // another model
+	model("Draft-Q2.gguf", "Qwen3.8", 2, 1024)   // another layer count
+	model("Qwen-Q2_K.gguf", "Qwen3.8", 64, 1024) // smaller
+	model("Qwen-Q3_K.gguf", "Qwen3.8", 64, 2048) // smaller, and closer to the model
+	if name, ok := smallerSibling(q4); !ok || name != "Qwen-Q3_K.gguf" {
+		t.Errorf("smallerSibling = %q, %v; want Qwen-Q3_K.gguf", name, ok)
+	}
+	// From the smallest file there is nothing smaller.
+	if name, ok := smallerSibling(filepath.Join(dir, "Qwen-Q2_K.gguf")); ok {
+		t.Errorf("from the smallest: got %q", name)
+	}
+	// The first part of a split file holds only some of the model.
+	part := filepath.Join(dir, "Qwen-Q4_0-00001-of-00002.gguf")
+	writeGGUF(t, part, map[string]string{"general.architecture": "qwen3", "general.basename": "Qwen3.8"},
+		map[string]uint32{"qwen3.block_count": 64, "split.count": 2}, []string{"blk.0.w"}, []int{3000})
+	if name, _ := smallerSibling(q4); name != "Qwen-Q3_K.gguf" {
+		t.Errorf("with a split part beside it: got %q; want Qwen-Q3_K.gguf", name)
+	}
+}

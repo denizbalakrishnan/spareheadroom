@@ -29,44 +29,104 @@ func blockCount(path string) (int, error) {
 // whose key ends in suffix, and whether there was one. Only the metadata at
 // the start of the file is read, not the weights.
 func metaUint(path, suffix string) (uint64, bool, error) {
+	var n uint64
+	found := false
+	err := eachMeta(path, func(r *bufio.Reader, key string, typ uint32) (bool, error) {
+		size, ok := ggufScalarSize[typ]
+		if !ok || !strings.HasSuffix(key, suffix) {
+			return false, nil
+		}
+		var err error
+		n, err = readUint(r, size)
+		found = err == nil
+		return true, err
+	})
+	return n, found, err
+}
+
+// metaString is metaUint for a text value.
+func metaString(path, suffix string) (string, bool, error) {
+	var s string
+	found := false
+	err := eachMeta(path, func(r *bufio.Reader, key string, typ uint32) (bool, error) {
+		if typ != ggufString || !strings.HasSuffix(key, suffix) {
+			return false, nil
+		}
+		var err error
+		s, err = readString(r)
+		found = err == nil
+		return true, err
+	})
+	return s, found, err
+}
+
+type ggufHead struct {
+	Magic   [4]byte
+	Version uint32
+	Tensors uint64
+	KVs     uint64
+}
+
+// openGGUF opens a GGUF model file and reads its header.
+func openGGUF(path string) (*os.File, *bufio.Reader, ggufHead, error) {
+	var head ggufHead
 	f, err := os.Open(path)
 	if err != nil {
-		return 0, false, err
+		return nil, nil, head, err
+	}
+	r := bufio.NewReaderSize(f, 1<<20)
+	if err := binary.Read(r, binary.LittleEndian, &head); err != nil || string(head.Magic[:]) != "GGUF" {
+		f.Close()
+		return nil, nil, head, fmt.Errorf("%s is not a GGUF model file", path)
+	}
+	return f, r, head, nil
+}
+
+// eachMeta calls fn for each metadata key in a GGUF model file, with r at its
+// value. fn either reads the value and returns true, which ends the walk, or
+// reads nothing and returns false, and the value is skipped.
+func eachMeta(path string, fn func(r *bufio.Reader, key string, typ uint32) (bool, error)) error {
+	f, r, head, err := openGGUF(path)
+	if err != nil {
+		return err
 	}
 	defer f.Close()
-	r := bufio.NewReaderSize(f, 1<<20)
+	return walkMeta(r, head.KVs, fn)
+}
 
-	var head struct {
-		Magic   [4]byte
-		Version uint32
-		Tensors uint64
-		KVs     uint64
-	}
-	if err := binary.Read(r, binary.LittleEndian, &head); err != nil || string(head.Magic[:]) != "GGUF" {
-		return 0, false, fmt.Errorf("%s is not a GGUF model file", path)
-	}
-	for i := uint64(0); i < head.KVs; i++ {
-		keyLen, err := readUint(r, 8)
+func walkMeta(r *bufio.Reader, kvs uint64, fn func(r *bufio.Reader, key string, typ uint32) (bool, error)) error {
+	for i := uint64(0); i < kvs; i++ {
+		key, err := readString(r)
 		if err != nil {
-			return 0, false, err
-		}
-		key := make([]byte, keyLen)
-		if _, err := io.ReadFull(r, key); err != nil {
-			return 0, false, err
+			return err
 		}
 		typ, err := readUint(r, 4)
 		if err != nil {
-			return 0, false, err
+			return err
 		}
-		if size, ok := ggufScalarSize[uint32(typ)]; ok && strings.HasSuffix(string(key), suffix) {
-			n, err := readUint(r, size)
-			return n, err == nil, err
+		if done, err := fn(r, key, uint32(typ)); done || err != nil {
+			return err
 		}
 		if err := skipGGUFValue(r, uint32(typ)); err != nil {
-			return 0, false, err
+			return err
 		}
 	}
-	return 0, false, nil
+	return nil
+}
+
+// readString reads a GGUF string. A length no real key or name comes near
+// means the file is damaged, and is refused before it is allocated.
+func readString(r io.Reader) (string, error) {
+	n, err := readUint(r, 8)
+	if err != nil {
+		return "", err
+	}
+	if n > 1<<20 {
+		return "", fmt.Errorf("a GGUF string of %d bytes: the file is damaged", n)
+	}
+	b := make([]byte, n)
+	_, err = io.ReadFull(r, b)
+	return string(b), err
 }
 
 func readUint(r io.Reader, size int) (uint64, error) {

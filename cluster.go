@@ -348,6 +348,9 @@ func printPlan(cfg *Config, devs []Device, p Plan) {
 		// The advice takes every layer as the same size, which a mixture-of-experts model is not.
 		if info, err := os.Stat(cfg.Model); err == nil && p.CPUExperts == 0 {
 			fmt.Println("  " + spillAdvice(info.Size(), n, p.Total))
+			if name, ok := smallerSibling(cfg.Model); ok {
+				fmt.Printf("  Faster choice: %s, in the same folder, is a smaller, more compressed copy of this model. It is likely to fit with fewer or no layers on the processor, and its answers can differ slightly. llmpool uses \"model\" in llmpool.json until you change it.\n", name)
+			}
 		}
 	}
 	if p.CPUExperts > 0 {
@@ -366,6 +369,46 @@ func printPlan(cfg *Config, devs []Device, p Plan) {
 func spillAdvice(fileBytes int64, hostLayers, total int) string {
 	gb := float64(fileBytes) * float64(hostLayers) / float64(total) / 1e9
 	return fmt.Sprintf("About %.1f GB of the model fits on no device. A model file about that much smaller would leave nothing on the processor, and a smaller \"ctx\" makes some room too. `llmpool plan` shows the result of either without loading the model.", gb)
+}
+
+// smallerSibling names another file in the model's folder that its metadata
+// shows to be the same model, in less space: same architecture, layer count
+// and name. Of several it names the largest, the least changed from the model.
+// The first part of a split file is not a whole model and is passed over.
+func smallerSibling(path string) (string, bool) {
+	id := func(p string) (string, bool) {
+		if parts, _, _ := metaUint(p, "split.count"); parts > 1 {
+			return "", false
+		}
+		arch, _, err := metaString(p, "general.architecture")
+		name, ok, _ := metaString(p, "general.basename")
+		if !ok {
+			name, ok, _ = metaString(p, "general.name")
+		}
+		blocks, berr := blockCount(p)
+		if err != nil || berr != nil || !ok || name == "" {
+			return "", false
+		}
+		return fmt.Sprintf("%s\x00%d\x00%s", arch, blocks, name), true
+	}
+	self, err := os.Stat(path)
+	want, ok := id(path)
+	if err != nil || !ok {
+		return "", false
+	}
+	entries, _ := os.ReadDir(filepath.Dir(path))
+	best, bestSize := "", int64(0)
+	for _, e := range entries {
+		info, err := e.Info()
+		if err != nil || !info.Mode().IsRegular() || !strings.EqualFold(filepath.Ext(e.Name()), ".gguf") ||
+			info.Size() >= self.Size() || info.Size() <= bestSize {
+			continue
+		}
+		if got, ok := id(filepath.Join(filepath.Dir(path), e.Name())); ok && got == want {
+			best, bestSize = e.Name(), info.Size()
+		}
+	}
+	return best, best != ""
 }
 
 // moeAdvice is for a mixture-of-experts model spread over workers. Such a model

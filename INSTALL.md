@@ -46,7 +46,7 @@ These commands need a public release that carries the same scripts, listed in it
    - Windows: adds the folder to the end of your user PATH (your account only, not the whole computer). The PowerShell window that ran the command can use `llmpool` at once; other windows need to be opened again.
    - Mac and Linux: adds one line, ending in `# added by the llmpool installer`, to your shell's startup file: `~/.zshrc` for zsh (the Mac default), `~/.bash_profile` for bash on a Mac, `~/.bashrc` for bash on Linux, `~/.config/fish/config.fish` for fish, otherwise `~/.profile`. Open a new terminal afterwards.
    It prints exactly what it changed.
-6. Runs `llmpool setup`, which downloads the llama.cpp build llmpool is tested with into llmpool's own folder and checks it against llama.cpp's published checksums. The download is 16 MB on a Mac and about 715 MB on a Windows PC with an NVIDIA graphics card; a Windows PC without one gets the smaller processor-only build. `llmpool setup` prints each file's size as it downloads.
+6. Runs `llmpool setup`, which downloads the llama.cpp build llmpool is tested with into llmpool's own folder and checks it against llama.cpp's published checksums. The download is 16 MB on a Mac and 714 MB on a Windows PC with an NVIDIA graphics card; a Windows PC without one gets the smaller processor-only build. `llmpool setup` prints each file's size as it downloads.
 7. Prints the next commands.
 
 It never asks for an administrator password or `sudo`, never asks a question, and is safe to run again.
@@ -164,7 +164,7 @@ You are helping a person install and start llmpool. Follow these steps in order.
 
    If Windows or macOS asks whether to allow the program on the network, that question is for the person to answer.
 6. **Get a model.** The host needs a model as a `.gguf` file, which is how models are shared on [Hugging Face](https://huggingface.co/models?library=gguf). Which model to use is the person's choice; help them find one and tell them its file size before they download it. For size, the README reports what was measured, and nothing more is known:
-   - The tested pool was a Windows PC with 16 GB of RAM and a 4 GB NVIDIA card plus a MacBook with 16 GB: a 16 GB file (Qwen3.8-27B at Q4) that neither could hold alone ran at 5.35 to 7.49 tokens per second pooled over the PC's 5 GHz Wi-Fi hotspot, from 2026-11-21 to 2026-12-01; 7.25 and 7.49 with the current settings.
+   - The tested pool was a Windows PC with 16 GB of RAM and a 4 GB NVIDIA card plus a MacBook with 16 GB: a 16.1 GB file (Qwen3.8-27B Q4_0) that neither could hold alone ran at 5.35 to 7.49 tokens per second pooled over the PC's 5 GHz Wi-Fi hotspot, from 2026-11-21 to 2026-12-01; 7.25 and 7.49 with the current settings.
    - A model that fits on one device is never spread across the network. Layers that fit on no graphics device run from the host's RAM, which is the slow part; a smaller file moves them onto faster devices.
    - On a Mac, llmpool leaves about 2 GB of memory free for the Mac itself.
    - `llmpool plan` shows how a model would be split, without loading it, and warns when layers fit on no device. Run it before `llmpool start`.

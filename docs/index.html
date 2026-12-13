@@ -314,7 +314,7 @@ OpenAI API
 █  7 on the host's graphics card
 <span class="mc">▒</span> 43 on the Mac's graphics memory
 ░ 16 on the host's processor</pre>
-<figcaption><b>Fig.&nbsp;2</b>&nbsp; Where the 66 layers went: Qwen3.8-27B at Q4, a 16 GB file, as <code>llmpool start</code> printed it on <span class="nb">2026-11-27</span>. Neither 16 GB machine can hold it alone.</figcaption>
+<figcaption><b>Fig.&nbsp;2</b>&nbsp; Where the 66 layers went: Qwen3.8-27B Q4_0, a 16.1 GB file, as <code>llmpool start</code> printed it on <span class="nb">2026-11-27</span>. Neither 16 GB machine can hold it alone.</figcaption>
 </figure>
 
 <h3>The parts in Fig. 1</h3>
@@ -391,7 +391,7 @@ WITH DRAFTING
 <li><p>Very little crosses per token: about 53 KB to the Mac and 23 KB back (<span class="nb">2026-11-19</span>).</p></li>
 <li><p>On 2.4 GHz Wi-Fi the delay to the Mac was 19 ms when idle, and while generating 36 ms (median) and 121 ms at the 90th percentile (<span class="nb">2026-11-19</span>).</p></li>
 <li><div class="r"><p>A faster 5 GHz link sped up reading the prompt but not generating. There, the Mac's memory was the limit.</p><div class="ns"><p class="n"><span aria-hidden="true"># </span>if the Mac runs short of memory it starts swapping, and the whole pool slows.</p></div></div></li>
-<li><p>The model itself crosses only when it loads: 25 minutes for the Mac's 10 GB share over slow Wi-Fi, under a minute later with <code>-cache</code>.</p></li>
+<li><p>The model itself crosses only when it loads: 25 min 25 s for the Mac's 10 GB share over 2.4 GHz Wi-Fi (<span class="nb">2026-11-19</span>), under a minute later with <code>-cache</code>.</p></li>
 <li><div class="r"><p>A model that reads little per token can lose: a mixture-of-experts model made 10.54 tokens per second pooled and 16.68 on my PC alone (<span class="nb">2026-11-30</span>).</p><div class="ns"><p class="n"><span aria-hidden="true"># </span>mixture of experts: see GLOSSARY.</p></div></div></li>
 </ul>
 
@@ -410,7 +410,7 @@ WITH DRAFTING
 <p><b class="acc">CAUTION</b>&nbsp; A worker started without <code>-secret</code> or <code>-allow</code> runs llama.cpp's <code>rpc-server</code> with no password and no encryption, open to anything that can reach its port. Run it like that only on a network you trust completely.</p>
 
 <div class="r"><dl class="m"><dt>llmpool setup <span class="where">&nbsp; every machine, once</span></dt><dd>Downloads the llama.cpp build llmpool is tested with, for this machine: CUDA if it finds an NVIDIA card, Metal on a Mac, otherwise the processor-only build.
-<dl class="k"><dt>network</dt><dd>llama.cpp build b12774 from llama.cpp's GitHub releases, each file checked against its published checksum. 16 MB on a Mac, about 715 MB for a Windows PC with an NVIDIA card. It prints each file's size as it downloads.</dd>
+<dl class="k"><dt>network</dt><dd>llama.cpp build b12774 from llama.cpp's GitHub releases, each file checked against its published checksum. 16 MB on a Mac, 714 MB for a Windows PC with an NVIDIA card. It prints each file's size as it downloads.</dd>
 <dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
 <dt>writes</dt><dd><code>llama</code>, unpacked inside llmpool's folder</dd>
 <dt>options</dt><dd><a href="#o-backend">-backend</a>, <a href="#o-force">-force</a></dd></dl></dd></dl>
@@ -451,7 +451,7 @@ WITH DRAFTING
 <dt>listens</dt><dd><code>127.0.0.1:9931</code> by default, which only this computer can reach.</dd>
 <dt>writes</dt><dd><code>state.json</code>, which records everything it started, <code>host.log</code> and a log per link, in llmpool's folder.</dd>
 <dt>options</dt><dd><a href="#o-config">-config</a></dd></dl></dd></dl>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>the first load took 25 minutes for 10 GB over Wi-Fi in the tests; -cache speeds up later ones.</p></div></div>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>the first load took 25 min 25 s for 10 GB over 2.4 GHz Wi-Fi in the tests; -cache speeds up later ones.</p></div></div>
 
 <div class="r"><dl class="m"><dt>llmpool status <span class="where">&nbsp; host</span></dt><dd>Shows what is running and how much memory it holds. It reads <code>state.json</code> and changes nothing.
 <dl class="k"><dt>network</dt><dd>Asks the running server whether it is ready.</dd>
@@ -489,7 +489,7 @@ WITH DRAFTING
 <h3>worker</h3>
 <div class="r"><dl class="m"><dt id="o-listen">-listen ADDRESS:PORT</dt><dd>Where the worker accepts the host's connection. <code>0.0.0.0:50052</code> listens on every network this machine is on. The default, <code>127.0.0.1:50052</code>, accepts this machine only.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>0.0.0.0 opens the port to your whole network. Outside one you trust, add -secret or -allow.</p></div></div>
-<div class="r"><dl class="m"><dt id="o-cache">-cache</dt><dd>Keeps the share of the model this worker receives on its own disk, in llama.cpp's cache folder. Later loads read it from there and took under a minute, against 25 minutes for the first.</dd></dl>
+<div class="r"><dl class="m"><dt id="o-cache">-cache</dt><dd>Keeps the share of the model this worker receives on its own disk, in llama.cpp's cache folder. Later loads read it from there and took under a minute, against 25 min 25 s for the first.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>uses disk space about the size of the share: 10 GB for the Mac in the tests.</p></div></div>
 <div class="r"><dl class="m"><dt id="o-secret">-secret</dt><dd>Encrypts the link and admits only a host that knows this worker's secret. It makes a 32-character secret the first time, keeps it in <code>worker-secret</code> in llmpool's folder, and prints the line for the host with the secret in it. Later starts print that line without the secret. llmpool puts TLS 1.3 at both ends, and takes at most 32 encrypted handshakes at once, 2 from any one address; further connections are closed straight away.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>the secret never crosses the network, so init can't add this worker: paste its line.</p><p class="n"><span aria-hidden="true"># </span>it cost no measurable speed in the tests.</p></div></div>
@@ -604,7 +604,7 @@ WITH DRAFTING
 <p>On the Mac, in Terminal:</p>
 <div class="cmd"><pre><span class="pr">% </span><code>curl -fsSL https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.sh | sh</code></pre><button type="button" class="copy" data-copy="curl -fsSL https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.sh | sh" aria-label="Copy the command: curl -fsSL https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.sh | sh">[copy]</button></div>
 <div class="r">
-<p>Each one downloads llmpool from the project's <a href="https://github.com/denizbalakrishnan/llmpool/releases">releases page</a>, checks it against the published checksum, and puts it in a folder for your account only: <code>%LOCALAPPDATA%\llmpool\bin</code> on the PC, <code>~/.local/bin</code> on the Mac. It adds that folder to your PATH. Then it runs <code>llmpool setup</code>, which fetches llama.cpp: about 715 MB on the PC with an NVIDIA card, 16 MB on the Mac. Nothing starts yet. Open a new terminal afterwards.</p>
+<p>Each one downloads llmpool from the project's <a href="https://github.com/denizbalakrishnan/llmpool/releases">releases page</a>, checks it against the published checksum, and puts it in a folder for your account only: <code>%LOCALAPPDATA%\llmpool\bin</code> on the PC, <code>~/.local/bin</code> on the Mac. It adds that folder to your PATH. Then it runs <code>llmpool setup</code>, which fetches llama.cpp: 714 MB on the PC with an NVIDIA card, 16 MB on the Mac. Nothing starts yet. Open a new terminal afterwards.</p>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>v0.1.0 carries no installers. Until one does, <a href="https://github.com/denizbalakrishnan/llmpool/blob/main/INSTALL.md">INSTALL.md</a> has the steps by hand.</p><p class="n"><span aria-hidden="true"># </span>it's also where to read the scripts first.</p></div>
 </div>
 
@@ -749,7 +749,7 @@ tokens per second</pre>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>per trip, code: 441 ms before, 346 ms now. Story: 465 and 359 ms.</p><p class="n"><span aria-hidden="true"># </span>code ranged 8.01 to 8.20 before, 10.18 to 10.64 now.</p><p class="n"><span aria-hidden="true"># </span>story ranged 3.80 to 4.44 before, 5.28 to 5.61 now.</p></div>
 </div>
 
-<p>The catch: with the current settings a 1,030-token prompt was read at 31.0 and 30.9 tokens per second, against 36.8 and 37.7 before. Drafting itself took the pool from 3.6 to 5.6 tokens per second in a seeded test on <span class="nb">2026-11-21</span>.</p>
+<p>The catch: with the current settings a 1,030-token prompt was read at 31.0 and 30.9 tokens per second, against 36.8 and 37.7 before. Drafting itself took the pool from 3.64 and 3.72 to 5.60 tokens per second in a seeded test on <span class="nb">2026-11-20</span> and 21.</p>
 
 <p>Is llmpool faster than llama.cpp itself? On <span class="nb">2026-12-12</span> I raced them with the Q4_0 file: 3 loads of llmpool, 3 by hand and 2 of stock llama.cpp, one session, one pair. llmpool's defaults tied with the same llama.cpp arguments typed by hand while generating, and took 10 to 18 s longer to start. Against stock llama.cpp RPC at the same layer split, llmpool's settings were 1.63 to 1.85 times faster on the <code>llmpool bench</code> prompt, 2.4 to 2.7 times on code and 12 to 33% on prose; stock read a 1,030-token prompt 38% faster by medians. My reading, not measured: what llmpool brings is the choice of settings, which you could type yourself once you know them.</p>
 
@@ -793,7 +793,7 @@ tokens per second</pre>
 <li><p>Some newer behaviour is covered by unit tests only, and I haven't run it on my two machines yet: <code>init</code> asking before it adds a worker, <code>-yes</code> and the names it skips, two workers with one name refused, <code>-show-secret</code> and the secret printed once, <code>llmpool.json</code> written with mode 0600, and the limits on handshakes at once.</p></li>
 <li><p>I've tested one way round: a Windows host with an NVIDIA card, and an Apple Silicon Mac as the worker. llmpool with a Mac as the host, and more than two machines, are untested. I did try llama.cpp by hand with the Mac as host (<span class="nb">2026-12-12</span>): on the 16.1 GB file it was slower, so the PC stays the host.</p></li>
 <li><p>Layers left on the host's processor are the slow part. <code>llmpool plan</code> warns when there are any; a smaller model file moves them.</p></li>
-<li><p>The first load is slow. The host sends each worker its share of the model: 25 minutes for 10 GB over slow Wi-Fi. With <code>-cache</code>, later loads took under a minute.</p></li>
+<li><p>The first load is slow. The host sends each worker its share of the model: 25 min 25 s for 10 GB over 2.4 GHz Wi-Fi (<span class="nb">2026-11-19</span>). With <code>-cache</code>, later loads took under a minute.</p></li>
 <li><p>A worker that stops ends the pool. Start the worker again, then <code>llmpool stop</code> and <code>llmpool start</code>.</p></li>
 <li><p>A worker that sleeps isn't noticed. An idle pool didn't notice my Mac asleep for 6 min 41 s, and <code>llmpool status</code> kept saying it was ready (<span class="nb">2026-12-01</span>). I put the Mac to sleep mid-answer once (<span class="nb">2026-12-12</span>): the pool stalled for about 23 s while <code>llmpool status</code> still said ready, then ended with the answer lost, and the worker stayed stuck holding its share of the model until I stopped it by hand.</p></li>
 <li><p>Every machine needs the same llama.cpp build, b12774. <code>llmpool setup</code> takes care of that. A copy you installed by hand must match; <code>llmpool version</code> shows which build llmpool expects.</p></li>

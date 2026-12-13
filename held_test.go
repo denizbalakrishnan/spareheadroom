@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -502,7 +503,11 @@ func TestHeldAdvice(t *testing.T) {
 		}
 	}
 	noBareAbout(t, text)
-	if !strings.HasPrefix(text, "Programs holding graphics memory on this machine:") {
+	first := "Programs holding graphics memory on this machine:"
+	if runtime.GOOS == "darwin" { // a Mac has one memory, so the heading names no card
+		first = "Programs holding memory on this machine:"
+	}
+	if !strings.HasPrefix(text, first) {
 		t.Errorf("heldAdvice does not list this machine first:\n%s", text)
 	}
 	if strings.Contains(text, " on pc:") || strings.Contains(text, " on old:") || strings.Contains(text, " on same:") {

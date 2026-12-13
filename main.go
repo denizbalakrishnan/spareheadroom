@@ -42,7 +42,7 @@ On the machine you use (the host):
   llmpool stop                             stop everything this machine started
   llmpool status                           show what is running
   llmpool plan   [-config llmpool.json]    show how the model would be split, without loading it
-  llmpool bench  [-n 3] [-max-tokens 200] [-json]
+  llmpool bench  [-n 3] [-max-tokens 200] [-json] [-prompt relay|code|prose] [-seed N] [-no-think]
                                            measure the running pool
 
   llmpool version                          show this llmpool's version and the llama.cpp it needs and finds
@@ -113,7 +113,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 		runs := fs.Int("n", 3, "number of runs")
 		maxTokens := fs.Int("max-tokens", 200, "tokens to generate per run")
 		asJSON := fs.Bool("json", false, "print results as JSON")
-		do = func() error { return cmdBench(*runs, *maxTokens, *asJSON) }
+		prompt := fs.String("prompt", "", "built-in prompt: relay (the default), code or prose")
+		seed := fs.Int("seed", -1, "seed for run 1, each later run the next number, so a bench can be repeated (default: none)")
+		noThink := fs.Bool("no-think", false, "switch the model's thinking off for these requests")
+		do = func() error {
+			opt := benchOptions{Prompt: *prompt, NoThink: *noThink}
+			if *seed != -1 {
+				opt.Seed = seed
+			}
+			return cmdBench(*runs, *maxTokens, *asJSON, opt)
+		}
 	case "worker":
 		do = workerFlags(fs)
 	case "dedicate":

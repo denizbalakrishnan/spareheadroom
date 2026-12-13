@@ -158,7 +158,7 @@ A model is a stack of layers that run in order. The host keeps the layers that f
 | `llmpool plan` | Shows how the model would be split, without loading it. If part of the model fits on no device, it says how much, and names a smaller file of the same model in the same folder if there is one. |
 | `llmpool start` | Starts the pool and waits until it answers. If the plan gives the workers no layers, it runs the model on this machine without them. Ctrl+C while it waits stops everything it started. |
 | `llmpool status` | Shows what is running and how much memory it holds. |
-| `llmpool bench` | Measures tokens per second and the wait for the first token. |
+| `llmpool bench` | Measures tokens per second and the wait for the first token. With no options it sends the same request as before, so its figures compare with the dated ones. `-prompt code` or `-prompt prose` picks another built-in prompt, `-seed N` seeds run 1 with N and each later run with the next number, and `-no-think` switches the model's thinking off. When the server sends reasoning, each run also shows the wait for the first answer token and counts reasoning apart from the answer; when it reports drafting, how many drafted tokens were accepted. The first run is labelled, since right after a load it starts cold; it stays in the median. |
 | `llmpool stop` | Stops everything this machine started. |
 
 ![For each command: what crosses the network, which programs start, which ports open and which files are written](docs/img/commands.svg)
@@ -248,7 +248,7 @@ Early. As of 2026-11-30:
 | | The list of programs holding graphics memory, under `plan` and at worker start, and `-close`: covered by unit tests only, not run between the two test machines |
 | | `dedicate`: covered by unit tests only. A worker started this way has never been run on any system, so whether it can use the graphics card is not known |
 
-Newer than those pair tests, and covered by unit tests only: `init` asking before it adds a worker, `-yes` and the names it skips, two workers with one name refused, the address taken from where an answer came from, `-show-secret` and the secret printed once, `llmpool.json` written with mode 0600, the limits on handshakes at once on a worker with `-secret`, `plan` naming a smaller file of the same model, `start` leaving out workers the plan gives no layers, Ctrl+C during `start`, and layer sizes read from the model file for the advice under `plan`. None has been run on the two machines.
+Newer than those pair tests, and covered by unit tests only: `init` asking before it adds a worker, `-yes` and the names it skips, two workers with one name refused, the address taken from where an answer came from, `-show-secret` and the secret printed once, `llmpool.json` written with mode 0600, the limits on handshakes at once on a worker with `-secret`, `plan` naming a smaller file of the same model, `start` leaving out workers the plan gives no layers, Ctrl+C during `start`, layer sizes read from the model file for the advice under `plan`, and `bench`'s `-prompt`, `-seed` and `-no-think` with its reasoning, drafting and first-run lines. None has been run on the two machines.
 
 ## Limits
 

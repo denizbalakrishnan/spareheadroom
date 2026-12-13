@@ -481,6 +481,24 @@ A same-session control at 7 / 43 / 16 was tried twice, 2 minutes apart, and both
 
 Not tested: `llmpool start` on a Mac (still untested), the PC's worker with other thread counts than 12, other device orders, a cache on the PC's worker (`-c`), and a second load of anything.
 
+**Larger contexts, and a first tool call** (2026-12-13). The pair over the hotspot, llama.cpp b12774, llmpool c318531 with a plain config in which only `"ctx"` changed, the 16.1 GB Q4_0 file, the Mac on mains with 78 to 82% of its memory free before each load. Another program was open on the PC throughout; the card had 0.9 GB in use before each load, and the PC 5.4 to 9.0 GB of memory available. The requests are those of the race above. One load per row.
+
+Before these loads the link was checked again, an hour after the two failed loads above: a 200 MB transfer from the Mac ran at 47.5 MB/s, where 51 is usual, while pings on the idle link were still slow (median 39 to 48 ms). All three loads below were ready in under a minute. So slow pings on an idle link do not by themselves show a bad link, and what made those two loads fail is still not known.
+
+| Context | Split | Bench, tok/s | Code, tok/s | Code, ms per trip | Prose, tok/s | First token | 1,030-token prompt, tok/s | Start to ready | Mac's memory free, loaded | PC's llama-server |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 8,192 | 7 / 48 / 11 | 7.45 (6.75 to 8.61) | 10.46 (10.14 to 10.77) | 345.8 (342.1 to 357.0) | 5.86 (5.80 to 5.88) | 4.87 s | 39.01, 39.47 | 59.3 s | 12 to 14% | 7.3 GB |
+| 16,384 | 6 / 45 / 15 | 6.18 (6.11 to 7.04) | 8.53 (8.23 to 8.62) | 419.6 (409.4 to 439.8) | 4.66 (4.56 to 4.93) | 5.68 s | 33.38, 33.76 | 54.0 s | 14% | 8.1 GB |
+| 32,768 | 6 / 39 / 21 | 6.09 (5.27 to 6.43) | 8.45 (8.12 to 8.91) | 428.0 (406.2 to 445.8) | 5.31 (4.56 to 5.58) | 6.95 s | 25.61, 26.85 | 50.8 s | 16 to 17% | 9.8 GB |
+
+Split is layers on the PC's card / on the Mac / on the PC's processor, as `llmpool start` chose it.
+
+What a larger context cost here: room for it is taken from the devices, so layers move to the PC's processor. At 16,384, four layers moved (one from the card, three from the Mac) and code was 18% slower, prose 20%, the bench prompt 17%, the long prompt read 14% slower and the first token 0.8 s later. At 32,768, six more left the Mac. Generating was no slower than at 16,384 (the ranges overlap), but the long prompt was read 33% slower than at 8,192 and the first token came 2.1 s later, and the PC was left with 0.8 to 2.4 GB of memory available.
+
+Not measured: a context that is actually filled. Every prompt here was under 1,100 tokens, so this is the cost of reserving the room, not of using it. By arithmetic only: at the 26 to 39 tok/s at which these loads read a prompt, a 10,000-token prompt would take about 4 to 6.5 minutes to read the first time.
+
+*A tool call*, on the 32,768 pool. One function, `get_weather(city)`, and a question about the weather in one city, with the instruction to use the tool. Through `/v1/chat/completions`, thinking off: a structured call came back, `finish_reason` `tool_calls` with `get_weather` and the city as its one argument, in 17.8 s (284 prompt tokens read at 24.5 tok/s, 26 generated at 9.07 tok/s). With the tool's result sent back, a one-sentence answer that gave the temperature and the conditions from that result took 4.5 s. Through `/v1/messages`, the Anthropic-style route, thinking on: a `tool_use` block with the same input and `stop_reason` `tool_use`, in 23.1 s for 320 input tokens. Without a tool, `/v1/messages` and `/v1/responses` each answered in their own format but spent all 64 tokens the test allowed on thinking, so no final text came back; that is the test's budget, not the route. One request each. No agent program was connected to the pool, so agent jobs stay untested.
+
 **Mac alone, graphics memory + RAM, on battery** (2026-11-19). MacBook Pro, Apple M5, 16 GB, macOS 26.6.2, Low Power Mode off, battery 61% falling to 40%. Driven from the PC over SSH. Split chosen by llama.cpp's fitter: 43 layers on Metal, 23 in RAM. Metal reported 12.1 GB free before loading.
 
 The server's own timers gave 0.08, 0.07 and 0.07 tok/s (80 tokens in 974 s, 1,144 s and 1,155 s). The three runs took 3,401 s in total.

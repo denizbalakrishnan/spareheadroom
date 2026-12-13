@@ -231,7 +231,7 @@ Early. As of 2026-11-30:
 
 | Works and is tested | Not tested yet |
 |---|---|
-| Windows host with an NVIDIA card | A Mac as the host with other machines as workers |
+| Windows host with an NVIDIA card | `llmpool start` on a Mac with other machines as workers (llama.cpp by hand that way round was slower on the 16.1 GB file, 2026-12-12) |
 | Apple Silicon Mac as a worker (macOS 26), over Wi-Fi | More than two machines |
 | Apple Silicon Mac on its own | Linux |
 | A worker on the same PC | A wired link between machines |

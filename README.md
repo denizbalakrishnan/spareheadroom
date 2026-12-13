@@ -151,7 +151,7 @@ A model is a stack of layers that run in order. The host keeps the layers that f
 | Command | What it does |
 |---|---|
 | `llmpool setup` | Downloads llama.cpp for this machine. `-backend cuda`, `vulkan` or `cpu` overrides the choice; `-force` replaces an install. |
-| `llmpool worker` | Lends this machine to a host. `-secret` encrypts the link and admits only a host with the worker's secret; the secret is printed only when it is first made, and `-show-secret` prints it again. `-allow ADDRESS` refuses every machine but that one. Stop it with Ctrl+C. |
+| `llmpool worker` | Lends this machine to a host. `-secret` encrypts the link and admits only a host with the worker's secret; the secret is printed only when it is first made, and `-show-secret` prints it again. `-allow ADDRESS` refuses every machine but that one; that machine can also ask which programs hold the worker's graphics memory, and no other machine gets an answer. At start the worker lists those programs. `-close "editor,game"` first asks every window of the programs named to close, forces none, and reports any that stay running and how much memory was freed. Stop it with Ctrl+C. |
 | `llmpool init MODEL.gguf` | Writes a starting `llmpool.json` for that model. It lists the machines that answered on the network and asks about each one (default no); with no terminal to ask on, it adds none. `-yes` adds them all, trusting every answer, but skips a name that answered from more than one address. A worker with a secret, or an answer naming an address other than the one it came from, is listed but never added: paste its worker's line. |
 | `llmpool find` | Lists the workers on the network, as lines for `llmpool.json`, each with the address its answer came from. Any machine can answer under any name: add a line only if its address is one of your machines. |
 | `llmpool plan` | Shows how the model would be split, without loading it. If part of the model fits on no device, it says how much. |
@@ -244,6 +244,7 @@ Early. As of 2026-11-30:
 | Two conversations taking turns on the pool, and one five-turn conversation past 2,000 tokens | |
 | A mixture-of-experts model on a Windows host alone, its experts in RAM, and on the pool (slower there) | |
 | A worker that stops mid-answer: `status` and `bench` say so, and `stop` then `start` recover | |
+| | The list of programs holding graphics memory, under `plan` and at worker start, and `-close`: covered by unit tests only, not run between the two test machines |
 
 Newer than those pair tests, and covered by unit tests only: `init` asking before it adds a worker, `-yes` and the names it skips, two workers with one name refused, the address taken from where an answer came from, `-show-secret` and the secret printed once, `llmpool.json` written with mode 0600, and the limits on handshakes at once on a worker with `-secret`. None has been run on the two machines.
 

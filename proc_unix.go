@@ -37,6 +37,35 @@ func procInfo(pid int) (name string, rssKB int, ok bool) {
 	return strings.Join(fields[1:], " "), rssKB, true
 }
 
+// listPrograms names every program running on this machine, as machineHeld
+// names them, or nothing if ps cannot be run.
+func listPrograms() []string {
+	out, err := exec.Command("ps", "-axo", "comm=").Output()
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for _, line := range strings.Split(string(out), "\n") {
+		if name := macProgram(strings.TrimSpace(line)); name != "" {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
+// requestClose asks an application to quit, as its own Quit menu item does.
+// The application may ask about unsaved work, or stay.
+func requestClose(name string) error {
+	if runtime.GOOS != "darwin" {
+		return fmt.Errorf("llmpool cannot ask a program to close on %s", runtime.GOOS)
+	}
+	if err := closeRefused(name, true); err != nil {
+		return err
+	}
+	argv := closeCommand(name)
+	return exec.Command(argv[0], argv[1:]...).Run()
+}
+
 // keepAwake asks the system not to sleep until this process ends. It changes
 // no setting: the helper it starts holds the request and ends with this process.
 func keepAwake() error {

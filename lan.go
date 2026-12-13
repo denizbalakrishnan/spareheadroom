@@ -70,9 +70,10 @@ func (l *handshakeLimit) shouldLog(now time.Time) bool {
 	return true
 }
 
-// answerProbes replies to "who is there" with this worker's config entry and
-// to "how much memory" with what mem reports, if it can tell.
-func answerProbes(conn net.PacketConn, entry string, allowed []net.IP, mem func() (Memory, bool)) {
+// answerProbes replies to "who is there" with this worker's config entry, to
+// "how much memory" with what mem reports and to "what holds it" with what
+// held reports, if they can tell. The last only to a host named in -allow.
+func answerProbes(conn net.PacketConn, entry string, allowed []net.IP, mem func() (Memory, bool), held func() ([]Held, bool)) {
 	buf := make([]byte, 64)
 	for {
 		n, from, err := conn.ReadFrom(buf)
@@ -90,6 +91,14 @@ func answerProbes(conn net.PacketConn, entry string, allowed []net.IP, mem func(
 		case memProbe:
 			if m, ok := mem(); ok {
 				reply, _ := json.Marshal(m)
+				conn.WriteTo(reply, from)
+			}
+		case heldProbe:
+			if !answersHeld(allowed, from) {
+				continue
+			}
+			if h, ok := held(); ok {
+				reply, _ := json.Marshal(h)
 				conn.WriteTo(reply, from)
 			}
 		}

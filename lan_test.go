@@ -19,13 +19,13 @@ func TestFindWorkers(t *testing.T) {
 		return conn
 	}
 	mac, other, locked, rogue := listen(), listen(), listen(), listen()
-	go answerProbes(mac, workerEntry("mac", "0.0.0.0:50052", []string{"MTL0"}, "", false), nil, localMemory)
+	go answerProbes(mac, workerEntry("mac", "0.0.0.0:50052", []string{"MTL0"}, "", false), nil, localMemory, noHeld)
 	// An answer is data from the network. It must not be able to mark itself
 	// as a worker the host starts on its own machine.
-	go answerProbes(other, `{"name":"pc","addr":"10.0.0.7:50052","devices":["CUDA0"],"local":true,"threads":9}`, nil, localMemory)
+	go answerProbes(other, `{"name":"pc","addr":"10.0.0.7:50052","devices":["CUDA0"],"local":true,"threads":9}`, nil, localMemory, noHeld)
 	// Nor can it hand over a secret: it can only say that one is needed.
-	go answerProbes(locked, `{"name":"locked","addr":"127.0.0.1:50052","devices":["MTL0"],"locked":true,"secret":"00112233445566778899aabbccddeeff"}`, nil, localMemory)
-	go answerProbes(rogue, "{\"name\":\"x\\r\\u001b[2Kmac\",\"addr\":\"0.0.0.0:50052\",\"devices\":[\"MTL0\"]}", nil, localMemory)
+	go answerProbes(locked, `{"name":"locked","addr":"127.0.0.1:50052","devices":["MTL0"],"locked":true,"secret":"00112233445566778899aabbccddeeff"}`, nil, localMemory, noHeld)
+	go answerProbes(rogue, "{\"name\":\"x\\r\\u001b[2Kmac\",\"addr\":\"0.0.0.0:50052\",\"devices\":[\"MTL0\"]}", nil, localMemory, noHeld)
 
 	var dests []*net.UDPAddr
 	for _, c := range []*net.UDPConn{mac, mac, other, locked, rogue} {
@@ -120,7 +120,7 @@ func TestFindWorkersKeepsSameName(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { conn.Close() })
-		go answerProbes(conn, entry, nil, localMemory)
+		go answerProbes(conn, entry, nil, localMemory, noHeld)
 		answerers = append(answerers, conn.LocalAddr().(*net.UDPAddr))
 	}
 	asker, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})

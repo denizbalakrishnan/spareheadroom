@@ -15,6 +15,8 @@ func TestRun(t *testing.T) {
 		{[]string{"help"}, 0, "llmpool setup", ""},
 		{[]string{"--help"}, 0, "Each command shows its options with -h.", ""},
 		{[]string{"status", "-h"}, 0, "Usage of llmpool status", ""},
+		{[]string{"worker", "-h"}, 0, "none is forced. A program that does not close is reported and left running", ""},
+		{[]string{"help"}, 0, "a program that does not close is reported and left running", ""},
 		{nil, 2, "", "llmpool setup"},
 		{[]string{"nope"}, 2, "", `unknown command "nope"`},
 		{[]string{"bench", "-x"}, 2, "", "flag provided but not defined: -x"},

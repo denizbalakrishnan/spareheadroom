@@ -41,6 +41,30 @@ func procInfo(pid int) (name string, rssKB int, ok bool) {
 	return rec[0], rssKB, true
 }
 
+// listPrograms names every program running on this PC, or nothing if
+// tasklist cannot be run.
+func listPrograms() []string {
+	out, err := exec.Command("tasklist", "/FO", "CSV", "/NH").Output()
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for _, name := range parseTasklist(out) {
+		names = append(names, name)
+	}
+	return names
+}
+
+// requestClose sends every window of a program what a click on its X sends.
+// Without /F, taskkill ends nothing itself: the program may ask about unsaved
+// work, or stay. No shell reads the name.
+func requestClose(name string) error {
+	if err := closeRefused(name, false); err != nil {
+		return err
+	}
+	return exec.Command("taskkill", "/IM", trimExe(name)+".exe").Run()
+}
+
 // keepAwake asks Windows not to sleep while this process runs. It changes no
 // setting: the request belongs to the thread that makes it, so that thread is
 // kept for the life of the process.

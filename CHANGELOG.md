@@ -27,6 +27,8 @@ Each release's notes are the section below with its version. The release workflo
 - `llmpool start` says it is still loading during a long first load, and says how to turn drafting off when a load fails with it on.
 - `help`, `-h` and `version` work as expected; an unknown command or a stray argument is named instead of ignored.
 - `llmpool bench` refuses zero runs or zero tokens.
+- When layers are left on the host's processor, `llmpool plan` and `llmpool start` list the programs holding graphics memory on the host and on each worker that answers, each with up to how much closing it could free and up to how many layers that is worth. A worker lists them when it starts, and answers the question only to a host named in its `-allow`.
+- `llmpool worker -close NAMES` asks the programs named to close before the worker lends, forces none, and reports which closed, which are still running and how much graphics memory was freed.
 - The pool's state file is written in one step.
 
 ### Documentation

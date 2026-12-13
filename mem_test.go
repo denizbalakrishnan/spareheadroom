@@ -40,7 +40,7 @@ func TestMemoryProbe(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer conn.Close()
-	go answerProbes(conn, "{}", nil, func() (Memory, bool) { return Memory{AvailMiB: 9000, SwapMiB: 12}, true })
+	go answerProbes(conn, "{}", nil, func() (Memory, bool) { return Memory{AvailMiB: 9000, SwapMiB: 12}, true }, noHeld)
 
 	got, ok := askMemory(conn.LocalAddr().String(), time.Second)
 	if want := (Memory{AvailMiB: 9000, SwapMiB: 12}); !ok || got != want {

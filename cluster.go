@@ -484,6 +484,7 @@ func cmdStart(cfg *Config) error {
 		return err
 	}
 	printPlan(cfg, devs, plan)
+	printHeld(cfg, devs, plan)
 
 	args, drafting := startArgs(cfg, plan)
 	if drafting {
@@ -541,6 +542,7 @@ func cmdPlan(cfg *Config) error {
 		return err
 	}
 	printPlan(cfg, devs, plan)
+	printHeld(cfg, devs, plan)
 	return nil
 }
 
@@ -674,7 +676,7 @@ func logTailHas(path, text string) bool {
 }
 
 // cmdWorker runs rpc-server in the foreground on a helper machine. Ctrl+C stops it.
-func cmdWorker(llamaDir, listen, devices, allow string, threads int, cache, secret, showSecret, awake bool) error {
+func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, cache, secret, showSecret, awake bool) error {
 	host, port, err := net.SplitHostPort(listen)
 	if err != nil {
 		return fmt.Errorf("-listen: %w", err)
@@ -690,12 +692,22 @@ func cmdWorker(llamaDir, listen, devices, allow string, threads int, cache, secr
 	if err := checkLlama(llamaDir, "ggml-rpc-server", "pass -llama DIR"); err != nil {
 		return err
 	}
+	// Before anything is lent, so the host's plan counts what closing gives back.
+	if closing != "" {
+		closePrograms(os.Stdout, closing, runtime.GOOS)
+	}
+	if held, ok := localHeld(); ok {
+		for _, line := range workerHeld(held, runtime.GOOS == "darwin", closing == "") {
+			fmt.Println(line)
+		}
+	}
 	if devs := announce(llamaDir, listen, devices, allowed, hex.EncodeToString(key), show); devs != nil {
 		// A second worker on this machine finds the port taken and is simply
 		// not listed; the line it printed still works.
 		if conn, err := net.ListenPacket("udp4", fmt.Sprintf(":%d", discoveryPort)); err == nil {
+			held := &heldCache{read: localHeld, now: time.Now}
 			// The answer says that a secret is needed, never what it is.
-			go answerProbes(conn, workerEntry(hostName(), listen, devs, "", key != nil), allowed, localMemory)
+			go answerProbes(conn, workerEntry(hostName(), listen, devs, "", key != nil), allowed, localMemory, held.get)
 		}
 	}
 

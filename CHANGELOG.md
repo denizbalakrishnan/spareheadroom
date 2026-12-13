@@ -29,6 +29,7 @@ Each release's notes are the section below with its version. The release workflo
 - `llmpool bench` refuses zero runs or zero tokens.
 - When layers are left on the host's processor, `llmpool plan` and `llmpool start` list the programs holding graphics memory on the host and on each worker that answers, each with up to how much closing it could free and up to how many layers that is worth. A worker lists them when it starts, and answers the question only to a host named in its `-allow`.
 - `llmpool worker -close NAMES` asks the programs named to close before the worker lends, forces none, and reports which closed, which are still running and how much graphics memory was freed.
+- `llmpool dedicate`, with the worker's options, writes a definition that would start the worker when the machine starts, before anyone logs in, and prints the commands to install and remove it. It installs nothing itself. Whether a worker started this way can use the graphics card has not been tested.
 - The pool's state file is written in one step.
 
 ### Documentation

@@ -30,6 +30,8 @@ On each helper machine (a worker):
                                            -awake keeps the machine from sleeping while the worker runs;
                                            -close "editor,game" first asks every window of those programs to close and forces none;
                                            a program that does not close is reported and left running
+  llmpool dedicate [worker options]        write, but do not install, a definition that starts this worker when the machine
+                                           starts, before anyone logs in, and print the commands to install and remove it
 
 On the machine you use (the host):
   llmpool init   [-config llmpool.json] [-yes] MODEL.gguf
@@ -113,19 +115,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		asJSON := fs.Bool("json", false, "print results as JSON")
 		do = func() error { return cmdBench(*runs, *maxTokens, *asJSON) }
 	case "worker":
-		llamaDir := fs.String("llama", defaultLlamaDir(), "folder holding llama.cpp")
-		listen := fs.String("listen", "127.0.0.1:50052", "address the host will connect to")
-		devices := fs.String("devices", "", "devices to lend, fastest first (default: all GPUs, or the CPU if none)")
-		threads := fs.Int("threads", 0, "CPU threads for the CPU device (0 = llama.cpp default)")
-		cache := fs.Bool("cache", false, "keep received model data on disk so later loads skip the network")
-		allow := fs.String("allow", "", "accept connections only from these addresses, comma-separated (your host's)")
-		secret := fs.Bool("secret", false, "encrypt the link and accept only a host that has this worker's secret")
-		showSecret := fs.Bool("show-secret", false, "with -secret, print the line holding the secret again; it is printed by itself only when the secret is first made")
-		awake := fs.Bool("awake", false, "keep this machine from sleeping while the worker runs")
-		closing := fs.String("close", "", "programs to ask to close before lending, comma-separated, such as \"editor,game\". Every window of each program named is asked to close, as a click on its X asks; none is forced. A program that does not close is reported and left running")
-		do = func() error {
-			return cmdWorker(*llamaDir, *listen, *devices, *allow, *closing, *threads, *cache, *secret, *showSecret, *awake)
-		}
+		do = workerFlags(fs)
+	case "dedicate":
+		workerFlags(fs) // the dedicated worker takes the same options
+		do = func() error { return cmdDedicate(fs, stdout) }
 	case "tunnel": // started by `llmpool start` for each worker with a secret
 		listen := fs.String("listen", "", "local address llama.cpp connects to")
 		to := fs.String("to", "", "address of the worker")
@@ -161,6 +154,23 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// workerFlags defines the options of `llmpool worker` on fs and returns the command.
+func workerFlags(fs *flag.FlagSet) func() error {
+	llamaDir := fs.String("llama", defaultLlamaDir(), "folder holding llama.cpp")
+	listen := fs.String("listen", "127.0.0.1:50052", "address the host will connect to")
+	devices := fs.String("devices", "", "devices to lend, fastest first (default: all GPUs, or the CPU if none)")
+	threads := fs.Int("threads", 0, "CPU threads for the CPU device (0 = llama.cpp default)")
+	cache := fs.Bool("cache", false, "keep received model data on disk so later loads skip the network")
+	allow := fs.String("allow", "", "accept connections only from these addresses, comma-separated (your host's)")
+	secret := fs.Bool("secret", false, "encrypt the link and accept only a host that has this worker's secret")
+	showSecret := fs.Bool("show-secret", false, "with -secret, print the line holding the secret again; it is printed by itself only when the secret is first made")
+	awake := fs.Bool("awake", false, "keep this machine from sleeping while the worker runs")
+	closing := fs.String("close", "", "programs to ask to close before lending, comma-separated, such as \"editor,game\". Every window of each program named is asked to close, as a click on its X asks; none is forced. A program that does not close is reported and left running")
+	return func() error {
+		return cmdWorker(*llamaDir, *listen, *devices, *allow, *closing, *threads, *cache, *secret, *showSecret, *awake)
+	}
 }
 
 // strayArgs refuses words after a command that takes none, before anything

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -210,7 +211,7 @@ func recoverPool(base *Config, st *State, h int) error {
 	if err := st.respawn(h, nil, exe(cfg, "llama-server"), args...); err != nil {
 		return err
 	}
-	if err := waitHealthy(st.URL, st.Procs[h], nil); err != nil {
+	if err := waitHealthy(context.Background(), st.URL, st.Procs[h], nil); err != nil {
 		return err
 	}
 	say("pool back after %ds", int(time.Since(failed).Seconds()))

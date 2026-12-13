@@ -156,7 +156,7 @@ A model is a stack of layers that run in order. The host keeps the layers that f
 | `llmpool init MODEL.gguf` | Writes a starting `llmpool.json` for that model. It lists the machines that answered on the network and asks about each one (default no); with no terminal to ask on, it adds none. `-yes` adds them all, trusting every answer, but skips a name that answered from more than one address. A worker with a secret, or an answer naming an address other than the one it came from, is listed but never added: paste its worker's line. |
 | `llmpool find` | Lists the workers on the network, as lines for `llmpool.json`, each with the address its answer came from. Any machine can answer under any name: add a line only if its address is one of your machines. |
 | `llmpool plan` | Shows how the model would be split, without loading it. If part of the model fits on no device, it says how much, and names a smaller file of the same model in the same folder if there is one. |
-| `llmpool start` | Starts the pool and waits until it answers. If the plan gives the workers no layers, it runs the model on this machine without them. |
+| `llmpool start` | Starts the pool and waits until it answers. If the plan gives the workers no layers, it runs the model on this machine without them. Ctrl+C while it waits stops everything it started. |
 | `llmpool status` | Shows what is running and how much memory it holds. |
 | `llmpool bench` | Measures tokens per second and the wait for the first token. |
 | `llmpool stop` | Stops everything this machine started. |
@@ -248,7 +248,7 @@ Early. As of 2026-11-30:
 | | The list of programs holding graphics memory, under `plan` and at worker start, and `-close`: covered by unit tests only, not run between the two test machines |
 | | `dedicate`: covered by unit tests only. A worker started this way has never been run on any system, so whether it can use the graphics card is not known |
 
-Newer than those pair tests, and covered by unit tests only: `init` asking before it adds a worker, `-yes` and the names it skips, two workers with one name refused, the address taken from where an answer came from, `-show-secret` and the secret printed once, `llmpool.json` written with mode 0600, the limits on handshakes at once on a worker with `-secret`, `plan` naming a smaller file of the same model, and `start` leaving out workers the plan gives no layers. None has been run on the two machines.
+Newer than those pair tests, and covered by unit tests only: `init` asking before it adds a worker, `-yes` and the names it skips, two workers with one name refused, the address taken from where an answer came from, `-show-secret` and the secret printed once, `llmpool.json` written with mode 0600, the limits on handshakes at once on a worker with `-secret`, `plan` naming a smaller file of the same model, `start` leaving out workers the plan gives no layers, Ctrl+C during `start`, and layer sizes read from the model file for the advice under `plan`. None has been run on the two machines.
 
 ## Limits
 

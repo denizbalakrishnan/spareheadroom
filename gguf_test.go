@@ -69,6 +69,38 @@ func TestMetaString(t *testing.T) {
 	}
 }
 
+// Blocks differ in size, and the layers llama.cpp leaves on the processor are
+// the first ones, so the spill is their sum and not an average of the file.
+func TestBlockBytes(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "m.gguf")
+	writeGGUF(t, path, map[string]string{"general.architecture": "qwen3"}, map[string]uint32{"qwen3.block_count": 2},
+		[]string{"token_embd.weight", "blk.0.attn_q.weight", "blk.0.ffn_down.weight", "blk.1.attn_q.weight", "blk.1.ffn_down.weight", "output.weight"},
+		[]int{256, 64, 96, 64, 320, 128})
+	blocks, err := blockBytes(path)
+	if err != nil || len(blocks) != 2 || blocks[0] != 160 || blocks[1] != 384 {
+		t.Fatalf("blockBytes = %v, %v; want [160 384]", blocks, err)
+	}
+	for _, c := range []struct {
+		host int
+		want int64
+	}{{1, 160}, {2, 544}, {3, 544}} { // the third is the output layer, in no block
+		if got, ok := spillBytes(path, c.host, 3); !ok || got != c.want {
+			t.Errorf("spillBytes with %d layers on the processor = %d, %v; want %d", c.host, got, ok, c.want)
+		}
+	}
+
+	// With no tensor table to read, every layer is taken as the same size.
+	info, _ := os.Stat(path)
+	data, _ := os.ReadFile(path)
+	os.WriteFile(path, data[:len(data)-200], 0o644) // the last tensor now starts past the end
+	if _, err := blockBytes(path); err == nil {
+		t.Error("blockBytes of a cut-off file: want an error")
+	}
+	if got, ok := spillBytes(path, 1, 3); !ok || got != (info.Size()-200)/3 {
+		t.Errorf("spillBytes of a cut-off file = %d, %v; want a third of the file", got, ok)
+	}
+}
+
 func TestSmallerSibling(t *testing.T) {
 	dir := t.TempDir()
 	model := func(name, base string, blocks uint32, size int) string {

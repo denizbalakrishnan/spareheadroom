@@ -3,9 +3,12 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -537,7 +540,7 @@ func TestCheckWorkers(t *testing.T) {
 
 func TestSpillAdvice(t *testing.T) {
 	// 18 of 66 layers of a 16.1 GB file: the split the test pair got on 2026-11-21.
-	if got := spillAdvice(16_100_000_000, 18, 66); !strings.Contains(got, "4.4 GB") {
+	if got := spillAdvice(16_100_000_000 * 18 / 66); !strings.Contains(got, "4.4 GB") {
 		t.Errorf("spillAdvice = %q; want it to name 4.4 GB", got)
 	}
 }
@@ -646,6 +649,27 @@ func TestLoadingNote(t *testing.T) {
 	}
 	if got := loadingNote(time.Minute, false); !strings.Contains(got, "1m0s") || strings.Contains(got, "worker") {
 		t.Errorf("without workers: %q", got)
+	}
+}
+
+// Ctrl+C ends start's wait for the server at once, also mid-wait.
+func TestWaitHealthyCancelled(t *testing.T) {
+	loading := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer loading.Close()
+	self := Proc{PID: os.Getpid()} // alive, so only the context ends the wait
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := waitHealthy(ctx, loading.URL, self, nil); !errors.Is(err, context.Canceled) {
+		t.Errorf("already cancelled: %v; want context.Canceled", err)
+	}
+	ctx, cancel = context.WithCancel(context.Background())
+	time.AfterFunc(200*time.Millisecond, cancel)
+	began := time.Now()
+	if err := waitHealthy(ctx, loading.URL, self, nil); !errors.Is(err, context.Canceled) || time.Since(began) > 2*time.Second {
+		t.Errorf("cancelled mid-wait: %v after %s; want context.Canceled at once", err, time.Since(began))
 	}
 }
 

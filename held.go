@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"os"
 	"os/exec"
 	"path"
 	"runtime"
@@ -505,11 +504,11 @@ func heldAdvice(cfg *Config, devs []Device, p Plan, read func(workerAddr string)
 	if waiting == 0 {
 		return nil
 	}
-	// As spillAdvice does, this takes every layer as the same size, which a
-	// mixture-of-experts model is not.
+	// A layer here is the average of those waiting. A mixture-of-experts model
+	// waits with its experts, not whole layers, so none are counted for it.
 	layerMiB := 0.0
-	if info, err := os.Stat(cfg.Model); err == nil && p.CPUExperts == 0 && p.Total > 0 {
-		layerMiB = float64(info.Size()) / float64(p.Total) / (1 << 20)
+	if spill, ok := spillBytes(cfg.Model, waiting, p.Total); ok && p.CPUExperts == 0 {
+		layerMiB = float64(spill) / float64(waiting) / (1 << 20)
 	}
 	type machine struct {
 		where, addr string

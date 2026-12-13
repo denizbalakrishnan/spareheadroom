@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -204,16 +205,22 @@ func waitPort(addr string, timeout time.Duration) error {
 
 // waitHealthy has no time limit: a large model sent over a slow link can take
 // many minutes. It gives up only if the server process dies. note, if set, is
-// told how long it has waited a minute in and every two minutes after.
-func waitHealthy(url string, host Proc, note func(time.Duration)) error {
+// told how long it has waited a minute in and every two minutes after. It
+// returns ctx's error as soon as ctx ends.
+func waitHealthy(ctx context.Context, url string, host Proc, note func(time.Duration)) error {
 	client := &http.Client{Timeout: 2 * time.Second}
 	began, next := time.Now(), time.Minute
 	for {
-		if resp, err := client.Get(url + "/health"); err == nil {
-			resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
-				return nil
+		if req, err := http.NewRequestWithContext(ctx, http.MethodGet, url+"/health", nil); err == nil {
+			if resp, err := client.Do(req); err == nil {
+				resp.Body.Close()
+				if resp.StatusCode == http.StatusOK {
+					return nil
+				}
 			}
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
 		}
 		if !alive(host) {
 			log, _ := os.ReadFile(host.Log)
@@ -223,7 +230,11 @@ func waitHealthy(url string, host Proc, note func(time.Duration)) error {
 			note(waited.Round(time.Second))
 			next += 2 * time.Minute
 		}
-		time.Sleep(500 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(500 * time.Millisecond):
+		}
 	}
 }
 
@@ -345,9 +356,9 @@ func printPlan(cfg *Config, devs []Device, p Plan) {
 	}
 	if n := p.HostLayers(); n > 0 {
 		fmt.Printf("  %-18s %3d layers   WARNING: these fit on no device and will run from this machine's RAM\n", "this machine's CPU", n)
-		// The advice takes every layer as the same size, which a mixture-of-experts model is not.
-		if info, err := os.Stat(cfg.Model); err == nil && p.CPUExperts == 0 {
-			fmt.Println("  " + spillAdvice(info.Size(), n, p.Total))
+		// The fitter keeps a mixture-of-experts model's experts in RAM, not whole layers.
+		if spill, ok := spillBytes(cfg.Model, n, p.Total); ok && p.CPUExperts == 0 {
+			fmt.Println("  " + spillAdvice(spill))
 			if name, ok := smallerSibling(cfg.Model); ok {
 				fmt.Printf("  Faster choice: %s, in the same folder, is a smaller, more compressed copy of this model. It is likely to fit with fewer or no layers on the processor, and its answers can differ slightly. llmpool uses \"model\" in llmpool.json until you change it.\n", name)
 			}
@@ -364,10 +375,29 @@ func printPlan(cfg *Config, devs []Device, p Plan) {
 	}
 }
 
-// spillAdvice says how much of the model fits on no device, taking every
-// layer as the same size.
-func spillAdvice(fileBytes int64, hostLayers, total int) string {
-	gb := float64(fileBytes) * float64(hostLayers) / float64(total) / 1e9
+// spillBytes is the size of the layers left on the host's processor, which
+// llama.cpp takes from the start of the model. Blocks differ in size, so it
+// sums theirs; without a readable tensor table it takes every layer as the
+// same size.
+func spillBytes(path string, hostLayers, total int) (int64, bool) {
+	info, err := os.Stat(path)
+	if err != nil || total == 0 {
+		return 0, false
+	}
+	blocks, err := blockBytes(path)
+	if err != nil || len(blocks) == 0 {
+		return int64(float64(info.Size()) * float64(hostLayers) / float64(total)), true
+	}
+	var sum int64
+	for _, b := range blocks[:min(hostLayers, len(blocks))] {
+		sum += b
+	}
+	return sum, true
+}
+
+// spillAdvice says how much of the model, spill bytes, fits on no device.
+func spillAdvice(spill int64) string {
+	gb := float64(spill) / 1e9
 	return fmt.Sprintf("About %.1f GB of the model fits on no device. A model file about that much smaller would leave nothing on the processor, and a smaller \"ctx\" makes some room too. `llmpool plan` shows the result of either without loading the model.", gb)
 }
 
@@ -602,16 +632,23 @@ func cmdStart(cfg *Config) error {
 		stopAll(st)
 		return err
 	}
+	// Ctrl+C while the model loads would otherwise leave everything running.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
 	if err := st.spawn("host", nil, exe(cfg, "llama-server"), args...); err != nil {
 		stopAll(st)
 		return err
 	}
 	fmt.Println("Loading the model...")
 	noting := func(waited time.Duration) { fmt.Println(loadingNote(waited, pooled)) }
-	if err := waitHealthy(st.URL, st.Procs[len(st.Procs)-1], noting); err != nil {
+	if err := waitHealthy(ctx, st.URL, st.Procs[len(st.Procs)-1], noting); err != nil {
 		stopAll(st)
+		if ctx.Err() != nil {
+			return errors.New("interrupted; everything this start had begun is stopped again")
+		}
 		return loadHint(err, drafting)
 	}
+	stop()
 	if cfg.Supervise {
 		if err := startSupervisor(cfg, st); err != nil {
 			stopAll(st)

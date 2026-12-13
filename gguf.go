@@ -2,10 +2,14 @@ package main
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -112,6 +116,89 @@ func walkMeta(r *bufio.Reader, kvs uint64, fn func(r *bufio.Reader, key string, 
 		}
 	}
 	return nil
+}
+
+// blockBytes returns the bytes of each block's weights, from the tensor table:
+// tensors named blk.N. belong to block N. A tensor's size is the distance from
+// its start to the next one's, which counts the padding between them.
+func blockBytes(path string) ([]int64, error) {
+	align, ok, err := metaUint(path, "general.alignment")
+	if err != nil {
+		return nil, err
+	}
+	if !ok || align == 0 {
+		align = 32 // the GGUF default
+	}
+	f, r, head, err := openGGUF(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	if err := walkMeta(r, head.KVs, func(*bufio.Reader, string, uint32) (bool, error) { return false, nil }); err != nil {
+		return nil, err
+	}
+	type tensor struct {
+		block  int
+		offset uint64
+	}
+	var tensors []tensor
+	for i := uint64(0); i < head.Tensors; i++ {
+		name, err := readString(r)
+		if err != nil {
+			return nil, err
+		}
+		dims, err := readUint(r, 4)
+		if err == nil && dims > 8 {
+			err = fmt.Errorf("%s: tensor %s has %d dimensions", path, name, dims)
+		}
+		if err == nil {
+			_, err = io.CopyN(io.Discard, r, int64(dims*8+4)) // the dimensions and the type
+		}
+		if err != nil {
+			return nil, err
+		}
+		offset, err := readUint(r, 8)
+		if err != nil {
+			return nil, err
+		}
+		block := -1
+		if rest, ok := strings.CutPrefix(name, "blk."); ok {
+			n, _, _ := strings.Cut(rest, ".")
+			if b, err := strconv.Atoi(n); err == nil && b >= 0 && b < 1<<16 {
+				block = b
+			}
+		}
+		tensors = append(tensors, tensor{block, offset})
+	}
+	pos, err := f.Seek(0, io.SeekCurrent)
+	info, serr := f.Stat()
+	if err != nil || serr != nil {
+		return nil, errors.Join(err, serr)
+	}
+	start := (uint64(pos) - uint64(r.Buffered()) + align - 1) / align * align
+	if start > uint64(info.Size()) {
+		return nil, fmt.Errorf("%s ends inside its tensor table", path)
+	}
+	end := uint64(info.Size()) - start
+	slices.SortFunc(tensors, func(a, b tensor) int { return cmp.Compare(a.offset, b.offset) })
+	var blocks []int64
+	for i, t := range tensors {
+		next := end
+		if i+1 < len(tensors) {
+			next = tensors[i+1].offset
+		}
+		if next > end {
+			return nil, fmt.Errorf("%s: a tensor starts past the end of the file", path)
+		}
+		if t.block < 0 {
+			continue
+		}
+		for len(blocks) <= t.block {
+			blocks = append(blocks, 0)
+		}
+		blocks[t.block] += int64(next - t.offset)
+	}
+	return blocks, nil
 }
 
 // readString reads a GGUF string. A length no real key or name comes near

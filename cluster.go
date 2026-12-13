@@ -649,7 +649,9 @@ func cmdStart(cfg *Config) error {
 		return loadHint(err, drafting)
 	}
 	stop()
-	if cfg.Supervise {
+	// The supervisor waits for lost workers; with none in use it has no job.
+	supervised := cfg.Supervise && (pooled || len(cfg.Workers) == 0)
+	if supervised {
 		if err := startSupervisor(cfg, st); err != nil {
 			stopAll(st)
 			return fmt.Errorf("the supervisor did not start: %w. Everything was stopped; run `llmpool start` again, or set \"supervise\" to false", err)
@@ -657,7 +659,7 @@ func cmdStart(cfg *Config) error {
 	}
 	fmt.Printf("Ready after %s\n  chat page:   %s\n  OpenAI API:  %s/v1\n  logs:        %s\n",
 		time.Since(began).Round(time.Second), st.URL, st.URL, stateDir())
-	if cfg.Supervise {
+	if supervised {
 		fmt.Println("  supervised:  llama-server starts again by itself once a lost worker answers")
 	}
 	return nil

@@ -31,6 +31,7 @@ Each release's notes are the section below with its version. The release workflo
 - `llmpool worker -close NAMES` asks the programs named to close before the worker lends, forces none, and reports which closed, which are still running and how much graphics memory was freed.
 - `llmpool dedicate`, with the worker's options, writes a definition that would start the worker when the machine starts, before anyone logs in, and prints the commands to install and remove it. It installs nothing itself. Whether a worker started this way can use the graphics card has not been tested.
 - When layers are left on the host's processor, `llmpool plan` and `llmpool start` name a smaller file of the same model in the model's folder, if its metadata shows one, as the faster choice whose answers can differ slightly. The configured file is still the one used.
+- When the plan gives no worker any layer, `llmpool start` says the model fits on this machine, stops the local workers and encrypted links it started, and runs llama-server without the workers, with its context checkpoints left on.
 - The pool's state file is written in one step.
 
 ### Documentation

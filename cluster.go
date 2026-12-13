@@ -493,12 +493,15 @@ func noHostArgs(cfg *Config, p Plan, drafting bool) []string {
 func startArgs(cfg *Config, plan Plan) ([]string, bool) {
 	host, port, _ := net.SplitHostPort(cfg.Listen)
 	args := []string{"-m", cfg.Model, "--host", host, "--port", port}
-	if len(cfg.Workers) > 0 {
+	split := plan.Args
+	if workersUsed(cfg, plan) {
 		// With layers on another machine, every context checkpoint is pulled
 		// back over the network while a prompt is read.
 		args = append(args, "--rpc", rpcList(cfg), "--ctx-checkpoints", "0")
+	} else {
+		split = hostDevices(plan.Args)
 	}
-	args = append(args, plan.Args...)
+	args = append(args, split...)
 	args = append(args, "-np", strconv.Itoa(cfg.Parallel))
 	// Batches (draft checks, prompts) are limited by arithmetic and gain from
 	// every logical core; single tokens are not. A Mac's extra cores are slow ones.
@@ -510,6 +513,61 @@ func startArgs(cfg *Config, plan Plan) ([]string, bool) {
 	args = append(args, noHostArgs(cfg, plan, d != nil)...)
 	args = append(args, cfg.ServerArgs...)
 	return args, d != nil
+}
+
+// workersUsed reports whether any worker's device holds part of the model:
+// layers in the plan, or tensors its -ot rules send there. A split pinned in
+// server_args, or a plan with no device of this machine, counts as using them.
+func workersUsed(cfg *Config, p Plan) bool {
+	if slices.ContainsFunc(cfg.ServerArgs, func(a string) bool {
+		return slices.Contains([]string{"-ts", "--tensor-split", "-ot", "--override-tensor", "-mg", "--main-gpu", "-sm", "--split-mode"}, a)
+	}) {
+		return len(cfg.Workers) > 0
+	}
+	ot := ""
+	if i := slices.Index(p.Args, "-ot"); i >= 0 && i+1 < len(p.Args) {
+		ot = p.Args[i+1]
+	}
+	local := false
+	for i, d := range p.Devices {
+		if !strings.HasPrefix(d.ID, "RPC") {
+			local = true
+		} else if i < len(p.Layers) && p.Layers[i] > 0 || strings.Contains(ot, "="+d.ID) {
+			return true
+		}
+	}
+	return len(cfg.Workers) > 0 && !local
+}
+
+// hostDevices removes the workers' devices, which hold nothing, from a split's
+// -dev list and their entries from -ts, which follows the same order. Without
+// --rpc llama-server does not know their names.
+func hostDevices(split []string) []string {
+	out := slices.Clone(split)
+	d, t := slices.Index(out, "-dev"), slices.Index(out, "-ts")
+	if d < 0 || d+1 >= len(out) {
+		return out
+	}
+	ids := strings.Split(out[d+1], ",")
+	var ts []string
+	if t >= 0 && t+1 < len(out) {
+		ts = strings.Split(out[t+1], ",")
+	}
+	var keepIDs, keepTS []string
+	for i, id := range ids {
+		if strings.HasPrefix(id, "RPC") {
+			continue
+		}
+		keepIDs = append(keepIDs, id)
+		if len(ts) == len(ids) {
+			keepTS = append(keepTS, ts[i])
+		}
+	}
+	out[d+1] = strings.Join(keepIDs, ",")
+	if keepTS != nil {
+		out[t+1] = strings.Join(keepTS, ",")
+	}
+	return out
 }
 
 func cmdStart(cfg *Config) error {
@@ -528,6 +586,13 @@ func cmdStart(cfg *Config) error {
 	}
 	printPlan(cfg, devs, plan)
 	printHeld(cfg, devs, plan)
+	pooled := workersUsed(cfg, plan)
+	if len(cfg.Workers) > 0 && !pooled {
+		// Local workers and encrypted links were started only to ask for memory.
+		stopAll(st)
+		st.Procs, st.Tunnels = nil, nil
+		fmt.Println("The model fits on this machine, so the workers are not used.")
+	}
 
 	args, drafting := startArgs(cfg, plan)
 	if drafting {
@@ -542,7 +607,7 @@ func cmdStart(cfg *Config) error {
 		return err
 	}
 	fmt.Println("Loading the model...")
-	noting := func(waited time.Duration) { fmt.Println(loadingNote(waited, len(cfg.Workers) > 0)) }
+	noting := func(waited time.Duration) { fmt.Println(loadingNote(waited, pooled)) }
 	if err := waitHealthy(st.URL, st.Procs[len(st.Procs)-1], noting); err != nil {
 		stopAll(st)
 		return loadHint(err, drafting)

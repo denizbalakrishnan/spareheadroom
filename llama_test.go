@@ -264,22 +264,66 @@ func TestStartArgs(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		head += " -tb " + strconv.Itoa(runtime.NumCPU())
 	}
+	pair := []Device{{ID: "CUDA0", Label: "CUDA0"}, {ID: "RPC0", Label: "mac/MTL0"}}
+	// With no layer on the worker, its device leaves -dev and -ts with --rpc,
+	// and the checkpoints stay on.
+	alone := []string{"-dev", "RPC0,CUDA0", "-fit", "off", "-c", "8192", "-ngl", "67", "-ts", "0,67", "-ub", "128"}
+	local := func(split string) string {
+		s := "-m " + model + " --host 127.0.0.1 --port 9931 " + split + " -np 1"
+		if runtime.GOOS != "darwin" {
+			s += " -tb " + strconv.Itoa(runtime.NumCPU())
+		}
+		return s + " --spec-type draft-mtp --spec-draft-p-min 0 --spec-draft-n-max 5 --jinja"
+	}
 	for _, c := range []struct {
 		name string
 		plan Plan
 		want string
 	}{
-		{"18 on the processor", Plan{Total: 66, Layers: []int{7, 41}, Args: split},
+		{"18 on the processor", Plan{Devices: pair, Total: 66, Layers: []int{7, 41}, Args: split},
 			head + " --spec-type draft-mtp --spec-draft-p-min 0 --no-host --jinja"},
-		{"4 on the processor", Plan{Total: 66, Layers: []int{6, 56}, Args: split},
+		{"4 on the processor", Plan{Devices: pair, Total: 66, Layers: []int{6, 56}, Args: split},
 			head + " --spec-type draft-mtp --spec-draft-p-min 0 --spec-draft-n-max 5 --no-host --jinja"},
-		{"none on the processor", Plan{Total: 66, Layers: []int{6, 60}, Args: split},
+		{"none on the processor", Plan{Devices: pair, Total: 66, Layers: []int{6, 60}, Args: split},
 			head + " --spec-type draft-mtp --spec-draft-p-min 0 --spec-draft-n-max 5 --jinja"},
+		{"none on the worker", Plan{Devices: pair, Total: 67, Layers: []int{67, 0}, Args: alone},
+			local("-dev CUDA0 -fit off -c 8192 -ngl 67 -ts 67 -ub 128")},
+		{"worker not in the plan", Plan{Devices: pair[:1], Total: 67, Layers: []int{67}, Args: []string{"-dev", "CUDA0", "-fit", "off", "-c", "8192", "-ngl", "67"}},
+			local("-dev CUDA0 -fit off -c 8192 -ngl 67")},
 	} {
 		args, drafting := startArgs(cfg, c.plan)
 		if got := strings.Join(args, " "); got != c.want || !drafting {
 			t.Errorf("%s: startArgs = %q, %v\nwant %q, true", c.name, got, drafting, c.want)
 		}
+	}
+}
+
+// The workers are left off llama-server's command line only when none of their
+// devices holds anything, and only when nothing pins the split by device.
+func TestWorkersUsed(t *testing.T) {
+	card, mac := Device{ID: "CUDA0", Label: "CUDA0"}, Device{ID: "RPC0", Label: "mac/MTL0"}
+	pool := &Config{Workers: []Worker{{Name: "mac"}}}
+	for _, c := range []struct {
+		name string
+		cfg  *Config
+		plan Plan
+		want bool
+	}{
+		{"layers on the worker", pool, Plan{Devices: []Device{card, mac}, Layers: []int{7, 43}}, true},
+		{"none on the worker", pool, Plan{Devices: []Device{card, mac}, Layers: []int{50, 0}}, false},
+		{"worker not in the plan", pool, Plan{Devices: []Device{card}, Layers: []int{50}}, false},
+		{"experts sent to the worker", pool, Plan{Devices: []Device{card, mac}, Layers: []int{50, 0}, Args: []string{"-ngl", "50", "-ot", `blk\.20\.ffn_(up|down)_exps=RPC0`}}, true},
+		{"split pinned in server_args", &Config{Workers: pool.Workers, ServerArgs: []string{"-ngl", "50", "-ts", "1,1"}}, Plan{Devices: []Device{card}, Layers: []int{50}}, true},
+		{"only the worker's devices", pool, Plan{Devices: []Device{mac}, Layers: []int{0}}, true},
+		{"no workers", &Config{}, Plan{Devices: []Device{card}, Layers: []int{50}}, false},
+	} {
+		if got := workersUsed(c.cfg, c.plan); got != c.want {
+			t.Errorf("%s: workersUsed = %v, want %v", c.name, got, c.want)
+		}
+	}
+	split := []string{"-dev", "RPC1,RPC0,CUDA0", "-ngl", "50", "-ts", "0,0,50"}
+	if got := strings.Join(hostDevices(split), " "); got != "-dev CUDA0 -ngl 50 -ts 50" || split[1] != "RPC1,RPC0,CUDA0" {
+		t.Errorf("hostDevices = %q, plan's own split now %q", got, split)
 	}
 }
 

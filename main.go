@@ -135,6 +135,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "supervise": // started by `llmpool start` when "supervise" is true
 		path := fs.String("config", "", "settings file")
 		do = func() error { return cmdSupervise(*path) }
+	case "relay": // started by `llmpool start` when "relay" is true
+		listen := fs.String("listen", "", "the pool's address, where clients connect")
+		to := fs.String("to", "", "llama-server's 127.0.0.1 address")
+		do = func() error { return cmdRelay(*listen, *to) }
 	case "version":
 		do = func() error {
 			fmt.Fprintf(stdout, "llmpool %s (llama.cpp %s)\n  %s\n", version, llamaBuild, llamaStatus(defaultLlamaDir()))

@@ -45,8 +45,10 @@ type Config struct {
 	Parallel   int            `json:"parallel"`    // requests answered at the same time; more than 1 turns drafting off
 	ServerArgs []string       `json:"server_args"` // extra llama-server arguments, passed through
 	Supervise  bool           `json:"supervise"`   // true: start llama-server again by itself once a lost worker answers
+	Relay      bool           `json:"relay"`       // true: serve through `llmpool relay`, which moves late system messages up
 
 	path       string        // absolute path of this file, for the supervisor
+	upstream   string        // with "relay": the 127.0.0.1 address llama-server listens on behind the relay
 	deviceWait time.Duration // limit on asking the workers for their devices; 0 waits as long as it takes
 	guards     []*memGuard   // Macs whose memory is watched while the pool loads
 	notes      []string      // lines about those Macs, shown with the plan

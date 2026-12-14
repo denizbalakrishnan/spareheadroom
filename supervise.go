@@ -211,7 +211,7 @@ func recoverPool(base *Config, st *State, h int) error {
 	if err := st.respawn(h, nil, exe(cfg, "llama-server"), args...); err != nil {
 		return err
 	}
-	if err := waitHealthy(context.Background(), st.URL, st.Procs[h], nil); err != nil {
+	if err := waitHealthy(context.Background(), st.serverURL(), st.Procs[h], nil); err != nil {
 		return err
 	}
 	say("pool back after %ds", int(time.Since(failed).Seconds()))
@@ -225,6 +225,7 @@ func freshConfig(base *Config, st *State) (*Config, error) {
 	cfg := *base
 	cfg.MarginMiB = maps.Clone(base.MarginMiB)
 	cfg.Workers = slices.Clone(base.Workers)
+	cfg.upstream = st.Upstream // the port the relay passes to
 	for i, w := range cfg.Workers {
 		if w.Secret == "" {
 			continue

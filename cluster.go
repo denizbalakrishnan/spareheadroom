@@ -29,7 +29,7 @@ type Proc struct {
 }
 
 // role is what the process is to the pool, from its log's name: "host",
-// "worker-NAME", "tunnel-NAME" or "supervise".
+// "worker-NAME", "tunnel-NAME", "supervise" or "relay".
 func (p Proc) role() string { return strings.TrimSuffix(filepath.Base(p.Log), ".log") }
 
 // State is what start leaves on disk so stop, status and bench can find the pool.
@@ -39,6 +39,9 @@ type State struct {
 	Procs   []Proc            `json:"procs"`
 	Config  string            `json:"config,omitempty"`  // absolute path of the settings file
 	Tunnels map[string]string `json:"tunnels,omitempty"` // worker name: local address of its encrypted link
+	// With "relay": llama-server's own 127.0.0.1 address, kept so the
+	// supervisor starts it again on the port the relay passes to.
+	Upstream string `json:"upstream,omitempty"`
 }
 
 // find returns the index of the process with the given role, or -1.
@@ -522,6 +525,9 @@ func noHostArgs(cfg *Config, p Plan, drafting bool) []string {
 // drafts. The supervisor starts llama-server again with the same line.
 func startArgs(cfg *Config, plan Plan) ([]string, bool) {
 	host, port, _ := net.SplitHostPort(cfg.Listen)
+	if cfg.upstream != "" {
+		host, port, _ = net.SplitHostPort(cfg.upstream)
+	}
 	args := []string{"-m", cfg.Model, "--host", host, "--port", port}
 	split := plan.Args
 	if workersUsed(cfg, plan) {
@@ -609,6 +615,14 @@ func cmdStart(cfg *Config) error {
 	if cfg.Supervise {
 		st.Config = cfg.path
 	}
+	if cfg.Relay {
+		port, err := freePort()
+		if err != nil {
+			return fmt.Errorf("relay: %w", err)
+		}
+		cfg.upstream = net.JoinHostPort("127.0.0.1", port)
+		st.Upstream = cfg.upstream
+	}
 	devs, plan, err := bringUp(cfg, st)
 	if err != nil {
 		stopAll(st)
@@ -641,7 +655,7 @@ func cmdStart(cfg *Config) error {
 	}
 	fmt.Println("Loading the model...")
 	noting := func(waited time.Duration) { fmt.Println(loadingNote(waited, pooled)) }
-	if err := waitHealthy(ctx, st.URL, st.Procs[len(st.Procs)-1], noting); err != nil {
+	if err := waitHealthy(ctx, st.serverURL(), st.Procs[len(st.Procs)-1], noting); err != nil {
 		stopAll(st)
 		if ctx.Err() != nil {
 			return errors.New("interrupted; everything this start had begun is stopped again")
@@ -649,6 +663,12 @@ func cmdStart(cfg *Config) error {
 		return loadHint(err, drafting)
 	}
 	stop()
+	if cfg.Relay {
+		if err := startRelay(cfg, st); err != nil {
+			stopAll(st)
+			return fmt.Errorf("the relay did not start: %w. Everything was stopped; run `llmpool start` again, or set \"relay\" to false", err)
+		}
+	}
 	// The supervisor waits for lost workers; with none in use it has no job.
 	supervised := cfg.Supervise && (pooled || len(cfg.Workers) == 0)
 	if supervised {
@@ -661,6 +681,9 @@ func cmdStart(cfg *Config) error {
 		time.Since(began).Round(time.Second), st.URL, st.URL, stateDir())
 	if supervised {
 		fmt.Println("  supervised:  llama-server starts again by itself once a lost worker answers")
+	}
+	if cfg.Relay {
+		fmt.Println("  relay:       on; a system message that is not first in a chat request is moved to the start")
 	}
 	return nil
 }
@@ -748,7 +771,10 @@ func cmdStatus() error {
 	supervised := st.find("supervise") >= 0
 	for _, p := range st.Procs {
 		label := p.Name
-		if supervised {
+		switch {
+		case p.role() == "relay":
+			label = "relay"
+		case supervised:
 			label = procLabel(p, st.Procs)
 		}
 		if _, rssKB, ok := procInfo(p.PID); ok && alive(p) {

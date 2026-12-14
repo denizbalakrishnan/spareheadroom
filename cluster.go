@@ -362,8 +362,10 @@ func printPlan(cfg *Config, devs []Device, p Plan) {
 		// The fitter keeps a mixture-of-experts model's experts in RAM, not whole layers.
 		if spill, ok := spillBytes(cfg.Model, n, p.Total); ok && p.CPUExperts == 0 {
 			fmt.Println("  " + spillAdvice(spill))
-			if name, ok := smallerSibling(cfg.Model); ok {
+			if name, sure, ok := smallerSibling(cfg.Model); ok && sure {
 				fmt.Printf("  Faster choice: %s, in the same folder, is a smaller, more compressed copy of this model. It is likely to fit with fewer or no layers on the processor, and its answers can differ slightly. llmpool uses \"model\" in llmpool.json until you change it.\n", name)
+			} else if ok {
+				fmt.Printf("  Possibly faster: %s, in the same folder, may be a smaller, more compressed copy of this model: its architecture, size label and layer count are the same, under another name. Check that it is the model you want before you switch. llmpool uses \"model\" in llmpool.json until you change it.\n", name)
 			}
 		}
 	}
@@ -404,44 +406,65 @@ func spillAdvice(spill int64) string {
 	return fmt.Sprintf("About %.1f GB of the model fits on no device. A model file about that much smaller would leave nothing on the processor, and a smaller \"ctx\" makes some room too. `llmpool plan` shows the result of either without loading the model.", gb)
 }
 
-// smallerSibling names another file in the model's folder that its metadata
-// shows to be the same model, in less space: same architecture, layer count
-// and name. Of several it names the largest, the least changed from the model.
-// The first part of a split file is not a whole model and is passed over.
-func smallerSibling(path string) (string, bool) {
-	id := func(p string) (string, bool) {
+// smallerSibling names another file in the model's folder that is the same
+// model in less space. sure means the files' metadata give the same
+// architecture, layer count and name. Without it only architecture, layer
+// count, size label and fine-tune agree and the names differ, as copies from
+// two uploaders do. Of several it names the largest, the least changed from the
+// model, and a sure one first. The first part of a split file is not a whole
+// model and is passed over.
+func smallerSibling(path string) (name string, sure, ok bool) {
+	id := func(p string) (exact, loose string, ok bool) {
 		if parts, _, _ := metaUint(p, "split.count"); parts > 1 {
-			return "", false
+			return "", "", false
 		}
 		arch, _, err := metaString(p, "general.architecture")
-		name, ok, _ := metaString(p, "general.basename")
-		if !ok {
-			name, ok, _ = metaString(p, "general.name")
-		}
 		blocks, berr := blockCount(p)
-		if err != nil || berr != nil || !ok || name == "" {
-			return "", false
+		if err != nil || berr != nil {
+			return "", "", false
 		}
-		return fmt.Sprintf("%s\x00%d\x00%s", arch, blocks, name), true
+		base, found, _ := metaString(p, "general.basename")
+		if !found {
+			base, _, _ = metaString(p, "general.name")
+		}
+		if base != "" {
+			exact = fmt.Sprintf("%s\x00%d\x00%s", arch, blocks, base)
+		}
+		if label, _, _ := metaString(p, "general.size_label"); label != "" {
+			tune, _, _ := metaString(p, "general.finetune")
+			loose = fmt.Sprintf("%s\x00%d\x00%s\x00%s", arch, blocks, label, tune)
+		}
+		return exact, loose, exact != "" || loose != ""
 	}
 	self, err := os.Stat(path)
-	want, ok := id(path)
+	exact, loose, ok := id(path)
 	if err != nil || !ok {
-		return "", false
+		return "", false, false
 	}
 	entries, _ := os.ReadDir(filepath.Dir(path))
-	best, bestSize := "", int64(0)
+	var best, alt string
+	var bestSize, altSize int64
 	for _, e := range entries {
 		info, err := e.Info()
 		if err != nil || !info.Mode().IsRegular() || !strings.EqualFold(filepath.Ext(e.Name()), ".gguf") ||
-			info.Size() >= self.Size() || info.Size() <= bestSize {
+			info.Size() >= self.Size() || info.Size() <= bestSize && info.Size() <= altSize {
 			continue
 		}
-		if got, ok := id(filepath.Join(filepath.Dir(path), e.Name())); ok && got == want {
-			best, bestSize = e.Name(), info.Size()
+		gotExact, gotLoose, ok := id(filepath.Join(filepath.Dir(path), e.Name()))
+		switch {
+		case !ok:
+		case exact != "" && gotExact == exact:
+			if info.Size() > bestSize {
+				best, bestSize = e.Name(), info.Size()
+			}
+		case loose != "" && gotLoose == loose && info.Size() > altSize:
+			alt, altSize = e.Name(), info.Size()
 		}
 	}
-	return best, best != ""
+	if best != "" {
+		return best, true, true
+	}
+	return alt, false, alt != ""
 }
 
 // moeAdvice is for a mixture-of-experts model spread over workers. Such a model

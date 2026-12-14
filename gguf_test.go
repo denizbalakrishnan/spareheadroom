@@ -110,7 +110,7 @@ func TestSmallerSibling(t *testing.T) {
 		return path
 	}
 	q4 := model("Qwen-Q4_0.gguf", "Qwen3.8", 64, 4096)
-	if name, ok := smallerSibling(q4); ok {
+	if name, _, ok := smallerSibling(q4); ok {
 		t.Errorf("alone in its folder: got %q", name)
 	}
 	model("Qwen-Q8_0.gguf", "Qwen3.8", 64, 8192) // larger
@@ -118,18 +118,45 @@ func TestSmallerSibling(t *testing.T) {
 	model("Draft-Q2.gguf", "Qwen3.8", 2, 1024)   // another layer count
 	model("Qwen-Q2_K.gguf", "Qwen3.8", 64, 1024) // smaller
 	model("Qwen-Q3_K.gguf", "Qwen3.8", 64, 2048) // smaller, and closer to the model
-	if name, ok := smallerSibling(q4); !ok || name != "Qwen-Q3_K.gguf" {
-		t.Errorf("smallerSibling = %q, %v; want Qwen-Q3_K.gguf", name, ok)
+	if name, sure, ok := smallerSibling(q4); !ok || !sure || name != "Qwen-Q3_K.gguf" {
+		t.Errorf("smallerSibling = %q, %v, %v; want Qwen-Q3_K.gguf, sure", name, sure, ok)
 	}
 	// From the smallest file there is nothing smaller.
-	if name, ok := smallerSibling(filepath.Join(dir, "Qwen-Q2_K.gguf")); ok {
+	if name, _, ok := smallerSibling(filepath.Join(dir, "Qwen-Q2_K.gguf")); ok {
 		t.Errorf("from the smallest: got %q", name)
 	}
 	// The first part of a split file holds only some of the model.
 	part := filepath.Join(dir, "Qwen-Q4_0-00001-of-00002.gguf")
 	writeGGUF(t, part, map[string]string{"general.architecture": "qwen3", "general.basename": "Qwen3.8"},
 		map[string]uint32{"qwen3.block_count": 64, "split.count": 2}, []string{"blk.0.w"}, []int{3000})
-	if name, _ := smallerSibling(q4); name != "Qwen-Q3_K.gguf" {
+	if name, _, _ := smallerSibling(q4); name != "Qwen-Q3_K.gguf" {
 		t.Errorf("with a split part beside it: got %q; want Qwen-Q3_K.gguf", name)
+	}
+
+	// Copies from two uploaders name the model differently. Architecture, layer
+	// count and size label still agree, which is enough to suggest, not to assert.
+	other := t.TempDir()
+	labelled := func(name, base, label, tune string, size int) string {
+		path := filepath.Join(other, name)
+		meta := map[string]string{"general.architecture": "qwen3", "general.basename": base, "general.size_label": label}
+		if tune != "" {
+			meta["general.finetune"] = tune
+		}
+		writeGGUF(t, path, meta, map[string]uint32{"qwen3.block_count": 64}, []string{"blk.0.w"}, []int{size})
+		return path
+	}
+	big := labelled("A-Q4_K_M.gguf", "Org_Model", "27B", "", 4096)
+	labelled("B-Q2.gguf", "Model-27B", "9B", "", 1024)       // another size
+	labelled("C-Q2.gguf", "Model-27B", "27B", "Coder", 1536) // a fine-tune
+	if name, _, ok := smallerSibling(big); ok {
+		t.Errorf("another size and a fine-tune: got %q", name)
+	}
+	labelled("D-Q3.gguf", "Model-27B", "27B", "", 2048)
+	if name, sure, ok := smallerSibling(big); !ok || sure || name != "D-Q3.gguf" {
+		t.Errorf("under another name: got %q, sure %v, ok %v; want D-Q3.gguf, not sure", name, sure, ok)
+	}
+	labelled("E-Q2.gguf", "Org_Model", "27B", "", 1024) // the same name wins over a larger file under another
+	if name, sure, _ := smallerSibling(big); !sure || name != "E-Q2.gguf" {
+		t.Errorf("a file of the same name beside one under another: got %q, sure %v; want E-Q2.gguf, sure", name, sure)
 	}
 }

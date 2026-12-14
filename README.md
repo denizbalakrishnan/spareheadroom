@@ -21,7 +21,7 @@ llmpool lets ordinary computers, such as a Windows PC and a Mac, share the work 
 ## What you get
 
 - **A model too big for any one of your machines.** Each machine holds the parts of the model that fit in its fast memory, and what is left runs from the ordinary RAM of the host, the machine you sit at.
-- **One command per machine, and a normal address.** After installing and one `llmpool init`, `llmpool worker` starts each helper and `llmpool start` starts the pool. You get a chat page in the browser and an address that works with any program that speaks the OpenAI API.
+- **One command per machine, and a normal address.** After installing and one `llmpool init`, `llmpool worker` starts each helper and `llmpool start` starts the pool. You get a chat page in the browser and an address that speaks the OpenAI API. One limit is measured: with the test model, a request whose system message is not first got an error (2026-12-14). The `relay` setting is there for that.
 - **Memory planned from what each machine really has free.** llmpool asks a Mac how much memory is really free, leaves it about 2 GB, and refuses to load if that memory does not come back.
 - **An encrypted link.** `llmpool worker -secret` encrypts the link and admits only a host that has the worker's secret. Between the test machines it cost no speed that could be measured (2026-11-30).
 
@@ -136,7 +136,7 @@ Ready after 46s
   OpenAI API:  http://127.0.0.1:9931/v1
 ```
 
-Open the chat page in a browser, or point any OpenAI-style program at the API address. `llmpool stop` shuts everything down.
+Open the chat page in a browser, or point an OpenAI-style program at the API address. `llmpool stop` shuts everything down.
 
 ## How it works
 
@@ -238,7 +238,7 @@ Early. As of 2026-11-30:
 | Apple Silicon Mac as a worker (macOS 26), over Wi-Fi | More than two machines |
 | Apple Silicon Mac on its own | Linux |
 | A worker on the same PC | A wired link between machines |
-| OpenAI-style API on Windows | Agent jobs on the pool, beyond one try: Claude Code 2.1.332 got an error on every request as shipped, and finished a one-tool task only through a relay that is not part of llmpool (2026-12-13) |
+| OpenAI-style API on Windows | Agent jobs on the pool, beyond one try: Claude Code 2.1.332 got an error on every request as shipped, and finished a one-tool task only through a stand-alone relay script (2026-12-13). llmpool's own `relay` setting has not been run with it |
 | `setup` on Windows (NVIDIA download) and on a Mac | `setup` on Linux, and its processor-only download on Windows |
 | `init` and `find` on a Windows host finding a Mac worker over Wi-Fi, and the line the worker prints for the host | The worker search across a firewall |
 | `-allow` between the two test machines: the pool ran through it at the same speed | `-allow` turning away a third machine on a real network (covered by a test on one machine) |

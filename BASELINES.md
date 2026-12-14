@@ -518,6 +518,35 @@ So with its default tools, Claude Code's first answer on this pool came 14 minut
 
 Not tested: a task with more than one tool call, a longer conversation, writing a file or running a command, any other agent program, and the same runs on a PC with memory to spare.
 
+**The newer commands on the real pair** (2026-12-13 and 14, one session). llmpool b8d195f on both machines, built from that commit, llama.cpp b12774, the pair over the hotspot, the Mac on mains with 71 to 77% of its memory free before each load. Three loads. During the load of the 16.1 GB file the PC was short of memory, 1.1 to 2.0 GB available against 9.2 GB before it, so its speeds were taken in that state.
+
+*What holds memory.* On the PC, `llmpool worker -allow` listed one entry at start: the Windows desktop itself, up to 0.5 GB, marked as not closable. The card had 512 MiB in use, and by Windows' own counters no other program held the 100 MiB the list asks for (the largest held 76 MB). On the Mac no program held the 300 MiB asked for there, so a stand-in was started: a perl process holding 1.2 GB. With the Mac's worker started with `-allow` and the host's address, `llmpool plan` on the host showed under the plan `Programs holding memory on mac: perl up to 1.2 GB, worth up to about 6 layers`. With the worker started without `-allow` the plan had no such section. With `-allow` and `-secret` it had it again.
+
+*`-close`.* Tried only on programs started for the test, never on a program in use. On the PC, two small windows written for this, one that closes when asked and one that refuses: the worker printed `lpt-closes closed.` and `lpt-refuses is still running and was left so.`, and the second was in fact still running. It then printed `Graphics memory in use: 0.5 GB before, 0.5 GB now`; these windows hold next to none. On the Mac, the perl stand-in, which has no window, was reported as still running and left. Not tested: closing a program that holds real graphics memory, so the freed amount has only been seen at zero.
+
+*A smaller copy of the model.* The PC's model folder holds three files of the 27B model: Q4_0 (16.1 GB), Q4_K_M (16.8 GB) and UD-Q3_K_XL (13.1 GB). With Q4_0 as the model, `plan` and `start` named the 13.1 GB file as the faster choice. With the 13.1 GB file as the model they named nothing. With Q4_K_M they also named nothing, though both other files are smaller; why was not looked into. For Q4_0 at one moment and one split (7 / 40 / 19), the part that "fits on no device" was 4.6 GB by c318531, which divides the file evenly among the layers, and 4.2 GB by b8d195f, which reads the layers' sizes from the file.
+
+*Ctrl+C during a load.* `llmpool start` ran in its own console window and got one Ctrl+C, sent by a helper program, not typed, 12 s after `Loading the model...`. It printed `llmpool: interrupted; everything this start had begun is stopped again` and ended at once. Afterwards the PC had no llama-server, local worker or link running and `llmpool status` said `Not running.` The Mac's worker was still up and idle, with the Mac at 71% free.
+
+*`bench`.* One load of the 16.1 GB file at the default context, ready in 56 s, split 7 / 39 / 20. The Mac was at 71% free before it, with 11.4 GB really free by llmpool's reading, so it took fewer layers than in the earlier sessions.
+
+| Command | Median, tok/s | First token | What it printed |
+|---|---|---|---|
+| `bench` | 6.88 (6.41 to 6.89) | 9.0 s | On run 1: `first run of this bench; if it is the first request since the pool loaded, it starts cold. It counts in the median.` |
+| `bench -n 5 -max-tokens 80` | 6.43 (5.59 to 8.12) | 7.0 s | The request of the 2026-12-12 race, where llmpool's three loads gave 6.90, 6.21 and 6.76 at 7 / 43 / 16 and 7 / 44 / 15 |
+| `bench -no-think` | 5.53 (5.28 to 6.15) | 5.6 s | `options: thinking off`, no reasoning line, answers of 82 to 91 tokens |
+| `bench -prompt code -seed 1` | 5.25 (5.21 to 5.92) | 14.0 s | `options: prompt code; seed 1 for run 1, one more for each later run` |
+| the same again | 5.07 (3.46 to 5.40) | 14.7 s | Run for run the same counts as the first time: 200, 199 and 200 chunks, and 118 of 243, 116 of 244 and 123 of 224 drafted tokens accepted |
+| `bench -json` | 6.66 (5.80 to 7.47) | 10.2 s | One JSON object: each run's figures, `"first_run": true` on run 1, the medians, memory |
+
+`bench` prints no text, so that the seeded bench repeats its text rests on those matching counts. The line about a cold first run is printed on run 1 of every bench, as its wording allows, not only on the first after a load. While loaded, llama-server's own memory on the PC was 8.8 GB and the Mac was at 16 to 22% free.
+
+*A system message that is not first*, on the same load, through `/v1/chat/completions` with thinking off, one request each. System message first: HTTP 200, `Paris is the capital of France.` in 9.1 s. System message second, after the user's: HTTP 500, `Jinja Exception: System message must be at the beginning.` System message first and another later: HTTP 500, the same. So with this model the OpenAI-style address also refuses a program that sends a system message anywhere but first. It is the same limit Claude Code met in the note above.
+
+*A model that fits on the PC's card*, with the Mac's worker still in the config: Qwen3 1.7B Q4_0, 1.06 GB. `start` printed `mac/MTL0 not needed` and `The model fits on this machine, so the workers are not used.` and was ready in 5 s. llama-server's command line had no `--rpc` (`-dev CUDA0 -ngl 29`), `status` listed llama-server alone, and no local worker or link ran. `bench`: 92.24 tok/s (91.82 to 92.72), with no drafting line. The Mac's worker was asked only what devices it has, and the Mac stayed at 77% free.
+
+Not tested: `llmpool dedicate` on the real PC, which needs a restart.
+
 **Mac alone, graphics memory + RAM, on battery** (2026-11-19). MacBook Pro, Apple M5, 16 GB, macOS 26.6.2, Low Power Mode off, battery 61% falling to 40%. Driven from the PC over SSH. Split chosen by llama.cpp's fitter: 43 layers on Metal, 23 in RAM. Metal reported 12.1 GB free before loading.
 
 The server's own timers gave 0.08, 0.07 and 0.07 tok/s (80 tokens in 974 s, 1,144 s and 1,155 s). The three runs took 3,401 s in total.

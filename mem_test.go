@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"net"
 	"strings"
 	"testing"
@@ -74,7 +75,7 @@ func TestUseMemory(t *testing.T) {
 	}
 
 	cfg := &Config{Workers: workers}
-	notes := cfg.useMemory(devs, read)
+	notes := cfg.useMemory(context.Background(), devs, read)
 	if got := cfg.margin("mac/MTL0"); got != 2815 {
 		t.Errorf("margin for the Mac = %d; want 2815, from the settled reading", got)
 	}
@@ -91,7 +92,7 @@ func TestUseMemory(t *testing.T) {
 	// A margin the config sets is kept, and the machine is still watched.
 	set := &Config{Workers: workers, MarginMiB: map[string]int{"mac/MTL0": 2048}}
 	readings = []int{12124}
-	set.useMemory(devs, read)
+	set.useMemory(context.Background(), devs, read)
 	if got := set.margin("mac/MTL0"); got != 2048 || len(set.guards) != 1 {
 		t.Errorf("configured margin = %d with %d guards; want 2048 and 1", got, len(set.guards))
 	}
@@ -109,12 +110,27 @@ func TestWaitForMemory(t *testing.T) {
 		return Memory{AvailMiB: readings[min(asked, len(readings))-1]}, true
 	}}
 	cfg := &Config{guards: []*memGuard{g}}
-	if err := cfg.waitForMemory(); err != nil || asked != 3 {
+	if err := cfg.waitForMemory(context.Background()); err != nil || asked != 3 {
 		t.Errorf("waitForMemory = %v after %d readings; want nil after 3", err, asked)
 	}
 
 	stuck := &Config{guards: []*memGuard{{name: "mac", base: 12124, read: func() (Memory, bool) { return Memory{AvailMiB: 3000}, true }}}}
-	if err := stuck.waitForMemory(); err == nil || !strings.Contains(err.Error(), "Nothing was loaded") {
+	if err := stuck.waitForMemory(context.Background()); err == nil || !strings.Contains(err.Error(), "Nothing was loaded") {
 		t.Errorf("waitForMemory with memory never released = %v; want a refusal", err)
+	}
+
+	// Ctrl+C ends the wait at once, and the settling before it.
+	memPoll = time.Hour
+	rising := 1000
+	g = &memGuard{name: "mac", read: func() (Memory, bool) { rising += 1000; return Memory{AvailMiB: rising}, true }}
+	ctx, cancel := context.WithCancel(context.Background())
+	time.AfterFunc(50*time.Millisecond, cancel)
+	if _, ok := g.settle(ctx); ok {
+		t.Error("settle after Ctrl+C reports a reading; want it to give up")
+	}
+	ctx, cancel = context.WithCancel(context.Background())
+	time.AfterFunc(50*time.Millisecond, cancel)
+	if err := stuck.waitForMemory(ctx); err != context.Canceled {
+		t.Errorf("waitForMemory after Ctrl+C = %v; want %v", err, context.Canceled)
 	}
 }

@@ -1,11 +1,13 @@
 package main
 
 import (
+	"context"
 	"encoding/binary"
 	"encoding/hex"
 	"io"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -371,5 +373,116 @@ func TestWaitForWorkers(t *testing.T) {
 	want := waitingLine(cfg.Workers[1], true, failed)
 	if got := lastNews(said); got != want || strings.Count(said, "waiting for worker") != 1 {
 		t.Errorf("the supervisor said:\n%s\nwant one line: %s", said, want)
+	}
+}
+
+// After Ctrl+C, bringUp starts nothing more, and a wait for a port ends at once.
+func TestBringUpInterrupted(t *testing.T) {
+	useStateDir(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	cfg := &Config{LlamaDir: t.TempDir(), Workers: []Worker{{Name: "pc", Addr: "127.0.0.1:1", Devices: []string{"CPU"}, Local: true}}}
+	st := &State{}
+	if _, _, err := bringUp(ctx, cfg, st); err != context.Canceled || len(st.Procs) != 0 {
+		t.Errorf("bringUp after Ctrl+C = %v and started %v; want %v and nothing started", err, st.Procs, context.Canceled)
+	}
+	ln := listenLocal(t)
+	closed := ln.Addr().String()
+	ln.Close()
+	ctx, cancel = context.WithCancel(context.Background())
+	time.AfterFunc(100*time.Millisecond, cancel)
+	began := time.Now()
+	if err := waitPort(ctx, closed, time.Minute); err != context.Canceled || time.Since(began) > 10*time.Second {
+		t.Errorf("waitPort after Ctrl+C = %v after %s; want %v at once", err, time.Since(began), context.Canceled)
+	}
+}
+
+// After Ctrl+C, a llama-server --list-devices or a fitter that never answers,
+// as with a silent worker, is ended and its wait returns at once, also when
+// the program itself never got the Ctrl+C.
+func TestLlamaInterrupted(t *testing.T) {
+	dir := t.TempDir()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"llama-server", "llama-fit-params"} {
+		to := filepath.Join(dir, exeName(name))
+		if os.Link(self, to) != nil {
+			data, err := os.ReadFile(self)
+			if err == nil {
+				err = os.WriteFile(to, data, 0o755)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	t.Setenv("LLMPOOL_TEST_HANG", "1")
+	cfg := &Config{LlamaDir: dir, Model: filepath.Join(dir, "m.gguf"), Ctx: 4096, Parallel: 1}
+	for name, run := range map[string]func(context.Context) error{
+		"--list-devices": func(ctx context.Context) error { _, err := listDevices(ctx, cfg); return err },
+		"the fitter": func(ctx context.Context) error {
+			_, err := makePlan(ctx, cfg, []Device{{ID: "CUDA0", Label: "CUDA0"}})
+			return err
+		},
+	} {
+		ctx, cancel := context.WithCancel(context.Background())
+		time.AfterFunc(300*time.Millisecond, cancel)
+		done := make(chan error, 1)
+		go func() { done <- run(ctx) }()
+		select {
+		case err := <-done:
+			if err != context.Canceled {
+				t.Errorf("%s after Ctrl+C = %v; want %v", name, err, context.Canceled)
+			}
+		case <-time.After(20 * time.Second):
+			t.Fatalf("%s still waits 20 s after Ctrl+C", name)
+		}
+		cancel()
+	}
+}
+
+// stopHelper stands in for a supervisor: run as a child of the test, it ends
+// by itself once the stop marker is there, or never when asked to ignore it.
+func TestStopHelper(t *testing.T) {
+	marker := os.Getenv("LLMPOOL_STOP_HELPER")
+	if marker == "" {
+		t.Skip("run by TestStopSupervisor only")
+	}
+	for {
+		if _, err := os.Stat(marker); err == nil && os.Getenv("LLMPOOL_STOP_IGNORE") == "" {
+			os.Exit(0)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// stop lets a supervisor that sees the marker end by itself, and kills one
+// that does not once supervisorGrace is over.
+func TestStopSupervisor(t *testing.T) {
+	useStateDir(t)
+	grace := supervisorGrace
+	defer func() { supervisorGrace = grace }()
+	supervisorGrace = 3 * time.Second
+	for _, ignore := range []bool{false, true} {
+		os.Remove(stoppingPath())
+		cmd := exec.Command(os.Args[0], "-test.run=^TestStopHelper$")
+		cmd.Env = append(os.Environ(), "LLMPOOL_STOP_HELPER="+stoppingPath())
+		if ignore {
+			cmd.Env = append(cmd.Env, "LLMPOOL_STOP_IGNORE=1")
+		}
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		sup := Proc{Name: strings.TrimSuffix(filepath.Base(os.Args[0]), ".exe"), PID: cmd.Process.Pid, Log: filepath.Join(stateDir(), "supervise.log")}
+		st := &State{Procs: []Proc{sup}}
+		if got, err := stopSupervisor(st, sup); err != nil || got != st {
+			t.Errorf("stopSupervisor(ignoring the marker: %v) = %v, %v; want the state as it was", ignore, got, err)
+		}
+		err := cmd.Wait()
+		if killed := err != nil; killed != ignore {
+			t.Errorf("ignoring the marker: %v; the supervisor ended with %v, want it killed: %v", ignore, err, ignore)
+		}
 	}
 }

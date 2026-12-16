@@ -454,7 +454,7 @@ WITH DRAFTING
 <dt>options</dt><dd><a href="#o-config">-config</a></dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>if part of the model fits on no device, it says how much and what would fix it.</p><p class="n"><span aria-hidden="true"># </span>it also names a smaller copy of the model in the same folder: firmly when the files' metadata give the same name, as a maybe to check when only their shape matches.</p></div></div>
 
-<div class="r"><dl class="m"><dt>llmpool start <span class="where">&nbsp; host</span></dt><dd>Starts the pool and waits until it answers. If the plan gives the workers no layers, it runs the model on this machine without them. Ctrl+C while it waits stops everything it started.
+<div class="r"><dl class="m"><dt>llmpool start <span class="where">&nbsp; host</span></dt><dd>Starts the pool and waits until it answers. If the plan gives the workers no layers, it runs the model on this machine without them. Ctrl+C at any point stops everything it started.
 <dl class="k"><dt>network</dt><dd>Everything <code>plan</code> does, then sends each worker its share of the model. Slow the first time.</dd>
 <dt>starts</dt><dd><code>llama-server</code> in the background, and a small encrypted link for each worker that has a secret.</dd>
 <dt>listens</dt><dd><code>127.0.0.1:9931</code> by default, which only this computer can reach.</dd>

@@ -194,7 +194,8 @@ func stopAll(s *State) {
 	os.Remove(statePath())
 }
 
-func waitPort(addr string, timeout time.Duration) error {
+// waitPort returns ctx's error as soon as ctx ends.
+func waitPort(ctx context.Context, addr string, timeout time.Duration) error {
 	deadline := time.Now().Add(timeout)
 	for {
 		conn, err := net.DialTimeout("tcp", addr, time.Second)
@@ -205,7 +206,11 @@ func waitPort(addr string, timeout time.Duration) error {
 		if time.Now().After(deadline) {
 			return err
 		}
-		time.Sleep(300 * time.Millisecond)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(300 * time.Millisecond):
+		}
 	}
 }
 
@@ -264,18 +269,24 @@ func loadHint(err error, drafting bool) error {
 }
 
 // bringUp starts local workers, checks that every worker is reachable and
-// works out the split.
-func bringUp(cfg *Config, st *State) ([]Device, Plan, error) {
+// works out the split. Once ctx ends it starts nothing more.
+func bringUp(ctx context.Context, cfg *Config, st *State) ([]Device, Plan, error) {
 	if err := os.MkdirAll(stateDir(), 0o755); err != nil {
 		return nil, Plan{}, err
 	}
 	for i, w := range cfg.Workers {
+		if ctx.Err() != nil {
+			return nil, Plan{}, ctx.Err()
+		}
 		if w.Local {
 			if err := st.spawn("worker-"+w.Name, nil, exe(cfg, "ggml-rpc-server"), localWorkerArgs(w)...); err != nil {
 				return nil, Plan{}, fmt.Errorf("worker %q: %w", w.Name, err)
 			}
 		}
-		if err := waitPort(w.Addr, 20*time.Second); err != nil {
+		if err := waitPort(ctx, w.Addr, 20*time.Second); err != nil {
+			if ctx.Err() != nil {
+				return nil, Plan{}, err
+			}
 			if w.Local {
 				return nil, Plan{}, fmt.Errorf("worker %q did not come up; see %s", w.Name, filepath.Join(stateDir(), "worker-"+w.Name+".log"))
 			}
@@ -309,27 +320,36 @@ func bringUp(cfg *Config, st *State) ([]Device, Plan, error) {
 			st.Tunnels[w.Name] = via
 		}
 		env, args := tunnelArgs(w, via)
+		if ctx.Err() != nil {
+			return nil, Plan{}, ctx.Err()
+		}
 		if err := st.spawn("tunnel-"+w.Name, env, self, args...); err != nil {
 			return nil, Plan{}, fmt.Errorf("worker %q: %w", w.Name, err)
 		}
-		if err := waitPort(via, 20*time.Second); err != nil {
+		if err := waitPort(ctx, via, 20*time.Second); err != nil {
+			if ctx.Err() != nil {
+				return nil, Plan{}, err
+			}
 			return nil, Plan{}, fmt.Errorf("the encrypted link to worker %q did not start; see %s", w.Name, filepath.Join(stateDir(), "tunnel-"+w.Name+".log"))
 		}
 		cfg.Workers[i].via = via
 	}
-	return planPool(cfg)
+	return planPool(ctx, cfg)
 }
 
 // planPool asks every device how much memory it has and works out the split.
 // Each call watches the Macs afresh, so it can plan again for a running pool.
-func planPool(cfg *Config) ([]Device, Plan, error) {
-	devs, err := listDevices(cfg)
+func planPool(ctx context.Context, cfg *Config) ([]Device, Plan, error) {
+	devs, err := listDevices(ctx, cfg)
 	if err != nil {
 		return nil, Plan{}, err
 	}
 	cfg.guards = nil
-	cfg.notes = cfg.useMemory(devs, readMemory)
-	plan, err := makePlan(cfg, devs)
+	cfg.notes = cfg.useMemory(ctx, devs, readMemory)
+	if ctx.Err() != nil {
+		return nil, Plan{}, ctx.Err()
+	}
+	plan, err := makePlan(ctx, cfg, devs)
 	return devs, plan, err
 }
 
@@ -646,6 +666,11 @@ func cmdStart(cfg *Config) error {
 	}
 	began := time.Now()
 	st := &State{URL: apiURL(cfg), Model: cfg.Model}
+	// What this start runs is detached and does not get a Ctrl+C, so without
+	// this one at any point would leave it running. ctx is checked before each
+	// process is started.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
 	if cfg.Supervise {
 		st.Config = cfg.path
 	}
@@ -663,9 +688,12 @@ func cmdStart(cfg *Config) error {
 		}
 		st.KeyFile = keyPath()
 	}
-	devs, plan, err := bringUp(cfg, st)
+	devs, plan, err := bringUp(ctx, cfg, st)
 	if err != nil {
 		stopAll(st)
+		if ctx.Err() != nil {
+			return errInterrupted
+		}
 		return err
 	}
 	printPlan(cfg, devs, plan)
@@ -685,13 +713,17 @@ func cmdStart(cfg *Config) error {
 	for _, line := range keyLines(cfg) {
 		fmt.Println(line)
 	}
-	if err := cfg.waitForMemory(); err != nil {
+	if err := cfg.waitForMemory(ctx); err != nil {
 		stopAll(st)
+		if ctx.Err() != nil {
+			return errInterrupted
+		}
 		return err
 	}
-	// Ctrl+C while the model loads would otherwise leave everything running.
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	defer stop()
+	if ctx.Err() != nil {
+		stopAll(st)
+		return errInterrupted
+	}
 	if err := st.spawn("host", nil, exe(cfg, "llama-server"), args...); err != nil {
 		stopAll(st)
 		return err
@@ -701,12 +733,15 @@ func cmdStart(cfg *Config) error {
 	if err := waitHealthy(ctx, st.serverURL(), st.Procs[len(st.Procs)-1], noting); err != nil {
 		stopAll(st)
 		if ctx.Err() != nil {
-			return errors.New("interrupted; everything this start had begun is stopped again")
+			return errInterrupted
 		}
 		return loadHint(err, drafting)
 	}
-	stop()
 	if cfg.Relay {
+		if ctx.Err() != nil {
+			stopAll(st)
+			return errInterrupted
+		}
 		if err := startRelay(cfg, st); err != nil {
 			stopAll(st)
 			return fmt.Errorf("the relay did not start: %w. Everything was stopped; run `llmpool start` again, or set \"relay\" to false", err)
@@ -715,11 +750,22 @@ func cmdStart(cfg *Config) error {
 	// The supervisor waits for lost workers; with none in use it has no job.
 	supervised := cfg.Supervise && (pooled || len(cfg.Workers) == 0)
 	if supervised {
+		if ctx.Err() != nil {
+			stopAll(st)
+			return errInterrupted
+		}
 		if err := startSupervisor(cfg, st); err != nil {
 			stopAll(st)
 			return fmt.Errorf("the supervisor did not start: %w. Everything was stopped; run `llmpool start` again, or set \"supervise\" to false", err)
 		}
 	}
+	// A Ctrl+C during the last start is seen here. stop ends ctx too, so it
+	// comes after; from then on the pool runs on.
+	if ctx.Err() != nil {
+		stopAll(st)
+		return errInterrupted
+	}
+	stop()
 	fmt.Printf("Ready after %s\n  chat page:   %s\n  OpenAI API:  %s/v1\n  logs:        %s\n",
 		time.Since(began).Round(time.Second), st.URL, st.URL, stateDir())
 	if supervised {
@@ -730,6 +776,8 @@ func cmdStart(cfg *Config) error {
 	}
 	return nil
 }
+
+var errInterrupted = errors.New("interrupted; everything this start had begun is stopped again")
 
 // startSupervisor starts `llmpool supervise`, which outlives this command.
 func startSupervisor(cfg *Config, st *State) error {
@@ -749,8 +797,13 @@ func cmdPlan(cfg *Config) error {
 		return err
 	}
 	st := &State{}
-	devs, plan, err := bringUp(cfg, st)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	devs, plan, err := bringUp(ctx, cfg, st)
 	stopAll(st)
+	if ctx.Err() != nil {
+		return errors.New("interrupted; the workers and links this plan started are stopped again")
+	}
 	if err != nil {
 		return err
 	}
@@ -779,12 +832,23 @@ func cmdStop() error {
 	return nil
 }
 
+// supervisorGrace is how long stop lets the supervisor end by itself before it
+// kills it: three of its rounds, or one wait between asking the workers.
+// Tests shorten it.
+var supervisorGrace = 6 * time.Second
+
 // stopSupervisor ends the supervisor before anything else, so it cannot start
 // llama-server again behind stop's back, and returns the state as the
 // supervisor left it: it may have just replaced llama-server.
 func stopSupervisor(st *State, sup Proc) (*State, error) {
 	if err := os.WriteFile(stoppingPath(), nil, 0o644); err != nil {
 		return nil, err
+	}
+	// Killed at once, it could be between starting a process and recording it.
+	// It looks for the marker every supervisePoll and after each start, so it
+	// mostly ends by itself in this time.
+	for deadline := time.Now().Add(supervisorGrace); alive(sup) && time.Now().Before(deadline); {
+		time.Sleep(200 * time.Millisecond)
 	}
 	if alive(sup) {
 		if proc, err := os.FindProcess(sup.PID); err == nil {
@@ -1024,7 +1088,7 @@ func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, ca
 	}
 	go func() {
 		backend := net.JoinHostPort(host, port)
-		if waitPort(backend, 20*time.Second) == nil {
+		if waitPort(context.Background(), backend, 20*time.Second) == nil {
 			serveGuard(guard, backend, allowed, open)
 		}
 	}()

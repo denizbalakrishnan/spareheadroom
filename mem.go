@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net"
@@ -126,10 +127,15 @@ type memGuard struct {
 
 // settle waits until the machine's free memory stops rising. A pool that was
 // just stopped is still handing memory back, and a reading taken then is too low.
-func (g *memGuard) settle() (Memory, bool) {
+// It gives up at once, with ok false, when ctx ends.
+func (g *memGuard) settle(ctx context.Context) (Memory, bool) {
 	mem, ok := g.read()
 	for i := 0; ok && i < 15; i++ {
-		time.Sleep(2 * memPoll)
+		select {
+		case <-ctx.Done():
+			return mem, false
+		case <-time.After(2 * memPoll):
+		}
 		next, again := g.read()
 		if !again || next.AvailMiB <= mem.AvailMiB+256 {
 			break
@@ -145,9 +151,12 @@ func (g *memGuard) settle() (Memory, bool) {
 // for the plan. A device whose margin the config sets is left as configured,
 // and so is one whose machine does not answer. read is readMemory, or a
 // stand-in for it in tests.
-func (c *Config) useMemory(devs []Device, read func(workerAddr string) (Memory, bool)) []string {
+func (c *Config) useMemory(ctx context.Context, devs []Device, read func(workerAddr string) (Memory, bool)) []string {
 	var notes []string
 	for _, d := range devs {
+		if ctx.Err() != nil {
+			return notes
+		}
 		name, id, lent := strings.Cut(d.Label, "/")
 		addr := ""
 		if lent {
@@ -163,7 +172,7 @@ func (c *Config) useMemory(devs []Device, read func(workerAddr string) (Memory, 
 			continue
 		}
 		g := &memGuard{name: name, read: func() (Memory, bool) { return read(addr) }}
-		mem, ok := g.settle()
+		mem, ok := g.settle(ctx)
 		if !ok {
 			continue
 		}
@@ -187,8 +196,9 @@ func (c *Config) useMemory(devs []Device, read func(workerAddr string) (Memory, 
 // waitForMemory holds the next step until every watched Mac has taken back
 // the memory the previous step used. The fitter makes real test allocations
 // and Metal releases them a moment after the process ends; loading on top of
-// memory not yet released is how a Mac runs out.
-func (c *Config) waitForMemory() error {
+// memory not yet released is how a Mac runs out. It returns ctx's error as
+// soon as ctx ends.
+func (c *Config) waitForMemory(ctx context.Context) error {
 	for _, g := range c.guards {
 		for tries := 0; ; tries++ {
 			mem, ok := g.read()
@@ -198,7 +208,11 @@ func (c *Config) waitForMemory() error {
 			if tries == 60 {
 				return fmt.Errorf("%s has %d MiB of memory free and had %d MiB before llmpool started: something is still holding the rest. Nothing was loaded; try again in a minute", g.name, mem.AvailMiB, g.base)
 			}
-			time.Sleep(memPoll)
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(memPoll):
+			}
 		}
 	}
 	return nil

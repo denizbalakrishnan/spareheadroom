@@ -2,9 +2,21 @@ package main
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
+	"time"
 )
+
+// TestMain lets the test program stand in for a llama.cpp program that never
+// answers: run with LLMPOOL_TEST_HANG set, it only waits until it is ended.
+func TestMain(m *testing.M) {
+	if os.Getenv("LLMPOOL_TEST_HANG") != "" {
+		time.Sleep(time.Hour)
+		os.Exit(1)
+	}
+	os.Exit(m.Run())
+}
 
 func TestRun(t *testing.T) {
 	for _, c := range []struct {

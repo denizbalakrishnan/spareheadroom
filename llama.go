@@ -77,8 +77,8 @@ func parseDevices(out string) []Device {
 // listDevices returns the devices in priority order: the host's own first,
 // then each worker's as the config lists them. llama.cpp silently drops a
 // worker it cannot reach, so a worker showing fewer devices than the config
-// promises is an error.
-func listDevices(cfg *Config) ([]Device, error) {
+// promises is an error. Once ctx ends, it stops llama-server and returns ctx's error.
+func listDevices(ctx context.Context, cfg *Config) ([]Device, error) {
 	// --list-devices acts the moment it is parsed, so --rpc must come before it.
 	var args []string
 	if len(cfg.Workers) > 0 {
@@ -87,14 +87,17 @@ func listDevices(cfg *Config) ([]Device, error) {
 	args = append(args, "--list-devices")
 	// A worker that takes the connection but never answers would hold this
 	// forever. The supervisor, which has no one watching it, sets a limit.
-	ctx := context.Background()
+	wait := ctx
 	if cfg.deviceWait > 0 {
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, cfg.deviceWait)
+		wait, cancel = context.WithTimeout(ctx, cfg.deviceWait)
 		defer cancel()
 	}
-	out, err := exec.CommandContext(ctx, exe(cfg, "llama-server"), args...).CombinedOutput()
+	out, err := exec.CommandContext(wait, exe(cfg, "llama-server"), args...).CombinedOutput()
 	if err != nil && ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if err != nil && wait.Err() != nil {
 		return nil, fmt.Errorf("llama-server --list-devices had no answer after %s: a worker is taking connections without answering. Start `llmpool worker` again on each helper machine, then try again", cfg.deviceWait)
 	}
 	if err != nil {
@@ -145,11 +148,11 @@ func orderDevices(cfg *Config, found []Device) ([]Device, error) {
 // makePlan adds devices one at a time, in priority order, and stops as soon as
 // the whole model fits. A model that fits on the fastest device alone is not
 // spread over slower ones.
-func makePlan(cfg *Config, devs []Device) (Plan, error) {
+func makePlan(ctx context.Context, cfg *Config, devs []Device) (Plan, error) {
 	var p Plan
 	for k := 1; k <= len(devs); k++ {
 		var err error
-		if p, err = fit(cfg, devs[:k]); err != nil {
+		if p, err = fit(ctx, cfg, devs[:k]); err != nil {
 			return p, err
 		}
 		if p.HostLayers() == 0 {
@@ -160,7 +163,11 @@ func makePlan(cfg *Config, devs []Device) (Plan, error) {
 	// move layers off the host's CPU, the slowest place for them. It also slows
 	// prompt reading, so it is kept only when it moves layers.
 	if p.HostLayers() > 0 && !slices.Contains(cfg.ServerArgs, "-ub") && !slices.Contains(cfg.ServerArgs, "--ubatch-size") {
-		if q, err := fit(cfg, devs, "-ub", smallBatch); err == nil && q.HostLayers() < p.HostLayers() {
+		q, err := fit(ctx, cfg, devs, "-ub", smallBatch)
+		if ctx.Err() != nil {
+			return Plan{}, ctx.Err()
+		}
+		if err == nil && q.HostLayers() < p.HostLayers() {
 			q.Saved = p.HostLayers() - q.HostLayers()
 			q.Args = append(q.Args, "-ub", smallBatch)
 			p = q
@@ -211,8 +218,8 @@ func fitterArgs(cfg *Config) []string {
 
 // fit asks llama.cpp's own fitter how many layers each device can hold. The
 // fitter does real test allocations, so context and compute buffers are counted.
-func fit(cfg *Config, use []Device, extra ...string) (Plan, error) {
-	if err := cfg.waitForMemory(); err != nil {
+func fit(ctx context.Context, cfg *Config, use []Device, extra ...string) (Plan, error) {
+	if err := cfg.waitForMemory(ctx); err != nil {
 		return Plan{}, err
 	}
 	// The fitter fills the last device in the list first, so priority order goes in reversed.
@@ -231,10 +238,13 @@ func fit(cfg *Config, use []Device, extra ...string) (Plan, error) {
 	args = append(args, "-m", cfg.Model, "-c", strconv.Itoa(cfg.Ctx), "-dev", dev, "-fitt", strings.Join(margins, ","))
 	args = append(args, fitterArgs(cfg)...)
 	args = append(args, extra...)
-	cmd := exec.Command(exe(cfg, "llama-fit-params"), args...)
+	cmd := exec.CommandContext(ctx, exe(cfg, "llama-fit-params"), args...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return Plan{}, ctx.Err()
+		}
 		return Plan{}, fmt.Errorf("llama-fit-params: %w\n%s", err, tail(stderr.String(), 15))
 	}
 	blocks, err := blockCount(cfg.Model)

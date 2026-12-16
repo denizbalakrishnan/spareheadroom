@@ -190,19 +190,19 @@ func recoverPool(base *Config, st *State, h int) error {
 		return errStopping
 	}
 	for _, w := range cfg.Workers {
-		if w.via != "" && waitPort(w.via, 20*time.Second) != nil {
+		if w.via != "" && waitPort(context.Background(), w.via, 20*time.Second) != nil {
 			return fmt.Errorf("the encrypted link to worker %q is not up; see %s", w.Name, filepath.Join(stateDir(), "tunnel-"+w.Name+".log"))
 		}
 	}
 	say("planning the split")
-	devs, plan, err := planPool(cfg)
+	devs, plan, err := planPool(context.Background(), cfg)
 	if err != nil {
 		return err
 	}
 	printPlan(cfg, devs, plan)
 	args, _ := startArgs(cfg, plan)
 	say("loading the model")
-	if err := cfg.waitForMemory(); err != nil {
+	if err := cfg.waitForMemory(context.Background()); err != nil {
 		return err
 	}
 	if beingStopped() {
@@ -214,6 +214,11 @@ func recoverPool(base *Config, st *State, h int) error {
 	}
 	if err := st.respawn(h, nil, exe(cfg, "llama-server"), args...); err != nil {
 		return err
+	}
+	// The new llama-server is recorded; stop, waiting for this process to end,
+	// then reads it and stops it.
+	if beingStopped() {
+		return errStopping
 	}
 	if err := waitHealthy(context.Background(), st.serverURL(), st.Procs[h], nil); err != nil {
 		return err
@@ -258,6 +263,9 @@ func waitForWorkers(cfg *Config, st *State, failed time.Time) error {
 		}
 		if err := reviveLocal(cfg, st, revived); err != nil {
 			return err
+		}
+		if beingStopped() {
+			return errStopping
 		}
 		i := slices.IndexFunc(cfg.Workers, func(w Worker) bool {
 			r := ask(w)

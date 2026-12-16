@@ -557,6 +557,33 @@ Not tested: `llmpool dedicate` on the real PC, which needs a restart.
 
 Not tested: the relay on the pair or with the 27B model, Claude Code through it, and what it costs in speed. The Mac was not reachable, so no pool test ran.
 
+**The relay on the real failure, and the API key** (2026-12-16). llmpool e3143c8, built from that commit, llama.cpp b12774, on the PC alone. The HTTP 500 comes from the 27B model's chat template, not its weights, so that template was read out of the Q4_0 file and given to Qwen3 1.7B Q4_0 with `"server_args": ["--chat-template-file", ...]`. `"relay": true`, `"api_key": true`, context 8,192, the default listen address, which only this PC can reach. One load, ready in 3 s. The PC was short of memory: 3.1 GB available before the load, 1.7 GB at the lowest.
+
+*Where the system message stands*, over `/v1/chat/completions` with thinking off, one request each, sent straight to llama-server and then through the relay:
+
+| Messages | Straight to llama-server | Through the relay |
+|---|---|---|
+| system first | 200 | 200 |
+| system second | 500 | 200 |
+| system first, another later | 500 | 200 |
+| developer first | 200 | 200 |
+| developer second | 500 | **500** |
+| developer first, system later | 500 | 200 |
+
+Every 500 was the same `System message must be at the beginning.` The relay cures it for the role `system`. The template refuses a late `developer` message too, and the relay of this build leaves that one where it is. On `/v1/messages` a late system message gave 500 straight and 200 through the relay, with and without a top-level system prompt.
+
+*Claude Code 2.1.332 through this relay*, as shipped with `--tools Read`, the task of 2026-12-13, the key in its own environment variable: it ended normally after 15 s and no request failed. It did not do the task. The 1.7B model wrote the Read call as plain text, so no tool ran. To check that the relay made the difference, four Claude Code requests kept from 2026-12-13, each with `--tools Read`, were sent again with the answer cut to 30 tokens: all four gave 500 straight and 200 through the relay. A fifth, from a run with `--bare`, gave 200 both ways; its late system message is empty.
+
+*The API key.* `start` said that the pool asks for a key and named the file that holds it; `llmpool status -show-key` printed it. On both chat routes, straight and through the relay: no key 401, a wrong key 401, the key as `Authorization: Bearer` 200, the key as `x-api-key` 200. `/health` answered 200 without a key. `status` and `bench` worked with the key on. The built-in chat page opened without a key, said `Access denied` and offered a button to enter one; none was entered.
+
+*Speed and streaming.* `bench`: 93.63 tok/s (93.62 to 93.73), first token after 0.44 s, through the relay. A streamed answer of 158 chunks came with a median gap of 10.4 ms straight and 10.5 ms through the relay, none held back.
+
+*With llama-server ended by hand behind the relay*, the two faults of the note above are gone. The 502 carried a JSON error in the shape of each route, and `status` ended with ``is not answering: llama-server is not running. Run `llmpool stop`, then `llmpool start`.`` After `stop` no process was left and neither port was listening.
+
+Not tested: the relay with the 27B model itself or on the pair, a tool call completed through it, the key with a pool that other machines can reach, and a state folder whose path has spaces.
+
+*Why Q4_K_M got no suggestion on 2026-12-14*, read from the files' metadata, no load: the Q4_K_M file gives its base name as `Qwen_Qwen3.8`, the other two as `Qwen3.8-27B`, and b8d195f asked for the same name. Architecture, layer count (65) and size label (27B) agree in all three. Since af48973 `plan` takes those as enough for a maybe, and names the Q4_0 file as `Possibly faster`.
+
 **Mac alone, graphics memory + RAM, on battery** (2026-11-19). MacBook Pro, Apple M5, 16 GB, macOS 26.6.2, Low Power Mode off, battery 61% falling to 40%. Driven from the PC over SSH. Split chosen by llama.cpp's fitter: 43 layers on Metal, 23 in RAM. Metal reported 12.1 GB free before loading.
 
 The server's own timers gave 0.08, 0.07 and 0.07 tok/s (80 tokens in 974 s, 1,144 s and 1,155 s). The three runs took 3,401 s in total.

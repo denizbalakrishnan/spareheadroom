@@ -520,7 +520,7 @@ WITH DRAFTING
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>device names come from llama.cpp, such as MTL0 on a Mac.</p></div></div>
 <div class="r"><dl class="m"><dt id="o-threads">-threads N</dt><dd>Processor threads for the processor device, when a worker lends its processor. Passed to <code>rpc-server</code>; 0 means llama.cpp's default.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>matters only for a worker without a graphics device.</p></div></div>
-<div class="r"><dl class="m"><dt id="o-close">-close NAMES</dt><dd>Before lending, asks every window of the programs named, such as <code>"editor,game"</code>, to close. Forces none. Reports which closed, which are still running and how much graphics memory was freed.</dd></dl>
+<div class="r"><dl class="m"><dt id="o-close">-close NAMES</dt><dd>Before lending, asks every window of the programs named, such as <code>"editor,game"</code>, to close. Forces none. Reports which closed, which are still running and how much graphics memory was freed. Refuses the program the worker runs inside when it can tell, such as the editor whose terminal started it.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>a program that doesn't close is left running.</p></div></div>
 
 <h3>init, plan, start</h3>

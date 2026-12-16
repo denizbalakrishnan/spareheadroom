@@ -42,6 +42,8 @@ func closeNames(list string, mac bool) (names, refused []string) {
 			refused = append(refused, fmt.Sprintf("Not asked: %s is part of %s, and llmpool leaves %s alone.", name, system, system))
 		case ownProgram(key):
 			refused = append(refused, fmt.Sprintf("Not asked: %s is llmpool's own or llama.cpp's. `llmpool stop` stops a pool.", name))
+		case runsThis(key):
+			refused = append(refused, fmt.Sprintf("Not asked: this worker runs inside %s, and closing it would end the worker too.", name))
 		default:
 			names = append(names, name)
 		}

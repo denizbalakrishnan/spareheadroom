@@ -62,6 +62,71 @@ func TestCloseRefused(t *testing.T) {
 	}
 }
 
+// A program the worker runs in, such as the editor whose terminal started it,
+// is never asked to close, and the worker's hint does not name it.
+func TestCloseRunsIn(t *testing.T) {
+	in := runsIn
+	t.Cleanup(func() { runsIn = in })
+	runsIn = func() []string { return []string{"llmpool.exe", "bash.exe", "Code.exe", "explorer.exe"} }
+	names, refused := closeNames("code,editor,Bash.EXE", false)
+	if want := []string{"editor"}; !reflect.DeepEqual(names, want) || len(refused) != 2 || !strings.Contains(refused[0], "runs inside code") {
+		t.Errorf("closeNames asks %q and refuses %q; want only editor asked", names, refused)
+	}
+	if err := closeRefused("Code", false); err == nil {
+		t.Error("closeRefused allows the program the worker runs in")
+	}
+	held := []Held{{Name: "Code", MiB: 3000}, {Name: "Game", MiB: 2000}, {Name: "Windows", MiB: 900, Fixed: true}}
+	got := strings.Join(workerHeld(held, false, true), "\n")
+	if !strings.Contains(got, `-close "Game"`) {
+		t.Errorf("workerHeld hint:\n%s\nwant -close \"Game\" alone", got)
+	}
+	if got := strings.Join(workerHeld(held[:1], false, true), "\n"); strings.Contains(got, "-close") {
+		t.Errorf("workerHeld suggests closing what the worker runs in:\n%s", got)
+	}
+
+	runsIn = func() []string { return []string{"llmpool", "zsh", "Visual Studio Code.app"} }
+	if names, refused := closeNames("Visual Studio Code", true); names != nil || len(refused) != 1 {
+		t.Errorf("closeNames on a Mac asks %q and refuses %q; want it refused", names, refused)
+	}
+}
+
+// The chain of parents ends at a loop, at a parent that is not listed, and at
+// one whose id was given again to a newer process.
+func TestChainFrom(t *testing.T) {
+	procs := map[int]procNode{
+		10: {20, "llmpool.exe"}, 20: {30, "bash.exe"}, 30: {40, "Code.exe"}, 40: {99, "explorer.exe"},
+		50: {60, "a"}, 60: {50, "b"},
+	}
+	for _, c := range []struct {
+		pid    int
+		reused func(parent, child int) bool
+		want   []string
+	}{
+		{10, nil, []string{"llmpool.exe", "bash.exe", "Code.exe", "explorer.exe"}},
+		{50, nil, []string{"a", "b"}},
+		{10, func(parent, child int) bool { return parent == 30 }, []string{"llmpool.exe", "bash.exe"}},
+		{7, nil, nil},
+	} {
+		if got := chainFrom(c.pid, procs, c.reused); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("chainFrom(%d) = %q; want %q", c.pid, got, c.want)
+		}
+	}
+}
+
+func TestParsePS(t *testing.T) {
+	out := `    1     0 /sbin/launchd
+  500     1 /Applications/Visual Studio Code.app/Contents/MacOS/Electron
+  510   500 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper
+  520   510 /bin/zsh
+  530   520 llmpool
+  bad line
+`
+	got := chainFrom(530, parsePS(out), nil)
+	if want := []string{"llmpool", "zsh", "Visual Studio Code", "Visual Studio Code", "launchd"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("chain from ps = %q; want %q", got, want)
+	}
+}
+
 // Told to quit, an application that is not running would be started first.
 func TestCloseCommand(t *testing.T) {
 	for name, want := range map[string][]string{
@@ -88,12 +153,13 @@ func TestProgramKey(t *testing.T) {
 // standIn replaces what touches the machine for one test, and the waits.
 func standIn(t *testing.T) {
 	t.Helper()
-	held, inUse, mh, mm, running, ask := gpuHeld, gpuInUse, macHeld, macMemory, runningPrograms, askClose
+	held, inUse, mh, mm, running, ask, in := gpuHeld, gpuInUse, macHeld, macMemory, runningPrograms, askClose, runsIn
 	wait, poll, settle := closeWait, closePoll, closeSettle
 	t.Cleanup(func() {
-		gpuHeld, gpuInUse, macHeld, macMemory, runningPrograms, askClose = held, inUse, mh, mm, running, ask
+		gpuHeld, gpuInUse, macHeld, macMemory, runningPrograms, askClose, runsIn = held, inUse, mh, mm, running, ask, in
 		closeWait, closePoll, closeSettle = wait, poll, settle
 	})
+	runsIn = func() []string { return nil }
 	closeWait, closePoll, closeSettle = 50*time.Millisecond, time.Millisecond, 0
 	gpuHeld = func() ([]Held, string, bool) { t.Error("gpuHeld was not stood in for"); return nil, "", false }
 	gpuInUse = func(string) (int, bool) { t.Error("gpuInUse was not stood in for"); return 0, false }

@@ -4,6 +4,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -26,4 +27,17 @@ func TestRealHeld(t *testing.T) {
 	t.Logf("chosen adapter %q (ok=%v): %d MiB in use (ok=%v), %d programs on it", adapter, ok, inUse, inOK, len(held))
 	shown, ok := localHeld()
 	t.Logf("worker start report (ok=%v):\n%s", ok, strings.Join(workerHeld(shown, false, true), "\n"))
+}
+
+// The chain starts at this test program and goes on to `go test`, which
+// started it. It only reads.
+func TestReadRunsIn(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Skip(err)
+	}
+	chain := readRunsIn()
+	if len(chain) < 2 || !strings.EqualFold(chain[0], filepath.Base(self)) {
+		t.Errorf("readRunsIn = %q; want %s first, then what started it", chain, filepath.Base(self))
+	}
 }

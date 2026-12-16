@@ -6,6 +6,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -62,8 +63,12 @@ func requestClose(name string) error {
 	if err := closeRefused(name, true); err != nil {
 		return err
 	}
+	// macOS may first ask whether llmpool may control the application, in a
+	// window nobody may be there to answer.
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
 	argv := closeCommand(name)
-	return exec.Command(argv[0], argv[1:]...).Run()
+	return exec.CommandContext(ctx, argv[0], argv[1:]...).Run()
 }
 
 // keepAwake asks the system not to sleep until this process ends. It changes

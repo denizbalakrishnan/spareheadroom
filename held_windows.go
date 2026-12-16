@@ -3,6 +3,7 @@
 package main
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
 	"sync"
@@ -128,4 +129,43 @@ func readGPUInUse(adapter string) (int, bool) {
 		return 0, false
 	}
 	return adapterInUse(counters, adapter)
+}
+
+// readRunsIn reads every process once from a snapshot. Windows keeps a
+// process's parent id after the parent ends and may give that id to a new
+// process, so a parent that started after its child is taken as gone.
+func readRunsIn() []string {
+	snap, err := syscall.CreateToolhelp32Snapshot(syscall.TH32CS_SNAPPROCESS, 0)
+	if err != nil {
+		return nil
+	}
+	defer syscall.CloseHandle(snap)
+	procs := map[int]procNode{}
+	e := syscall.ProcessEntry32{Size: uint32(unsafe.Sizeof(syscall.ProcessEntry32{}))}
+	for err = syscall.Process32First(snap, &e); err == nil; err = syscall.Process32Next(snap, &e) {
+		procs[int(e.ProcessID)] = procNode{int(e.ParentProcessID), syscall.UTF16ToString(e.ExeFile[:])}
+	}
+	return chainFrom(os.Getpid(), procs, startedAfter)
+}
+
+// startedAfter reports whether parent started after child. With either time
+// unread it says no, and the chain goes on.
+func startedAfter(parent, child int) bool {
+	p, okp := startTime(parent)
+	c, okc := startTime(child)
+	return okp && okc && p > c
+}
+
+func startTime(pid int) (int64, bool) {
+	const queryLimitedInformation = 0x1000
+	h, err := syscall.OpenProcess(queryLimitedInformation, false, uint32(pid))
+	if err != nil {
+		return 0, false
+	}
+	defer syscall.CloseHandle(h)
+	var created, exited, kernel, user syscall.Filetime
+	if syscall.GetProcessTimes(h, &created, &exited, &kernel, &user) != nil {
+		return 0, false
+	}
+	return created.Nanoseconds(), true
 }

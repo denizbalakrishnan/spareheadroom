@@ -54,7 +54,67 @@ var (
 	macMemory       = localMemory
 	runningPrograms = listPrograms
 	askClose        = requestClose
+	// The programs this process runs in, itself and its parents, read once;
+	// nil if they cannot be read.
+	runsIn = sync.OnceValue(readRunsIn)
 )
+
+// runsThis reports whether key names a program this process runs in, such as
+// the editor whose terminal started it. Closing that would end the worker.
+// Windows Terminal can host a shell without being its parent, so it may not
+// be found this way.
+func runsThis(key string) bool {
+	return slices.ContainsFunc(runsIn(), func(name string) bool { return programKey(name) == key })
+}
+
+// procNode is a process as the chain of parents is read: its parent's id and
+// its program's name.
+type procNode struct {
+	parent int
+	name   string
+}
+
+// chainFrom names the program of pid and of each parent up from it. An id seen
+// before ends it, and so does a parent's id that reused says now belongs to a
+// process newer than the child: the parent is gone and its id was given again.
+func chainFrom(pid int, procs map[int]procNode, reused func(parent, child int) bool) []string {
+	var names []string
+	for seen := map[int]bool{}; pid > 0 && !seen[pid]; {
+		p, ok := procs[pid]
+		if !ok {
+			break
+		}
+		seen[pid] = true
+		names = append(names, p.name)
+		if reused != nil && reused(p.parent, pid) {
+			break
+		}
+		pid = p.parent
+	}
+	return names
+}
+
+// parsePS reads `ps -axo pid=,ppid=,comm=`. A name may hold spaces, and a
+// Mac gives the program's path, which is named as machineHeld names it.
+func parsePS(out string) map[int]procNode {
+	procs := map[int]procNode{}
+	for _, line := range strings.Split(out, "\n") {
+		pidField, rest, _ := strings.Cut(strings.TrimSpace(line), " ")
+		ppidField, comm, _ := strings.Cut(strings.TrimSpace(rest), " ")
+		pid, err1 := strconv.Atoi(pidField)
+		ppid, err2 := strconv.Atoi(ppidField)
+		comm = strings.TrimSpace(comm)
+		if err1 != nil || err2 != nil || comm == "" {
+			continue
+		}
+		name := macProgram(comm)
+		if name == "" {
+			name = path.Base(comm)
+		}
+		procs[pid] = procNode{ppid, name}
+	}
+	return procs
+}
 
 // windowsParts are programs that are Windows itself. What they hold is shown
 // as one line, and llmpool never asks one of them to close.
@@ -620,13 +680,13 @@ func workerHeld(held []Held, mac, hint bool) []string {
 		return nil
 	}
 	lines = append(lines, heldNote(!mac))
-	if hint && closable(held) {
-		var names []string
-		for _, h := range held {
-			if !h.Fixed && len(names) < 2 {
-				names = append(names, h.Name)
-			}
+	var names []string
+	for _, h := range held {
+		if hint && !h.Fixed && !runsThis(programKey(h.Name)) && len(names) < 2 {
+			names = append(names, h.Name)
 		}
+	}
+	if len(names) > 0 {
 		lines = append(lines, fmt.Sprintf("To ask some to close before lending, start the worker with -close and their names: -close %q. It asks, and forces none.", strings.Join(names, ",")))
 	}
 	return lines

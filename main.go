@@ -40,7 +40,7 @@ On the machine you use (the host):
   llmpool find                             list the workers on the network
   llmpool start  [-config llmpool.json]    start the pool and wait until it answers
   llmpool stop                             stop everything this machine started
-  llmpool status                           show what is running
+  llmpool status [-show-key]               show what is running; -show-key also prints the pool's API key
   llmpool plan   [-config llmpool.json]    show how the model would be split, without loading it
   llmpool bench  [-n 3] [-max-tokens 200] [-json] [-prompt relay|code|prose] [-seed N] [-no-think]
                                            measure the running pool
@@ -108,7 +108,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "stop":
 		do = cmdStop
 	case "status":
-		do = cmdStatus
+		showKey := fs.Bool("show-key", false, "also print the pool's API key, if llmpool made one")
+		do = func() error { return cmdStatus(*showKey) }
 	case "bench":
 		runs := fs.Int("n", 3, "number of runs")
 		maxTokens := fs.Int("max-tokens", 200, "tokens to generate per run")

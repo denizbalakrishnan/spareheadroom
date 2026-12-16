@@ -208,10 +208,14 @@ func recoverPool(base *Config, st *State, h int) error {
 	if beingStopped() {
 		return errStopping
 	}
+	key, err := st.apiKey()
+	if err != nil {
+		return err
+	}
 	if err := st.respawn(h, nil, exe(cfg, "llama-server"), args...); err != nil {
 		return err
 	}
-	if err := waitHealthy(context.Background(), st.serverURL(), st.Procs[h], nil); err != nil {
+	if err := waitHealthy(context.Background(), st.serverURL(), key, st.Procs[h], nil); err != nil {
 		return err
 	}
 	say("pool back after %ds", int(time.Since(failed).Seconds()))

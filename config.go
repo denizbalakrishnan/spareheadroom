@@ -46,6 +46,7 @@ type Config struct {
 	ServerArgs []string       `json:"server_args"` // extra llama-server arguments, passed through
 	Supervise  bool           `json:"supervise"`   // true: start llama-server again by itself once a lost worker answers
 	Relay      bool           `json:"relay"`       // true: serve through `llmpool relay`, which moves late system messages up
+	APIKey     *bool          `json:"api_key"`     // absent: ask for a key when other machines can reach "listen"; true: always; false: never
 
 	path       string        // absolute path of this file, for the supervisor
 	upstream   string        // with "relay": the 127.0.0.1 address llama-server listens on behind the relay

@@ -54,7 +54,14 @@ The answers are not checked. Any machine on the network can answer `llmpool init
 
 ### The host's chat page and API
 
-`llama-server` serves the chat page and the OpenAI-style API at the `listen` address in `llmpool.json`, by default `127.0.0.1:9931`, which only the host itself can reach. Set to another address, anyone who can reach it can use the model, with no password, over plain HTTP. `"--api-key", "SOME-KEY"` in `server_args` makes `llama-server` ask for that key; it does not encrypt the traffic.
+`llama-server` serves the chat page and the OpenAI-style API at the `listen` address in `llmpool.json`, by default `127.0.0.1:9931`, which only the host itself can reach. Set to an address other machines can reach, `llmpool start` makes `llama-server` ask for an API key. The key is random, made once and kept in a file named `api-key` in llmpool's folder, readable only by its owner on a Mac or Linux; on Windows its folder's permissions decide. `llama-server` reads it from that file, so it is not on any command line, and llmpool prints it only with `llmpool status -show-key`. With the relay on, `llama-server` behind the relay still checks the key.
+
+What the key leaves open:
+
+- **The traffic.** The API is plain HTTP, so anyone who can see the traffic can read the key and every prompt and answer.
+- **Turning it off.** `"api_key": false` in `llmpool.json` serves the pool with no key to anyone who can reach it. A key of your own in `server_args` (`--api-key` or `--api-key-file`) replaces llmpool's, and llmpool then sends no key on its own checks.
+- **No rotation command.** To get a new key, stop the pool, delete the `api-key` file, and start it again; every client then needs the new key.
+- **Not yet run on a real pool.** This is covered by unit tests only.
 
 ### Downloads
 

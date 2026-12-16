@@ -42,6 +42,9 @@ type State struct {
 	// With "relay": llama-server's own 127.0.0.1 address, kept so the
 	// supervisor starts it again on the port the relay passes to.
 	Upstream string `json:"upstream,omitempty"`
+	// With an API key: the file holding it, so status, bench and the
+	// supervisor can send it.
+	KeyFile string `json:"key_file,omitempty"`
 }
 
 // find returns the index of the process with the given role, or -1.
@@ -209,12 +212,13 @@ func waitPort(addr string, timeout time.Duration) error {
 // waitHealthy has no time limit: a large model sent over a slow link can take
 // many minutes. It gives up only if the server process dies. note, if set, is
 // told how long it has waited a minute in and every two minutes after. It
-// returns ctx's error as soon as ctx ends.
-func waitHealthy(ctx context.Context, url string, host Proc, note func(time.Duration)) error {
+// returns ctx's error as soon as ctx ends. key is the pool's API key, or "".
+func waitHealthy(ctx context.Context, url, key string, host Proc, note func(time.Duration)) error {
 	client := &http.Client{Timeout: 2 * time.Second}
 	began, next := time.Now(), time.Minute
 	for {
 		if req, err := http.NewRequestWithContext(ctx, http.MethodGet, url+"/health", nil); err == nil {
+			authorize(req, key)
 			if resp, err := client.Do(req); err == nil {
 				resp.Body.Close()
 				if resp.StatusCode == http.StatusOK {
@@ -570,6 +574,9 @@ func startArgs(cfg *Config, plan Plan) ([]string, bool) {
 	d := draftArgs(cfg, plan)
 	args = append(args, d...)
 	args = append(args, noHostArgs(cfg, plan, d != nil)...)
+	if cfg.needsKey() {
+		args = append(args, "--api-key-file", keyPath())
+	}
 	args = append(args, cfg.ServerArgs...)
 	return args, d != nil
 }
@@ -646,6 +653,16 @@ func cmdStart(cfg *Config) error {
 		cfg.upstream = net.JoinHostPort("127.0.0.1", port)
 		st.Upstream = cfg.upstream
 	}
+	if cfg.needsKey() {
+		if err := makeKey(keyPath()); err != nil {
+			return fmt.Errorf("API key: %w", err)
+		}
+		st.KeyFile = keyPath()
+	}
+	key, err := st.apiKey()
+	if err != nil {
+		return err
+	}
 	devs, plan, err := bringUp(cfg, st)
 	if err != nil {
 		stopAll(st)
@@ -665,6 +682,9 @@ func cmdStart(cfg *Config) error {
 	if drafting {
 		fmt.Println("This model file has a draft layer: speculative decoding is on.")
 	}
+	for _, line := range keyLines(cfg) {
+		fmt.Println(line)
+	}
 	if err := cfg.waitForMemory(); err != nil {
 		stopAll(st)
 		return err
@@ -678,7 +698,7 @@ func cmdStart(cfg *Config) error {
 	}
 	fmt.Println("Loading the model...")
 	noting := func(waited time.Duration) { fmt.Println(loadingNote(waited, pooled)) }
-	if err := waitHealthy(ctx, st.serverURL(), st.Procs[len(st.Procs)-1], noting); err != nil {
+	if err := waitHealthy(ctx, st.serverURL(), key, st.Procs[len(st.Procs)-1], noting); err != nil {
 		stopAll(st)
 		if ctx.Err() != nil {
 			return errors.New("interrupted; everything this start had begun is stopped again")
@@ -782,7 +802,8 @@ func stopSupervisor(st *State, sup Proc) (*State, error) {
 	return st, nil
 }
 
-func cmdStatus() error {
+// cmdStatus shows what is running; showKey also prints the pool's API key.
+func cmdStatus(showKey bool) error {
 	st, err := loadState()
 	if err != nil {
 		return err
@@ -811,16 +832,35 @@ func cmdStatus() error {
 	} else if why := st.lostWorker(); why != "" {
 		fmt.Println("  " + why)
 	}
+	key, err := st.apiKey()
+	if err != nil {
+		return err
+	}
+	switch {
+	case showKey && key != "":
+		fmt.Printf("  API key:   %s\n", key)
+	case showKey:
+		fmt.Println("  llmpool gave this pool no API key")
+	}
 	client := &http.Client{Timeout: 2 * time.Second}
-	resp, err := client.Get(st.URL + "/health")
+	req, err := http.NewRequest(http.MethodGet, st.URL+"/health", nil)
+	if err != nil {
+		return err
+	}
+	authorize(req, key)
+	resp, err := client.Do(req)
 	if err != nil {
 		fmt.Printf("  %s is not answering\n", st.URL)
 		return nil
 	}
 	resp.Body.Close()
-	if resp.StatusCode == http.StatusOK {
+	switch resp.StatusCode {
+	case http.StatusOK:
 		fmt.Printf("  %s is ready (%s)\n", st.URL, filepath.Base(st.Model))
-	} else {
+	case http.StatusUnauthorized:
+		// A key set in server_args is one llmpool does not know.
+		fmt.Printf("  %s answers, but refuses llmpool's check for want of an API key\n", st.URL)
+	default:
 		fmt.Printf("  %s is still loading\n", st.URL)
 	}
 	return nil

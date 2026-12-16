@@ -75,6 +75,7 @@ type benchOptions struct {
 	Prompt  string // a name in benchPrompts; "" is "relay"
 	Seed    *int   // seed of run 1, each later run the next; nil sends none
 	NoThink bool
+	key     string // the pool's API key; "" sends none
 }
 
 type benchRun struct {
@@ -144,8 +145,14 @@ func benchOnce(url string, maxTokens int, opt benchOptions) (benchRun, error) {
 		req["chat_template_kwargs"] = map[string]bool{"enable_thinking": false}
 	}
 	body, _ := json.Marshal(req)
+	post, err := http.NewRequest(http.MethodPost, url+"/v1/chat/completions", bytes.NewReader(body))
+	if err != nil {
+		return run, err
+	}
+	post.Header.Set("Content-Type", "application/json")
+	authorize(post, opt.key)
 	sent := time.Now()
-	resp, err := http.Post(url+"/v1/chat/completions", "application/json", bytes.NewReader(body))
+	resp, err := http.DefaultClient.Do(post)
 	if err != nil {
 		return run, err
 	}
@@ -277,6 +284,9 @@ func cmdBench(runs, maxTokens int, asJSON bool, opt benchOptions) error {
 	}
 	if st == nil {
 		return errors.New("the pool is not running; run `llmpool start` first")
+	}
+	if opt.key, err = st.apiKey(); err != nil {
+		return err
 	}
 	res := benchResult{Model: st.Model, Prompt: opt.Prompt, ThinkingOff: opt.NoThink, ProcessMiB: map[string]int{}}
 	if !asJSON {

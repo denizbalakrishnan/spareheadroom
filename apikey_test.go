@@ -1,0 +1,293 @@
+package main
+
+import (
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestReachable(t *testing.T) {
+	for listen, want := range map[string]bool{
+		"127.0.0.1:9931":          false,
+		"127.0.0.2:9931":          false,
+		"localhost:9931":          false,
+		"LocalHost:9931":          false,
+		"[::1]:9931":              false,
+		"[::ffff:127.0.0.1]:9931": false,
+		"0.0.0.0:9931":            true,
+		"[::]:9931":               true,
+		":9931":                   true,
+		"192.168.1.10:9931":       true,
+		"[fe80::1]:9931":          true,
+		"[2001:db8::1]:9931":      true,
+		"pool.example:9931":       true,
+	} {
+		if got := reachable(listen); got != want {
+			t.Errorf("reachable(%q) = %v, want %v", listen, got, want)
+		}
+	}
+}
+
+// useStateDir points stateDir at a fresh folder on every system.
+func useStateDir(t *testing.T) {
+	t.Helper()
+	dir := t.TempDir()
+	for _, v := range []string{"HOME", "XDG_CACHE_HOME", "LOCALAPPDATA"} {
+		t.Setenv(v, dir)
+	}
+	if err := os.MkdirAll(stateDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// With "api_key" absent on loopback, and whenever server_args carry a key,
+// the command line is today's. Absent on a reachable address, or true on any,
+// adds the key file; false never does.
+func TestStartArgsKey(t *testing.T) {
+	useStateDir(t)
+	model := tinyGGUF(t)
+	plan := Plan{Devices: []Device{{ID: "CUDA0", Label: "CUDA0"}}, Total: 10, Layers: []int{10}, Args: []string{"-dev", "CUDA0", "-ngl", "10"}}
+	line := func(host, key string) string {
+		s := "-m " + model + " --host " + host + " --port 9931 -dev CUDA0 -ngl 10 -np 1"
+		if runtime.GOOS != "darwin" {
+			s += " -tb " + strconv.Itoa(runtime.NumCPU())
+		}
+		if d := draftArgs(&Config{Model: model, Parallel: 1}, plan); d != nil {
+			s += " " + strings.Join(d, " ")
+		}
+		return s + key + " --jinja"
+	}
+	on, off := true, false
+	withKey := " --api-key-file " + keyPath()
+	for _, c := range []struct {
+		name, listen string
+		apiKey       *bool
+		own          []string
+		want         string
+	}{
+		{"loopback", "127.0.0.1:9931", nil, nil, line("127.0.0.1", "")},
+		{"localhost", "localhost:9931", nil, nil, line("localhost", "")},
+		{"IPv6 loopback", "[::1]:9931", nil, nil, line("::1", "")},
+		{"loopback, api_key true", "127.0.0.1:9931", &on, nil, line("127.0.0.1", withKey)},
+		{"loopback, api_key false", "127.0.0.1:9931", &off, nil, line("127.0.0.1", "")},
+		{"every address", "0.0.0.0:9931", nil, nil, line("0.0.0.0", withKey)},
+		{"a network address, api_key true", "192.168.1.10:9931", &on, nil, line("192.168.1.10", withKey)},
+		{"api_key false", "0.0.0.0:9931", &off, nil, line("0.0.0.0", "")},
+		{"own key", "0.0.0.0:9931", nil, []string{"--api-key", "k"}, line("0.0.0.0", "") + " --api-key k"},
+		{"own key, api_key true", "127.0.0.1:9931", &on, []string{"--api-key", "k"}, line("127.0.0.1", "") + " --api-key k"},
+		{"own key file", "0.0.0.0:9931", nil, []string{"--api-key-file=/keys"}, line("0.0.0.0", "") + " --api-key-file=/keys"},
+	} {
+		cfg := &Config{Model: model, Listen: c.listen, Parallel: 1, APIKey: c.apiKey, ServerArgs: append([]string{"--jinja"}, c.own...)}
+		args, _ := startArgs(cfg, plan)
+		if got := strings.Join(args, " "); got != c.want {
+			t.Errorf("%s: startArgs = %q\nwant %q", c.name, got, c.want)
+		}
+		if i := slices.Index(args, "--api-key-file"); i >= 0 && c.own == nil && args[i+1] != keyPath() {
+			t.Errorf("%s: the key file is not one argument: %q", c.name, args)
+		}
+	}
+}
+
+// With the relay, llama-server listens on 127.0.0.1, but the relay's reachable
+// address still makes it ask for the key, also when the supervisor restarts it.
+func TestStartArgsKeyRelay(t *testing.T) {
+	useStateDir(t)
+	cfg := &Config{Model: tinyGGUF(t), Listen: "0.0.0.0:9931", Parallel: 1, Relay: true}
+	plan := Plan{Devices: []Device{{ID: "CUDA0", Label: "CUDA0"}}, Total: 10, Layers: []int{10}, Args: []string{"-dev", "CUDA0", "-ngl", "10"}}
+	started := *cfg
+	started.upstream = "127.0.0.1:41234"
+	again, err := freshConfig(cfg, &State{Upstream: started.upstream})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]*Config{"start": &started, "restart": again} {
+		args, _ := startArgs(c, plan)
+		i := slices.Index(args, "--api-key-file")
+		if !slices.Contains(args, "127.0.0.1") || i < 0 || args[i+1] != keyPath() {
+			t.Errorf("%s: startArgs = %q; want llama-server on 127.0.0.1 with --api-key-file %s", name, args, keyPath())
+		}
+	}
+}
+
+func TestKeyLines(t *testing.T) {
+	useStateDir(t)
+	on, off := true, false
+	reach := keyLines(&Config{Listen: "0.0.0.0:9931"})
+	if len(reach) != 2 || !strings.Contains(reach[0], "other machines can reach") || !strings.Contains(reach[1], keyPath()) || !strings.Contains(reach[1], "status -show-key") {
+		t.Errorf("reachable: %q", reach)
+	}
+	forced := keyLines(&Config{Listen: "127.0.0.1:9931", APIKey: &on})
+	if len(forced) != 2 || !strings.Contains(forced[0], `"api_key" is true`) || !strings.Contains(forced[1], keyPath()) {
+		t.Errorf("loopback, api_key true: %q", forced)
+	}
+	if open := keyLines(&Config{Listen: "0.0.0.0:9931", APIKey: &off}); len(open) != 1 || !strings.Contains(open[0], "every machine that can reach 0.0.0.0:9931") {
+		t.Errorf("api_key false: %q", open)
+	}
+	for _, cfg := range []*Config{{Listen: "127.0.0.1:9931"}, {Listen: "127.0.0.1:9931", APIKey: &off}, {Listen: "0.0.0.0:9931", ServerArgs: []string{"--api-key", "k"}}} {
+		if got := keyLines(cfg); got != nil {
+			t.Errorf("listen %s, server_args %q: %q; want nothing", cfg.Listen, cfg.ServerArgs, got)
+		}
+	}
+}
+
+// The key is made once, as one line of 64 hex characters only its owner can
+// read, and kept after that.
+func TestMakeKey(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "llmpool", "api-key")
+	if err := makeKey(path); err != nil {
+		t.Fatal(err)
+	}
+	first, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, found := strings.CutSuffix(string(first), "\n")
+	if b, err := hex.DecodeString(key); !found || err != nil || len(key) != 64 || len(b) != keyLen {
+		t.Errorf("key file holds %q; want 64 hex characters and a newline", first)
+	}
+	if info, err := os.Stat(path); err != nil || runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 {
+		t.Errorf("key file: %v, %v; want mode 0600", info.Mode(), err)
+	}
+	if err := makeKey(path); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := os.ReadFile(path); string(again) != string(first) {
+		t.Errorf("second start replaced the key: %q, was %q", again, first)
+	}
+	if got, err := readKey(path); err != nil || got != key {
+		t.Errorf("readKey = %q, %v; want %q", got, err, key)
+	}
+
+	other := filepath.Join(filepath.Dir(path), "other")
+	os.WriteFile(other, []byte("not a key"), 0o600)
+	if err := makeKey(other); err == nil || !strings.Contains(err.Error(), "does not hold an API key") {
+		t.Errorf("a file holding something else: %v", err)
+	}
+	if kept, _ := os.ReadFile(other); string(kept) != "not a key" {
+		t.Errorf("a file holding something else was replaced: %q", kept)
+	}
+
+	if key, err := (&State{}).apiKey(); key != "" || err != nil {
+		t.Errorf("no key file: %q, %v; want none", key, err)
+	}
+	if _, err := (&State{KeyFile: filepath.Join(filepath.Dir(path), "gone")}).apiKey(); err == nil || !strings.Contains(err.Error(), "that file is gone") {
+		t.Errorf("missing key file: %v", err)
+	}
+}
+
+// fakePool answers like llama-server started with key, or with none when key
+// is "", and records the Authorization header of every request.
+func fakePool(t *testing.T, key string) (string, *[]string) {
+	var seen []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got := r.Header.Get("Authorization")
+		seen = append(seen, got)
+		if key != "" && got != "Bearer "+key {
+			http.Error(w, `{"error":{"message":"Invalid API Key"}}`, http.StatusUnauthorized)
+			return
+		}
+		if r.URL.Path == "/health" {
+			fmt.Fprint(w, `{"status":"ok"}`)
+			return
+		}
+		fmt.Fprintf(w, "data: %s\n\n", `{"choices":[{"delta":{"content":"Hi"}}]}`)
+		fmt.Fprintf(w, "data: %s\n\n", `{"choices":[],"timings":{"prompt_per_second":30,"predicted_per_second":7.5,"predicted_n":80}}`)
+	}))
+	t.Cleanup(srv.Close)
+	return srv.URL, &seen
+}
+
+func writeState(t *testing.T, st State) {
+	t.Helper()
+	data, _ := json.Marshal(st)
+	if err := os.WriteFile(statePath(), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// start's health check, status and bench send the key when the pool has one.
+func TestRequestsSendKey(t *testing.T) {
+	useStateDir(t)
+	if err := makeKey(keyPath()); err != nil {
+		t.Fatal(err)
+	}
+	key, _ := readKey(keyPath())
+	url, _ := fakePool(t, key)
+	self := Proc{PID: os.Getpid()}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := waitHealthy(ctx, url, key, self, nil); err != nil {
+		t.Errorf("health check with the key: %v", err)
+	}
+	ctx, cancel = context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	if err := waitHealthy(ctx, url, "", self, nil); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("health check without the key: %v; want it never to pass", err)
+	}
+	if _, err := benchOnce(url, 80, benchOptions{key: key}); err != nil {
+		t.Errorf("bench with the key: %v", err)
+	}
+	if _, err := benchOnce(url, 80, benchOptions{}); err == nil || !strings.Contains(err.Error(), "401") {
+		t.Errorf("bench without the key: %v; want 401", err)
+	}
+
+	writeState(t, State{URL: url, Model: "m.gguf", KeyFile: keyPath()})
+	var err error
+	out := supervisorSays(t, func() { err = cmdStatus(false) })
+	if err != nil || !strings.Contains(out, "is ready") || strings.Contains(out, key) {
+		t.Errorf("status: %v\n%s\nwant ready, and the key not shown", err, out)
+	}
+	out = supervisorSays(t, func() { err = cmdStatus(true) })
+	if err != nil || !strings.Contains(out, "API key:   "+key) {
+		t.Errorf("status -show-key: %v\n%s", err, out)
+	}
+	out = supervisorSays(t, func() { err = cmdBench(1, 80, true, benchOptions{}) })
+	if err != nil {
+		t.Errorf("bench with the pool's key file: %v\n%s", err, out)
+	}
+
+	writeState(t, State{URL: url, Model: "m.gguf"})
+	if out = supervisorSays(t, func() { err = cmdStatus(false) }); err != nil || !strings.Contains(out, "refuses llmpool's check") {
+		t.Errorf("status against a key llmpool does not know: %v\n%s", err, out)
+	}
+	writeState(t, State{URL: url, Model: "m.gguf", KeyFile: filepath.Join(stateDir(), "gone")})
+	if err := cmdBench(1, 80, true, benchOptions{}); err == nil || !strings.Contains(err.Error(), "that file is gone") {
+		t.Errorf("bench with the key file gone: %v", err)
+	}
+}
+
+// With no key, no request carries an Authorization header.
+func TestRequestsWithoutKey(t *testing.T) {
+	useStateDir(t)
+	url, seen := fakePool(t, "")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := waitHealthy(ctx, url, "", Proc{PID: os.Getpid()}, nil); err != nil {
+		t.Fatal(err)
+	}
+	writeState(t, State{URL: url, Model: "m.gguf"})
+	var err error
+	out := supervisorSays(t, func() { err = cmdStatus(true) })
+	if err != nil || !strings.Contains(out, "is ready") || !strings.Contains(out, "no API key") {
+		t.Errorf("status: %v\n%s", err, out)
+	}
+	if err := cmdBench(1, 80, true, benchOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(*seen) < 3 || slices.ContainsFunc(*seen, func(h string) bool { return h != "" }) {
+		t.Errorf("Authorization headers sent: %q; want none on each request", *seen)
+	}
+}

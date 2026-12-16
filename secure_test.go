@@ -464,6 +464,27 @@ func TestAnnounceSecret(t *testing.T) {
 	}
 }
 
+// A secret just made is printed even when the worker has no line to print, as
+// on the default address; a later start would not print it.
+func TestAnnounceSecretAlone(t *testing.T) {
+	const secret = "00112233445566778899aabbccddeeff"
+	for _, c := range []struct{ name, listen, devices string }{
+		{"this machine only", "127.0.0.1:50052", "CPU"},
+		{"no device found", "192.168.1.20:50052", ""},
+	} {
+		for _, show := range []bool{true, false} {
+			out := supervisorSays(t, func() {
+				if devs := announce(t.TempDir(), c.listen, c.devices, nil, secret, show); devs != nil {
+					t.Errorf("%s: announce = %q, want none", c.name, devs)
+				}
+			})
+			if got := strings.Count(out, `"secret":"`+secret+`"`); got != map[bool]int{true: 1, false: 0}[show] || strings.Count(out, secret) != got {
+				t.Errorf("%s: announce(show %v) printed the secret %d times; output %q", c.name, show, got, out)
+			}
+		}
+	}
+}
+
 func TestWorkerSecret(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "llmpool", "worker-secret")
 	first, made, err := workerSecret(path)
@@ -491,5 +512,55 @@ func TestWorkerSecret(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(stray); string(data) != "not a secret" {
 		t.Errorf("the file was changed to %q; want it left alone", data)
+	}
+}
+
+// -new-secret with the port held by a running worker fails before the secret
+// is touched, and says so.
+func TestNewSecretPortTaken(t *testing.T) {
+	useStateDir(t)
+	path := filepath.Join(stateDir(), "worker-secret")
+	old, _, err := workerSecret(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	llama := t.TempDir()
+	if err := os.WriteFile(filepath.Join(llama, exeName("ggml-rpc-server")), nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	running := listenLocal(t)
+	defer running.Close()
+	var werr error
+	supervisorSays(t, func() {
+		werr = cmdWorker(llama, running.Addr().String(), "CPU", "", "", 0, false, false, false, true, false)
+	})
+	if werr == nil || !strings.Contains(werr.Error(), "not changed") {
+		t.Errorf("cmdWorker -new-secret on a taken port = %v; want an error saying the secret was not changed", werr)
+	}
+	if now, _, err := workerSecret(path); err != nil || !bytes.Equal(now, old) {
+		t.Errorf("the secret is now %x, %v; want the old %x", now, err, old)
+	}
+}
+
+// localhost is this machine only, and a worker with no host in -listen is
+// shown at one of this machine's addresses, as with 0.0.0.0.
+func TestAnnounceAddress(t *testing.T) {
+	out := supervisorSays(t, func() {
+		if devs := announce("", "localhost:50052", "CPU", nil, "", false); devs != nil {
+			t.Errorf("announce(localhost) = %q; want none", devs)
+		}
+	})
+	if !strings.Contains(out, "this machine only") || strings.Contains(out, `"addr"`) {
+		t.Errorf("announce(localhost) said %q; want this machine only, and no line for the host", out)
+	}
+	addrs := lanAddrs()
+	if len(addrs) == 0 {
+		t.Skip("this machine has no private address to show")
+	}
+	for _, listen := range []string{":50052", "0.0.0.0:50052"} {
+		out := supervisorSays(t, func() { announce("", listen, "CPU", nil, "", false) })
+		if want := `"addr":"` + addrs[0] + `:50052"`; !strings.Contains(out, want) {
+			t.Errorf("announce(%s) said %q; want %s", listen, out, want)
+		}
 	}
 }

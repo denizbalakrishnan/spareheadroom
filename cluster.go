@@ -928,9 +928,21 @@ func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, ca
 	if err := checkLlama(llamaDir, "ggml-rpc-server", "pass -llama DIR"); err != nil {
 		return err
 	}
+	// -new-secret takes the port before it replaces the secret, so a worker
+	// already running there does not lose its secret to a start that fails.
+	// -show-secret does not: it is used to read the secret while the worker runs.
+	var guard net.Listener
+	if newSecret {
+		if guard, err = net.Listen("tcp", listen); err != nil {
+			return fmt.Errorf("%w\nThe secret was not changed. Stop the worker that runs on this port first, then start again with -new-secret", err)
+		}
+	}
 	// After the checks above, so a mistyped option does not cost the old secret.
 	key, show, err := secretForWorker(filepath.Join(stateDir(), "worker-secret"), secret, showSecret, newSecret)
 	if err != nil {
+		if guard != nil {
+			guard.Close()
+		}
 		return err
 	}
 	if newSecret {
@@ -956,7 +968,6 @@ func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, ca
 		}
 	}
 
-	var guard net.Listener
 	var open func(net.Conn) (net.Conn, error)
 	if allowed != nil || key != nil {
 		// rpc-server can neither refuse a caller nor encrypt, so it listens on
@@ -968,8 +979,10 @@ func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, ca
 				return err
 			}
 		}
-		if guard, err = net.Listen("tcp", listen); err != nil {
-			return err
+		if guard == nil {
+			if guard, err = net.Listen("tcp", listen); err != nil {
+				return err
+			}
 		}
 		host = "127.0.0.1"
 		if port, err = freePort(); err != nil {
@@ -977,6 +990,9 @@ func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, ca
 		}
 	}
 
+	if host == "" {
+		host = "0.0.0.0" // -listen :PORT; rpc-server would be given an empty -H
+	}
 	args := []string{"-H", host, "-p", port}
 	if devices != "" {
 		args = append(args, "-d", devices)
@@ -1019,16 +1035,24 @@ func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, ca
 // returns the devices the worker lends, or nil when no other machine can use it.
 // secret is the worker's secret in hex, or "" without -secret. It is printed
 // only with showSecret, so that it does not end up in every log of every start.
+// With showSecret it is always printed, also when there is no whole line to
+// print: the next start takes a secret it finds as already shown.
 func announce(llamaDir, listen, devices string, allowed []net.IP, secret string, showSecret bool) []string {
 	host, port, _ := net.SplitHostPort(listen)
 	ip := net.ParseIP(host)
 	addrs := lanAddrs()
-	if ip != nil && ip.IsLoopback() {
+	secretAlone := func() {
+		if secret != "" && showSecret {
+			fmt.Printf("This worker's secret, for its line in llmpool.json on the host: \"secret\":\"%s\"\n", secret)
+		}
+	}
+	if !reachable(listen) {
 		fmt.Println("This worker accepts connections from this machine only.")
 		if len(addrs) > 0 {
 			fmt.Printf("To lend it to another computer, start it with -listen ADDRESS:%s, where ADDRESS is this machine's: %s\n",
 				port, strings.Join(addrs, " or "))
 		}
+		secretAlone()
 		return nil
 	}
 	if allowed == nil && secret == "" {
@@ -1051,9 +1075,11 @@ func announce(llamaDir, listen, devices string, allowed []net.IP, secret string,
 		devs = localDevices(llamaDir)
 	}
 	if len(devs) == 0 {
+		secretAlone()
 		return nil
 	}
-	guessed := ip != nil && ip.IsUnspecified() && len(addrs) > 0
+	// No host, as in -listen :50052, listens on every address too.
+	guessed := (host == "" || ip != nil && ip.IsUnspecified()) && len(addrs) > 0
 	shown := listen
 	if guessed {
 		shown = net.JoinHostPort(addrs[0], port)

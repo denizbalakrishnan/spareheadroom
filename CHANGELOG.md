@@ -19,8 +19,9 @@ Each release's notes are the section below with its version. The release workflo
 - A worker started with `-secret` prints its secret only when it first creates it, not at every start.
 - A worker started with `-secret` limits how many connections it sets up at once.
 - A Mac worker reads its memory at most once a second, however often it is asked. Covered by unit tests only.
-- `llmpool worker -new-secret` makes a new secret in place of the old one, prints its line once as a first `-secret` start does, and runs the worker with it. A failure leaves the old secret in place. `llmpool dedicate` refuses it. Covered by unit tests only.
+- `llmpool worker -new-secret` makes a new secret in place of the old one, prints its line once as a first `-secret` start does, and runs the worker with it. A failure leaves the old secret in place, and so does a port that another worker holds: the start stops before the secret is changed. `llmpool dedicate` refuses it. Covered by unit tests only.
 - This changes a default: when other machines can reach `listen`, the pool now asks for an API key, which llmpool makes once and keeps in a file in its folder; `llmpool status -show-key` prints it, and `"api_key": false` gives back the open pool. `"api_key": true` asks for it on this machine only too. llmpool's checks of whether the pool is up send no key; `llmpool bench` sends it, and only once the pool's own process in the state file is running. Run on the PC alone (2026-12-16), not yet with a pool other machines can reach; the part about which requests carry the key is covered by unit tests only.
+- A worker prints a secret it just made, or was asked to show, also when it prints no line for the host: on an address of this machine only, or with no device found. `-listen localhost:PORT` counts as this machine only, and `-listen :PORT` is shown at this machine's address, as `0.0.0.0` is. Covered by unit tests only.
 - `SECURITY.md` says how to report a problem privately and what a plain worker, `-allow` and `-secret` do and do not protect.
 
 ### Commands and errors

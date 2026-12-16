@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 // streamServer answers a chat request with lines as llama-server streams them.
@@ -19,6 +20,7 @@ func streamServer(t *testing.T, status int, lines ...string) string {
 			return
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
+		time.Sleep(5 * time.Millisecond) // Windows's clock can read an instant answer as 0 ms
 		for _, l := range lines {
 			fmt.Fprintf(w, "data: %s\n\n", l)
 		}

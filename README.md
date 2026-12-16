@@ -165,7 +165,7 @@ A model is a stack of layers that run in order. The host keeps the layers that f
 
 ## Settings
 
-`llmpool.json` sits in the folder you run llmpool from. Only `model` is required. [llmpool.example.json](llmpool.example.json) is a small complete file; this one shows every key:
+`llmpool.json` sits in the folder you run llmpool from. Only `model` is required. [llmpool.example.json](llmpool.example.json) is a small complete file; this one shows every key but `api_key`, which is best left out unless you want to change it:
 
 ```json
 {

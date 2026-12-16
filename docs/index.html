@@ -553,8 +553,8 @@ WITH DRAFTING
 <dl class="m"><dt>the model file</dt><dd>Wherever you downloaded it. Many GB.</dd></dl>
 
 <h3 id="settings">llmpool.json</h3>
-<p><code>llmpool init</code> writes it in the folder you run it from. Only <code>model</code> is required. Here is every key:</p>
-<pre class="out file" aria-label="Example llmpool.json with every key">{
+<p><code>llmpool init</code> writes it in the folder you run it from. Only <code>model</code> is required. Here is every key but <code>api_key</code>, which is best left out unless you want to change it:</p>
+<pre class="out file" aria-label="Example llmpool.json with every key but api_key">{
   "model": "C:/models/some-model-Q4_0.gguf",
   "ctx": 8192,
   "parallel": 1,

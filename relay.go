@@ -91,7 +91,9 @@ func relayHandler(to string) http.Handler {
 		FlushInterval: -1, // each piece of a streamed answer goes out as it arrives
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			say("llama-server did not answer %s %s: %v", r.Method, r.URL.Path, err)
+			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusBadGateway)
+			w.Write(downBody(r.URL.Path))
 		},
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -113,6 +115,19 @@ func relayHandler(to string) http.Handler {
 		}
 		proxy.ServeHTTP(w, r)
 	})
+}
+
+// downBody is the relay's answer while llama-server is not answering, in the
+// error shape of the route's API, so a client shows the reason and not just a
+// status code.
+func downBody(path string) []byte {
+	const msg = "llama-server is not answering behind llmpool's relay; `llmpool status` on the host says why"
+	var body any = map[string]any{"error": map[string]string{"message": msg, "type": "server_error"}}
+	if path == "/v1/messages" {
+		body = map[string]any{"type": "error", "error": map[string]string{"type": "api_error", "message": msg}}
+	}
+	b, _ := json.Marshal(body)
+	return b
 }
 
 // moveLateSystem moves each system message that is not first in "messages" to

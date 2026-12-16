@@ -3,10 +3,13 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"encoding/json"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -167,6 +170,28 @@ func TestRelayLimits(t *testing.T) {
 	if resp.StatusCode != http.StatusBadGateway {
 		t.Errorf("upstream down: status %d; want 502", resp.StatusCode)
 	}
+
+	// Each route's error comes in the shape its clients read.
+	for _, path := range []string{"/v1/chat/completions", "/v1/models", "/v1/messages"} {
+		resp, err := http.Post(relay.URL+path, "application/json", strings.NewReader(`{"messages":[]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var body struct {
+			Type  string
+			Error struct{ Type, Message string }
+		}
+		err = json.NewDecoder(resp.Body).Decode(&body)
+		resp.Body.Close()
+		wantType, wantErr := "", "server_error"
+		if path == "/v1/messages" {
+			wantType, wantErr = "error", "api_error"
+		}
+		if resp.StatusCode != http.StatusBadGateway || resp.Header.Get("Content-Type") != "application/json" || err != nil ||
+			body.Type != wantType || body.Error.Type != wantErr || !strings.Contains(body.Error.Message, "llama-server is not answering") {
+			t.Errorf("%s with upstream down: %d %q %+v, %v", path, resp.StatusCode, resp.Header.Get("Content-Type"), body, err)
+		}
+	}
 }
 
 // With "relay" off nothing about llama-server's command line changes; with it
@@ -195,5 +220,35 @@ func TestStartArgsRelay(t *testing.T) {
 	}
 	if got, _ := startArgs(again, plan); !slices.Equal(got, want) {
 		t.Errorf("restart: startArgs = %q; want %q", got, want)
+	}
+}
+
+// With llama-server ended, status says so instead of "still loading", with or
+// without a relay still answering in front of it.
+func TestStatusServerDown(t *testing.T) {
+	useStateDir(t)
+	const gone = 1 << 30 // no such process
+	host := Proc{Name: "llama-server", PID: gone, Log: filepath.Join(stateDir(), "host.log")}
+	loading := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer loading.Close()
+	port, err := freePort()
+	if err != nil {
+		t.Fatal(err)
+	}
+	relay := httptest.NewServer(relayHandler(net.JoinHostPort("127.0.0.1", port)))
+	defer relay.Close()
+	self := Proc{PID: os.Getpid(), Log: filepath.Join(stateDir(), "relay.log")} // alive, as the relay would be
+
+	for name, st := range map[string]State{
+		"no relay":   {URL: loading.URL, Model: "m.gguf", Procs: []Proc{host}},
+		"with relay": {URL: relay.URL, Model: "m.gguf", Upstream: net.JoinHostPort("127.0.0.1", port), Procs: []Proc{host, self}},
+	} {
+		writeState(t, st)
+		out := supervisorSays(t, func() { err = cmdStatus(false) })
+		if err != nil || strings.Contains(out, "still loading") || !strings.Contains(out, "is not answering: llama-server is not running. Run `llmpool stop`, then `llmpool start`.") {
+			t.Errorf("%s: %v\n%s", name, err, out)
+		}
 	}
 }

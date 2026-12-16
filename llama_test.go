@@ -685,3 +685,13 @@ func TestLoadHint(t *testing.T) {
 		t.Errorf("no error: %v", err)
 	}
 }
+
+func TestPlanSavedLayers(t *testing.T) {
+	devs := []Device{{ID: "CUDA0", Label: "CUDA0", FreeMiB: 4000}}
+	for saved, want := range map[int]string{1: "room for 1 more layer on", 3: "room for 3 more layers on"} {
+		p := Plan{Devices: devs, Total: 10, Layers: []int{10}, Saved: saved}
+		if out := supervisorSays(t, func() { printPlan(&Config{Model: "m.gguf"}, devs, p) }); !strings.Contains(out, want) {
+			t.Errorf("%d saved: %s\nwant %q", saved, out, want)
+		}
+	}
+}

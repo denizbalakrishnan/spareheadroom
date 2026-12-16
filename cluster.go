@@ -380,7 +380,11 @@ func printPlan(cfg *Config, devs []Device, p Plan) {
 		fmt.Println("  " + note)
 	}
 	if p.Saved > 0 {
-		fmt.Printf("  A smaller processing batch (-ub %s) made room for %d more layers on the devices above. Long prompts are read a little slower.\n", smallBatch, p.Saved)
+		layers := "layers"
+		if p.Saved == 1 {
+			layers = "layer"
+		}
+		fmt.Printf("  A smaller processing batch (-ub %s) made room for %d more %s on the devices above. Long prompts are read a little slower.\n", smallBatch, p.Saved, layers)
 	}
 }
 
@@ -827,9 +831,11 @@ func cmdStatus(showKey bool) error {
 			fmt.Printf("  %-18s NOT RUNNING; see %s\n", label, p.Log)
 		}
 	}
-	if news, ok := st.restarting(); ok {
+	news, restarting := st.restarting()
+	why := st.lostWorker()
+	if restarting {
 		fmt.Println("  restarting: " + news)
-	} else if why := st.lostWorker(); why != "" {
+	} else if why != "" {
 		fmt.Println("  " + why)
 	}
 	key, err := st.apiKey()
@@ -841,6 +847,15 @@ func cmdStatus(showKey bool) error {
 		fmt.Printf("  API key:   %s\n", key)
 	case showKey:
 		fmt.Println("  llmpool gave this pool no API key")
+	}
+	// Asked now, a relay still running in front would make it look as if loading.
+	if h := st.find("host"); h >= 0 && !alive(st.Procs[h]) {
+		line := fmt.Sprintf("  %s is not answering: llama-server is not running.", st.URL)
+		if !restarting && why == "" {
+			line += " Run `llmpool stop`, then `llmpool start`."
+		}
+		fmt.Println(line)
+		return nil
 	}
 	client := &http.Client{Timeout: 2 * time.Second}
 	req, err := http.NewRequest(http.MethodGet, st.URL+"/health", nil)

@@ -18,7 +18,7 @@ Each release's notes are the section below with its version. The release workflo
 - `llmpool.json` is written readable only by its owner on a Mac or Linux.
 - A worker started with `-secret` prints its secret only when it first creates it, not at every start.
 - A worker started with `-secret` limits how many connections it sets up at once.
-- This changes a default: when other machines can reach `listen`, the pool now asks for an API key, which llmpool makes once and keeps in a file in its folder; `llmpool status -show-key` prints it, and `"api_key": false` gives back the open pool. `"api_key": true` asks for it on this machine only too. Covered by unit tests only.
+- This changes a default: when other machines can reach `listen`, the pool now asks for an API key, which llmpool makes once and keeps in a file in its folder; `llmpool status -show-key` prints it, and `"api_key": false` gives back the open pool. `"api_key": true` asks for it on this machine only too. Run on the PC alone (2026-12-16), not yet with a pool other machines can reach.
 - `SECURITY.md` says how to report a problem privately and what a plain worker, `-allow` and `-secret` do and do not protect.
 
 ### Commands and errors
@@ -37,7 +37,7 @@ Each release's notes are the section below with its version. The release workflo
 - Ctrl+C while `llmpool start` waits for the model to load stops everything that start had begun. How much of the model fits on no device, and how many layers freed memory is worth, now come from the sizes of the layers in the model file's tensor table instead of taking every layer as the same size.
 - `llmpool doctor` checks, without changing anything, llama.cpp and its build, `llmpool.json`, the model file, the pool's port and each worker: whether it answers on UDP, whether its TCP port takes a connection, refuses it or gives no answer, and whether the encrypted handshake succeeds with the secret in `llmpool.json`. Each failed line says what it usually means. `llmpool doctor -host ADDRESS` checks a worker's own side.
 - The pool's state file is written in one step.
-- `"relay": true` in `llmpool.json`, off by default, puts a relay inside llmpool on the pool's address and llama-server behind it on this machine only. It moves a system message that is not first in a chat request's `messages` to the start, for models whose chat template refuses it, and passes everything else on unchanged. On `/v1/chat/completions` a late `developer` message is moved too. While llama-server is not answering, it returns a short error in the route's own JSON shape. Covered by unit tests only.
+- `"relay": true` in `llmpool.json`, off by default, puts a relay inside llmpool on the pool's address and llama-server behind it on this machine only. It moves a system message that is not first in a chat request's `messages` to the start, for models whose chat template refuses it, and passes everything else on unchanged. On `/v1/chat/completions` a late `developer` message is moved too. While llama-server is not answering, it returns a short error in the route's own JSON shape. Run on the PC alone (2026-12-16), not yet on the pair; the `developer` part is covered by unit tests only.
 
 ### Documentation
 

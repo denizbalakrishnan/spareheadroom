@@ -61,7 +61,7 @@ What the key leaves open:
 - **The traffic.** The API is plain HTTP, so anyone who can see the traffic can read the key and every prompt and answer.
 - **Turning it off.** `"api_key": false` in `llmpool.json` serves the pool with no key to anyone who can reach it. A key of your own in `server_args` (`--api-key` or `--api-key-file`) replaces llmpool's, and llmpool then sends no key on its own checks.
 - **No rotation command.** To get a new key, stop the pool, delete the `api-key` file, and start it again; every client then needs the new key.
-- **Not yet run on a real pool.** This is covered by unit tests only.
+- **Not yet run where other machines can reach it.** It was run on one PC, reachable from that PC only (2026-12-16).
 
 ### Downloads
 

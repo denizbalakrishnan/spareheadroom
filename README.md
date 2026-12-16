@@ -251,7 +251,7 @@ Early. As of 2026-12-14:
 | A worker that stops mid-answer: `status` and `bench` say so, and `stop` then `start` recover | |
 | The list of programs holding graphics memory, at a worker's start on the PC and under `plan` for the Mac (2026-12-14) | |
 | `-close` on test windows only: one closed, one refused and was left; the memory freed has only been seen at zero (2026-12-14) | |
-| `plan` and `start` naming the 13.1 GB file as the faster choice for the 16.1 GB one, with layer sizes read from the model file (2026-12-14). For the 16.8 GB file they named nothing, not yet explained | |
+| `plan` and `start` naming the 13.1 GB file as the faster choice for the 16.1 GB one, with layer sizes read from the model file (2026-12-14). For the 16.8 GB file they named nothing, because its metadata gives the model another name | |
 | `start` leaving out the workers for a model that fits on the host's card, and Ctrl+C during `start` stopping what it began, once each (2026-12-14) | |
 | `bench`'s `-prompt`, `-seed` and `-no-think`, with its first-run and drafting lines, on one load (2026-12-14) | |
 | | `dedicate`: covered by unit tests only. A worker started this way has never been run on any system, so whether it can use the graphics card is not known |

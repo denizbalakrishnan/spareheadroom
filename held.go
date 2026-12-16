@@ -358,25 +358,27 @@ func capHeld(held []Held, inUseMiB int) []Held {
 	return out
 }
 
-// heldCache keeps a worker's answer for heldCacheFor, so that being asked
-// often costs it no more than one reading of its programs in that time.
-type heldCache struct {
+// answerCache keeps a worker's answer for keep, so that being asked often
+// costs it no more than one reading in that time. A failed reading is kept
+// no longer than a good one.
+type answerCache[T any] struct {
 	mu   sync.Mutex
-	read func() ([]Held, bool)
+	read func() (T, bool)
 	now  func() time.Time
+	keep time.Duration
 	at   time.Time
-	held []Held
+	val  T
 	ok   bool
 }
 
-func (c *heldCache) get() ([]Held, bool) {
+func (c *answerCache[T]) get() (T, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if t := c.now(); c.at.IsZero() || t.Before(c.at) || t.Sub(c.at) >= heldCacheFor {
-		c.held, c.ok = c.read()
+	if t := c.now(); c.at.IsZero() || t.Before(c.at) || t.Sub(c.at) >= c.keep {
+		c.val, c.ok = c.read()
 		c.at = t
 	}
-	return c.held, c.ok
+	return c.val, c.ok
 }
 
 // answersHeld reports whether a worker tells the machine at from which

@@ -949,9 +949,10 @@ func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, ca
 		// A second worker on this machine finds the port taken and is simply
 		// not listed; the line it printed still works.
 		if conn, err := net.ListenPacket("udp4", fmt.Sprintf(":%d", discoveryPort)); err == nil {
-			held := &heldCache{read: localHeld, now: time.Now}
+			held := &answerCache[[]Held]{read: localHeld, now: time.Now, keep: heldCacheFor}
+			mem := &answerCache[Memory]{read: localMemory, now: time.Now, keep: memCacheFor}
 			// The answer says that a secret is needed, never what it is.
-			go answerProbes(conn, workerEntry(hostName(), listen, devs, "", key != nil, recordedBuild(llamaDir)), allowed, localMemory, held.get)
+			go answerProbes(conn, workerEntry(hostName(), listen, devs, "", key != nil, recordedBuild(llamaDir)), allowed, mem.get, held.get)
 		}
 	}
 

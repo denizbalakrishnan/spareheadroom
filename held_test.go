@@ -426,9 +426,10 @@ func TestHeldProbe(t *testing.T) {
 func TestHeldCache(t *testing.T) {
 	now := time.Date(2026, 12, 13, 20, 0, 0, 0, time.UTC)
 	reads := 0
-	c := &heldCache{
+	c := &answerCache[[]Held]{
 		read: func() ([]Held, bool) { reads++; return []Held{{Name: "game", MiB: reads}}, true },
 		now:  func() time.Time { return now },
+		keep: heldCacheFor,
 	}
 	for i, step := range []struct {
 		after time.Duration
@@ -446,6 +447,40 @@ func TestHeldCache(t *testing.T) {
 		got, ok := c.get()
 		if !ok || reads != step.reads || len(got) != 1 || got[0].MiB != step.reads {
 			t.Errorf("step %d: get = %+v, %v after %d readings; want %d readings", i, got, ok, reads, step.reads)
+		}
+	}
+}
+
+// A Mac worker reads its memory once for any number of questions within a
+// second, again for the first after that, and keeps a failed reading no longer.
+func TestMemCache(t *testing.T) {
+	now := time.Date(2026, 12, 16, 20, 0, 0, 0, time.UTC)
+	reads, fail := 0, false
+	c := &answerCache[Memory]{
+		read: func() (Memory, bool) { reads++; return Memory{AvailMiB: reads}, !fail },
+		now:  func() time.Time { return now },
+		keep: memCacheFor,
+	}
+	for i, step := range []struct {
+		after time.Duration
+		fail  bool
+		reads int
+		ok    bool
+	}{
+		{0, false, 1, true},
+		{100 * time.Millisecond, false, 1, true},
+		{500 * time.Millisecond, false, 1, true},
+		{399 * time.Millisecond, false, 1, true}, // 999 ms after the reading: still kept
+		{time.Millisecond, true, 2, false},       // 1 s: read again, and that reading fails
+		{999 * time.Millisecond, false, 2, false},
+		{time.Millisecond, false, 3, true}, // the failure is kept 1 s, as a good reading is
+	} {
+		now, fail = now.Add(step.after), step.fail
+		for range 5 {
+			got, ok := c.get()
+			if reads != step.reads || ok != step.ok || ok && got.AvailMiB != step.reads {
+				t.Errorf("step %d: get = %+v, %v after %d readings; want %d readings, ok %v", i, got, ok, reads, step.reads, step.ok)
+			}
 		}
 	}
 }

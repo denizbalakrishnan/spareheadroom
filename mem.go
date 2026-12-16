@@ -43,6 +43,11 @@ var (
 	memPoll = time.Second
 )
 
+// memCacheFor is how long a Mac worker keeps its memory reading for the next
+// question: each reading starts three programs, and the host asks about once
+// a second, so its answer is never much older than that.
+const memCacheFor = time.Second
+
 // readMemory reads this machine's memory, or asks the worker at workerAddr.
 func readMemory(workerAddr string) (Memory, bool) {
 	if workerAddr == "" {

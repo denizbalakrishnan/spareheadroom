@@ -682,13 +682,13 @@ func TestWaitHealthyCancelled(t *testing.T) {
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if err := waitHealthy(ctx, loading.URL, "", self, nil); !errors.Is(err, context.Canceled) {
+	if err := waitHealthy(ctx, loading.URL, self, nil); !errors.Is(err, context.Canceled) {
 		t.Errorf("already cancelled: %v; want context.Canceled", err)
 	}
 	ctx, cancel = context.WithCancel(context.Background())
 	time.AfterFunc(200*time.Millisecond, cancel)
 	began := time.Now()
-	if err := waitHealthy(ctx, loading.URL, "", self, nil); !errors.Is(err, context.Canceled) || time.Since(began) > 2*time.Second {
+	if err := waitHealthy(ctx, loading.URL, self, nil); !errors.Is(err, context.Canceled) || time.Since(began) > 2*time.Second {
 		t.Errorf("cancelled mid-wait: %v after %s; want context.Canceled at once", err, time.Since(began))
 	}
 }

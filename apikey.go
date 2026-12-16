@@ -103,8 +103,8 @@ func readKey(path string) (string, error) {
 	return key, nil
 }
 
-// apiKey is the key llmpool sends on its own requests to the pool, or "" when
-// llmpool gave the pool none.
+// apiKey is the key bench sends to the pool and status -show-key prints, or
+// "" when llmpool gave the pool none.
 func (s *State) apiKey() (string, error) {
 	if s.KeyFile == "" {
 		return "", nil

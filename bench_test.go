@@ -146,7 +146,8 @@ func TestBenchOutput(t *testing.T) {
 		t.Setenv(v, dir)
 	}
 	os.MkdirAll(stateDir(), 0o755)
-	st, _ := json.Marshal(State{URL: srv.URL, Model: "m.gguf"})
+	// This test's own process stands in for llama-server, alive.
+	st, _ := json.Marshal(State{URL: srv.URL, Model: "m.gguf", Procs: []Proc{{PID: os.Getpid(), Log: "host.log"}}})
 	if err := os.WriteFile(statePath(), st, 0o644); err != nil {
 		t.Fatal(err)
 	}

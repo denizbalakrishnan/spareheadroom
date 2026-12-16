@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -188,18 +187,20 @@ func TestMakeKey(t *testing.T) {
 }
 
 // fakePool answers like llama-server started with key, or with none when key
-// is "", and records the Authorization header of every request.
+// is "": /health with or without a key, as this llama.cpp build does
+// (2026-12-16), the rest only with it. It records each request's path and
+// Authorization header, joined by a space.
 func fakePool(t *testing.T, key string) (string, *[]string) {
 	var seen []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got := r.Header.Get("Authorization")
-		seen = append(seen, got)
-		if key != "" && got != "Bearer "+key {
-			http.Error(w, `{"error":{"message":"Invalid API Key"}}`, http.StatusUnauthorized)
-			return
-		}
+		seen = append(seen, r.URL.Path+" "+got)
 		if r.URL.Path == "/health" {
 			fmt.Fprint(w, `{"status":"ok"}`)
+			return
+		}
+		if key != "" && got != "Bearer "+key {
+			http.Error(w, `{"error":{"message":"Invalid API Key"}}`, http.StatusUnauthorized)
 			return
 		}
 		fmt.Fprintf(w, "data: %s\n\n", `{"choices":[{"delta":{"content":"Hi"}}]}`)
@@ -217,25 +218,22 @@ func writeState(t *testing.T, st State) {
 	}
 }
 
-// start's health check, status and bench send the key when the pool has one.
+// Only bench sends the key. start's health check and status send none, also
+// when the pool has one, and bench sends nothing while the pool's own process
+// is not running.
 func TestRequestsSendKey(t *testing.T) {
 	useStateDir(t)
 	if err := makeKey(keyPath()); err != nil {
 		t.Fatal(err)
 	}
 	key, _ := readKey(keyPath())
-	url, _ := fakePool(t, key)
+	url, seen := fakePool(t, key)
 	self := Proc{PID: os.Getpid()}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := waitHealthy(ctx, url, key, self, nil); err != nil {
-		t.Errorf("health check with the key: %v", err)
-	}
-	ctx, cancel = context.WithTimeout(context.Background(), time.Second)
-	defer cancel()
-	if err := waitHealthy(ctx, url, "", self, nil); !errors.Is(err, context.DeadlineExceeded) {
-		t.Errorf("health check without the key: %v; want it never to pass", err)
+	if err := waitHealthy(ctx, url, self, nil); err != nil {
+		t.Errorf("health check: %v", err)
 	}
 	if _, err := benchOnce(url, 80, benchOptions{key: key}); err != nil {
 		t.Errorf("bench with the key: %v", err)
@@ -244,7 +242,9 @@ func TestRequestsSendKey(t *testing.T) {
 		t.Errorf("bench without the key: %v; want 401", err)
 	}
 
-	writeState(t, State{URL: url, Model: "m.gguf", KeyFile: keyPath()})
+	// This test's own process stands in for llama-server, alive.
+	host := Proc{PID: os.Getpid(), Log: filepath.Join(stateDir(), "host.log")}
+	writeState(t, State{URL: url, Model: "m.gguf", KeyFile: keyPath(), Procs: []Proc{host}})
 	var err error
 	out := supervisorSays(t, func() { err = cmdStatus(false) })
 	if err != nil || !strings.Contains(out, "is ready") || strings.Contains(out, key) {
@@ -258,14 +258,47 @@ func TestRequestsSendKey(t *testing.T) {
 	if err != nil {
 		t.Errorf("bench with the pool's key file: %v\n%s", err, out)
 	}
+	health, keyed := 0, 0
+	for _, s := range *seen {
+		path, auth, _ := strings.Cut(s, " ")
+		switch {
+		case path == "/health" && auth != "":
+			t.Errorf("a health check sent %q", auth)
+		case path == "/health":
+			health++
+		case auth == "Bearer "+key:
+			keyed++
+		}
+	}
+	if health < 3 || keyed < 2 {
+		t.Errorf("%d health checks without a key and %d chat requests with it; want 3 and 2 at least: %q", health, keyed, *seen)
+	}
 
-	writeState(t, State{URL: url, Model: "m.gguf"})
-	if out = supervisorSays(t, func() { err = cmdStatus(false) }); err != nil || !strings.Contains(out, "refuses llmpool's check") {
+	// A key set in server_args, unknown to llmpool, does not stop status.
+	writeState(t, State{URL: url, Model: "m.gguf", Procs: []Proc{host}})
+	if out = supervisorSays(t, func() { err = cmdStatus(false) }); err != nil || !strings.Contains(out, "is ready") {
 		t.Errorf("status against a key llmpool does not know: %v\n%s", err, out)
 	}
-	writeState(t, State{URL: url, Model: "m.gguf", KeyFile: filepath.Join(stateDir(), "gone")})
+	writeState(t, State{URL: url, Model: "m.gguf", KeyFile: filepath.Join(stateDir(), "gone"), Procs: []Proc{host}})
 	if err := cmdBench(1, 80, true, benchOptions{}); err == nil || !strings.Contains(err.Error(), "that file is gone") {
 		t.Errorf("bench with the key file gone: %v", err)
+	}
+
+	gone := func(role string) Proc {
+		return Proc{Name: "no-such-program", PID: os.Getpid(), Log: filepath.Join(stateDir(), role+".log")}
+	}
+	relay := Proc{PID: os.Getpid(), Log: filepath.Join(stateDir(), "relay.log")}
+	for name, st := range map[string]State{
+		"llama-server gone":           {Procs: []Proc{gone("host")}},
+		"relay gone":                  {Upstream: "127.0.0.1:1", Procs: []Proc{host, gone("relay")}},
+		"llama-server behind it gone": {Upstream: "127.0.0.1:1", Procs: []Proc{gone("host"), relay}},
+	} {
+		st.URL, st.Model, st.KeyFile = url, "m.gguf", keyPath()
+		writeState(t, st)
+		before := len(*seen)
+		if err := cmdBench(1, 80, true, benchOptions{}); err == nil || !strings.Contains(err.Error(), "llmpool status") || len(*seen) != before {
+			t.Errorf("%s: bench %v after %d requests; want an error naming `llmpool status` and none sent", name, err, len(*seen)-before)
+		}
 	}
 }
 
@@ -275,10 +308,10 @@ func TestRequestsWithoutKey(t *testing.T) {
 	url, seen := fakePool(t, "")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := waitHealthy(ctx, url, "", Proc{PID: os.Getpid()}, nil); err != nil {
+	if err := waitHealthy(ctx, url, Proc{PID: os.Getpid()}, nil); err != nil {
 		t.Fatal(err)
 	}
-	writeState(t, State{URL: url, Model: "m.gguf"})
+	writeState(t, State{URL: url, Model: "m.gguf", Procs: []Proc{{PID: os.Getpid(), Log: filepath.Join(stateDir(), "host.log")}}})
 	var err error
 	out := supervisorSays(t, func() { err = cmdStatus(true) })
 	if err != nil || !strings.Contains(out, "is ready") || !strings.Contains(out, "no API key") {
@@ -287,7 +320,7 @@ func TestRequestsWithoutKey(t *testing.T) {
 	if err := cmdBench(1, 80, true, benchOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	if len(*seen) < 3 || slices.ContainsFunc(*seen, func(h string) bool { return h != "" }) {
-		t.Errorf("Authorization headers sent: %q; want none on each request", *seen)
+	if len(*seen) < 3 || slices.ContainsFunc(*seen, func(s string) bool { return !strings.HasSuffix(s, " ") }) {
+		t.Errorf("requests sent: %q; want no Authorization header on any", *seen)
 	}
 }

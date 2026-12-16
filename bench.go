@@ -285,6 +285,14 @@ func cmdBench(runs, maxTokens int, asJSON bool, opt benchOptions) error {
 	if st == nil {
 		return errors.New("the pool is not running; run `llmpool start` first")
 	}
+	// bench sends the key, so only once the process that should hold the
+	// pool's address is running; any other program there would receive it.
+	switch holder, broken := poolHolder(st, st.URL); {
+	case broken != "":
+		return fmt.Errorf("bench sent nothing to %s: %s", st.URL, broken)
+	case holder == "":
+		return fmt.Errorf("bench sent nothing to %s: the pool's own process there is not running; `llmpool status` says why", st.URL)
+	}
 	if opt.key, err = st.apiKey(); err != nil {
 		return err
 	}

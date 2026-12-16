@@ -135,13 +135,14 @@ func downBody(path string) []byte {
 // /v1/messages (Anthropic style) the system prompt is the top-level "system",
 // which comes before every message, so every system message there is late;
 // its text is added to "system" as one more text block. On
-// /v1/chat/completions (OpenAI style) it is added to the first message if
-// that is a system or developer message, or becomes a new first message. A
-// "developer" message there, OpenAI's newer name for the role, is moved the
+// /v1/chat/completions (OpenAI style) it is added to the last of the system
+// and developer messages that open the list, or becomes a new first message.
+// A "developer" message there, OpenAI's newer name for the role, is moved the
 // same way once the conversation has begun: llama-server does not rename the
 // role, and a template that refuses a late system message refused a late
-// developer message too (2026-12-16). Anything it does not understand, and a
-// body with nothing to move, comes back as it was.
+// developer message too (2026-12-16). Anything it does not understand, a
+// message to move that holds more than text, and a body with nothing to move
+// come back as they were.
 func moveLateSystem(path string, body []byte) ([]byte, int) {
 	var req map[string]json.RawMessage
 	if json.Unmarshal(body, &req) != nil {
@@ -153,8 +154,8 @@ func moveLateSystem(path string, body []byte) ([]byte, int) {
 	}
 	anthropic := path == "/v1/messages"
 	var keep []json.RawMessage
-	var moved []string
-	opening := true // no message of the conversation itself has come yet
+	lead, opening := 0, true              // the system and developer messages keep opens with, and whether more may follow
+	joins, moved := map[int][]string{}, 0 // texts for keep[i]; -1 is a new first message
 	for i, m := range msgs {
 		var head struct {
 			Role    string          `json:"role"`
@@ -162,31 +163,46 @@ func moveLateSystem(path string, body []byte) ([]byte, int) {
 		}
 		ok := json.Unmarshal(m, &head) == nil
 		system, developer := ok && head.Role == "system", ok && head.Role == "developer"
+		// A second system message right after the first is joined to it: some
+		// templates take only one.
 		if system && (i > 0 || anthropic) || developer && !opening && !anthropic {
-			moved = append(moved, textOf(head.Content))
+			text, ok := textOf(head.Content)
+			if !ok {
+				return body, 0
+			}
+			joins[lead-1] = append(joins[lead-1], text)
+			moved++
 			continue
 		}
-		opening = opening && (system || developer)
+		opening = opening && (system || developer) && !anthropic
+		if opening {
+			lead++
+		}
 		keep = append(keep, m)
 	}
-	if len(moved) == 0 {
+	if moved == 0 {
 		return body, 0
 	}
 	if anthropic {
-		system, ok := appendSystem(req["system"], moved)
+		system, ok := appendSystem(req["system"], joins[-1])
 		if !ok {
 			return body, 0
 		}
 		req["system"] = system
+	} else if texts := joins[-1]; texts != nil {
+		msg := rawObject(map[string]json.RawMessage{"role": rawJSON("system"), "content": rawJSON(strings.Join(texts, "\n\n"))})
+		keep = append([]json.RawMessage{msg}, keep...)
 	} else {
-		first, ok := appendFirst(keep, moved)
-		if !ok {
-			return body, 0
+		for i, texts := range joins {
+			m, ok := appendTexts(keep[i], texts)
+			if !ok {
+				return body, 0
+			}
+			keep[i] = m
 		}
-		keep = first
 	}
 	req["messages"] = rawArray(keep)
-	return rawObject(req), len(moved)
+	return rawObject(req), moved
 }
 
 // appendSystem adds texts to an Anthropic-style "system", which may be absent,
@@ -208,52 +224,54 @@ func appendSystem(system json.RawMessage, texts []string) (json.RawMessage, bool
 	return rawArray(blocks), true
 }
 
-// appendFirst adds texts to the first message if it is a system or developer
-// message, or puts a system message holding them first.
-func appendFirst(msgs []json.RawMessage, texts []string) ([]json.RawMessage, bool) {
-	joined := strings.Join(texts, "\n\n")
-	var first map[string]json.RawMessage
-	var role string
-	if len(msgs) == 0 || json.Unmarshal(msgs[0], &first) != nil || json.Unmarshal(first["role"], &role) != nil || role != "system" && role != "developer" {
-		msg := rawObject(map[string]json.RawMessage{"role": rawJSON("system"), "content": rawJSON(joined)})
-		return append([]json.RawMessage{msg}, msgs...), true
+// appendTexts adds texts to an OpenAI-style message.
+func appendTexts(msg json.RawMessage, texts []string) (json.RawMessage, bool) {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(msg, &fields) != nil {
+		return nil, false
 	}
 	var s string
 	var parts []json.RawMessage
-	switch content := first["content"]; {
+	switch content := fields["content"]; {
 	case json.Unmarshal(content, &s) == nil:
 		if s != "" {
 			s += "\n\n"
 		}
-		first["content"] = rawJSON(s + joined)
+		fields["content"] = rawJSON(s + strings.Join(texts, "\n\n"))
 	case json.Unmarshal(content, &parts) == nil:
 		for _, t := range texts {
 			parts = append(parts, textBlock(t))
 		}
-		first["content"] = rawArray(parts)
+		fields["content"] = rawArray(parts)
 	default:
 		return nil, false
 	}
-	return append([]json.RawMessage{rawObject(first)}, msgs[1:]...), true
+	return rawObject(fields), true
 }
 
-// textOf is the text of a message's content: a string, or the text parts of a list.
-func textOf(content json.RawMessage) string {
+// textOf is the text of a message's content: a string, or a list of text
+// parts. It reports false for anything else, such as an image, which moving
+// the text alone would lose.
+func textOf(content json.RawMessage) (string, bool) {
 	var s string
-	if json.Unmarshal(content, &s) == nil {
-		return s
+	if len(content) == 0 || json.Unmarshal(content, &s) == nil {
+		return s, true
 	}
 	var parts []struct {
+		Type string  `json:"type"`
 		Text *string `json:"text"`
 	}
-	json.Unmarshal(content, &parts)
+	if json.Unmarshal(content, &parts) != nil {
+		return "", false
+	}
 	var texts []string
 	for _, p := range parts {
-		if p.Text != nil {
-			texts = append(texts, *p.Text)
+		if p.Type != "text" || p.Text == nil {
+			return "", false
 		}
+		texts = append(texts, *p.Text)
 	}
-	return strings.Join(texts, "\n")
+	return strings.Join(texts, "\n"), true
 }
 
 func textBlock(text string) json.RawMessage {

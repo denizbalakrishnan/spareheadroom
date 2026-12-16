@@ -36,7 +36,7 @@ Each release's notes are the section below with its version. The release workflo
 - When the plan gives no worker any layer, `llmpool start` says the model fits on this machine, stops the local workers and encrypted links it started, and runs llama-server without the workers, with its context checkpoints left on.
 - Ctrl+C while `llmpool start` waits for the model to load stops everything that start had begun. How much of the model fits on no device, and how many layers freed memory is worth, now come from the sizes of the layers in the model file's tensor table instead of taking every layer as the same size.
 - The pool's state file is written in one step.
-- `"relay": true` in `llmpool.json`, off by default, puts a relay inside llmpool on the pool's address and llama-server behind it on this machine only. It moves a system message that is not first in a chat request's `messages` to the start, for models whose chat template refuses it, and passes everything else on unchanged. While llama-server is not answering, it returns a short error in the route's own JSON shape. Covered by unit tests only.
+- `"relay": true` in `llmpool.json`, off by default, puts a relay inside llmpool on the pool's address and llama-server behind it on this machine only. It moves a system message that is not first in a chat request's `messages` to the start, for models whose chat template refuses it, and passes everything else on unchanged. On `/v1/chat/completions` a late `developer` message is moved too. While llama-server is not answering, it returns a short error in the route's own JSON shape. Covered by unit tests only.
 
 ### Documentation
 

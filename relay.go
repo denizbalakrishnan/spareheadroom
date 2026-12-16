@@ -20,8 +20,8 @@ import (
 
 // With "relay": true, llama-server listens on 127.0.0.1 only and `llmpool
 // relay` takes the pool's address in its place. It passes every request on
-// and changes one thing: a system message that is not first in "messages" is
-// moved up to where the system prompt goes. Some chat templates refuse a late
+// and changes one thing: a system or developer message that comes late in
+// "messages" is moved up to where the system prompt goes. Some chat templates refuse a late
 // one ("System message must be at the beginning"), llama-server then answers
 // 500, and one agent program sends one (2026-12-13).
 
@@ -136,8 +136,12 @@ func downBody(path string) []byte {
 // which comes before every message, so every system message there is late;
 // its text is added to "system" as one more text block. On
 // /v1/chat/completions (OpenAI style) it is added to the first message if
-// that is a system message, or becomes a new first message. Anything it does
-// not understand, and a body with nothing to move, comes back as it was.
+// that is a system or developer message, or becomes a new first message. A
+// "developer" message there, OpenAI's newer name for the role, is moved the
+// same way once the conversation has begun: llama-server does not rename the
+// role, and a template that refuses a late system message refused a late
+// developer message too (2026-12-16). Anything it does not understand, and a
+// body with nothing to move, comes back as it was.
 func moveLateSystem(path string, body []byte) ([]byte, int) {
 	var req map[string]json.RawMessage
 	if json.Unmarshal(body, &req) != nil {
@@ -150,16 +154,20 @@ func moveLateSystem(path string, body []byte) ([]byte, int) {
 	anthropic := path == "/v1/messages"
 	var keep []json.RawMessage
 	var moved []string
+	opening := true // no message of the conversation itself has come yet
 	for i, m := range msgs {
 		var head struct {
 			Role    string          `json:"role"`
 			Content json.RawMessage `json:"content"`
 		}
-		if json.Unmarshal(m, &head) != nil || head.Role != "system" || i == 0 && !anthropic {
-			keep = append(keep, m)
+		ok := json.Unmarshal(m, &head) == nil
+		system, developer := ok && head.Role == "system", ok && head.Role == "developer"
+		if system && (i > 0 || anthropic) || developer && !opening && !anthropic {
+			moved = append(moved, textOf(head.Content))
 			continue
 		}
-		moved = append(moved, textOf(head.Content))
+		opening = opening && (system || developer)
+		keep = append(keep, m)
 	}
 	if len(moved) == 0 {
 		return body, 0
@@ -200,13 +208,13 @@ func appendSystem(system json.RawMessage, texts []string) (json.RawMessage, bool
 	return rawArray(blocks), true
 }
 
-// appendFirst adds texts to the first message if it is a system message, or
-// puts a system message holding them first.
+// appendFirst adds texts to the first message if it is a system or developer
+// message, or puts a system message holding them first.
 func appendFirst(msgs []json.RawMessage, texts []string) ([]json.RawMessage, bool) {
 	joined := strings.Join(texts, "\n\n")
 	var first map[string]json.RawMessage
 	var role string
-	if len(msgs) == 0 || json.Unmarshal(msgs[0], &first) != nil || json.Unmarshal(first["role"], &role) != nil || role != "system" {
+	if len(msgs) == 0 || json.Unmarshal(msgs[0], &first) != nil || json.Unmarshal(first["role"], &role) != nil || role != "system" && role != "developer" {
 		msg := rawObject(map[string]json.RawMessage{"role": rawJSON("system"), "content": rawJSON(joined)})
 		return append([]json.RawMessage{msg}, msgs...), true
 	}

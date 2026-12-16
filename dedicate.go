@@ -219,6 +219,9 @@ func dedicateRefused(fs *flag.FlagSet, dir string) error {
 	if value("close") != "" {
 		return errors.New("-close asks windows on a desktop to close, and at startup there is no desktop. Leave it out")
 	}
+	if value("new-secret") == "true" {
+		return errors.New("-new-secret would make a new secret at every start, refusing every host each time, and print it where nobody reads it. Run `llmpool worker -new-secret` once in a terminal, then dedicate with -secret")
+	}
 	if value("show-secret") == "true" {
 		return errors.New("-show-secret prints the secret, and a worker started this way would print it where nobody reads it. Run `llmpool worker -secret -show-secret` in a terminal to see it")
 	}

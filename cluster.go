@@ -927,7 +927,7 @@ func logTailHas(path, text string) bool {
 }
 
 // cmdWorker runs rpc-server in the foreground on a helper machine. Ctrl+C stops it.
-func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, cache, secret, showSecret, awake bool) error {
+func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, cache, secret, showSecret, newSecret, awake bool) error {
 	host, port, err := net.SplitHostPort(listen)
 	if err != nil {
 		return fmt.Errorf("-listen: %w", err)
@@ -936,12 +936,16 @@ func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, ca
 	if err != nil {
 		return err
 	}
-	key, show, err := secretForWorker(filepath.Join(stateDir(), "worker-secret"), secret, showSecret)
+	if err := checkLlama(llamaDir, "ggml-rpc-server", "pass -llama DIR"); err != nil {
+		return err
+	}
+	// After the checks above, so a mistyped option does not cost the old secret.
+	key, show, err := secretForWorker(filepath.Join(stateDir(), "worker-secret"), secret, showSecret, newSecret)
 	if err != nil {
 		return err
 	}
-	if err := checkLlama(llamaDir, "ggml-rpc-server", "pass -llama DIR"); err != nil {
-		return err
+	if newSecret {
+		fmt.Println("This worker has a new secret: a host with the old one is refused until its llmpool.json has the line with the new one.")
 	}
 	// Before anything is lent, so the host's plan counts what closing gives back.
 	if closing != "" {

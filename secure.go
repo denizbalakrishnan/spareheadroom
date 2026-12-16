@@ -43,7 +43,7 @@ func workerSecret(path string) (key []byte, made bool, err error) {
 			}
 			key, err := parseSecret(strings.TrimSpace(string(data)))
 			if err != nil {
-				return nil, false, fmt.Errorf("%s does not hold a worker secret. Delete it to make a new one; every host then needs the worker's new line", path)
+				return nil, false, fmt.Errorf("%s does not hold a worker secret. Start the worker with -new-secret to make a new one; every host then needs the worker's new line", path)
 			}
 			return key, false, nil
 		}
@@ -82,9 +82,45 @@ func createFile(path string, data []byte) error {
 	return err
 }
 
+// renewSecret makes a new secret in place of the one kept in path. It is
+// written beside the old file and renamed over it, so if anything fails the
+// old secret still works. With no file yet it is made as on a first start.
+func renewSecret(path string) ([]byte, error) {
+	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+		key, _, err := workerSecret(path)
+		return key, err
+	}
+	key := make([]byte, secretLen)
+	if _, err := rand.Read(key); err != nil {
+		return nil, err
+	}
+	// CreateTemp makes a file only its owner can read, as createFile does.
+	tmp, err := os.CreateTemp(filepath.Dir(path), "worker-secret-*.new")
+	if err != nil {
+		return nil, err
+	}
+	_, err = tmp.WriteString(hex.EncodeToString(key))
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = renameRetry(tmp.Name(), path)
+	}
+	if err != nil {
+		os.Remove(tmp.Name())
+		return nil, err
+	}
+	return key, nil
+}
+
 // secretForWorker returns the key for `llmpool worker`, nil without -secret,
 // and whether to print it: only when it was just made, or when asked to.
-func secretForWorker(path string, secret, showSecret bool) (key []byte, show bool, err error) {
+// renew (-new-secret) makes a new one in place of the old, and implies -secret.
+func secretForWorker(path string, secret, showSecret, renew bool) (key []byte, show bool, err error) {
+	if renew {
+		key, err := renewSecret(path)
+		return key, true, err
+	}
 	if !secret {
 		return nil, false, nil
 	}

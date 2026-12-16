@@ -23,10 +23,11 @@ Once, on every machine:
                                            download the llama.cpp build llmpool uses
 
 On each helper machine (a worker):
-  llmpool worker -listen ADDRESS:PORT [-allow HOST_ADDRESS] [-secret [-show-secret]] [-awake] [-devices A,B] [-threads N] [-cache]
+  llmpool worker -listen ADDRESS:PORT [-allow HOST_ADDRESS] [-secret [-show-secret] | -new-secret] [-awake] [-devices A,B] [-threads N] [-cache]
                  [-close PROGRAMS]
                                            lend this machine; -allow refuses every machine but the host; -secret encrypts the link
-                                           (its secret is printed only the first time; -show-secret prints it again);
+                                           (its secret is printed only the first time; -show-secret prints it again;
+                                           -new-secret replaces it, and hosts need the new line);
                                            -awake keeps the machine from sleeping while the worker runs;
                                            -close "editor,game" first asks every window of those programs to close and forces none;
                                            a program that does not close is reported and left running
@@ -186,10 +187,11 @@ func workerFlags(fs *flag.FlagSet) func() error {
 	allow := fs.String("allow", "", "accept connections only from these addresses, comma-separated (your host's)")
 	secret := fs.Bool("secret", false, "encrypt the link and accept only a host that has this worker's secret")
 	showSecret := fs.Bool("show-secret", false, "with -secret, print the line holding the secret again; it is printed by itself only when the secret is first made")
+	newSecret := fs.Bool("new-secret", false, "as -secret, but first make a new secret in place of the old one and print the line holding it; a host with the old one is refused")
 	awake := fs.Bool("awake", false, "keep this machine from sleeping while the worker runs")
 	closing := fs.String("close", "", "programs to ask to close before lending, comma-separated, such as \"editor,game\". Every window of each program named is asked to close, as a click on its X asks; none is forced. A program that does not close is reported and left running")
 	return func() error {
-		return cmdWorker(*llamaDir, *listen, *devices, *allow, *closing, *threads, *cache, *secret, *showSecret, *awake)
+		return cmdWorker(*llamaDir, *listen, *devices, *allow, *closing, *threads, *cache, *secret, *showSecret, *newSecret, *awake)
 	}
 }
 

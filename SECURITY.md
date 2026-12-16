@@ -42,7 +42,7 @@ Each connection from the host is then handled like this:
 What `-secret` leaves open:
 
 - **Programs on the same machine.** On the worker, `rpc-server` listens on a port of the loopback address (127.0.0.1), and any program on that machine can reach it there without the secret. On the host, the local end of the encrypted link also listens on a loopback port, and any program on the host can use it to reach the worker. `-secret` protects the link between machines, not against other programs or other users on either end. The worker's loopback port is chosen just before `rpc-server` takes it, so a program already running there could take it first.
-- **No rotation command.** To get a new secret, stop the worker, delete its `worker-secret` file, and start it again. It prints the new line, and every host needs it in `llmpool.json`.
+- **Changing the secret is by hand on each host.** `llmpool worker -new-secret` makes a new secret in place of the old one and prints the new line once. A host with the old secret is refused until that line is in its `llmpool.json`, and a worker already running keeps the old secret until it is stopped.
 - **The settings file holds the secret.** When `llmpool.json` has a `"secret"`, treat it like a password file: do not share it, commit it or paste it into an issue. `llmpool init` writes it readable only by its owner on a Mac or Linux. On Windows it is protected by whatever permissions its folder has.
 - **The worker trusts a host with the secret completely.** Such a host can do anything `rpc-server` allows. Give the secret only to hosts you control.
 

@@ -390,14 +390,58 @@ func TestWorkerSecretRace(t *testing.T) {
 // `llmpool worker` prints the secret on its first start and with -show-secret only.
 func TestSecretForWorker(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "worker-secret")
-	if key, show, err := secretForWorker(path, false, true); key != nil || show || err != nil {
+	if key, show, err := secretForWorker(path, false, true, false); key != nil || show || err != nil {
 		t.Errorf("without -secret = %x, %v, %v; want no key and nothing shown", key, show, err)
 	}
 	for _, c := range []struct {
 		showSecret, want bool
 	}{{false, true}, {false, false}, {true, true}} {
-		if _, show, err := secretForWorker(path, true, c.showSecret); err != nil || show != c.want {
+		if _, show, err := secretForWorker(path, true, c.showSecret, false); err != nil || show != c.want {
 			t.Errorf("secretForWorker(-show-secret %v) shows %v, %v; want %v", c.showSecret, show, err, c.want)
+		}
+	}
+}
+
+// -new-secret replaces the secret, prints it once like a first start, and
+// with no secret yet makes the first one.
+func TestNewSecret(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "llmpool", "worker-secret")
+	first, show, err := secretForWorker(path, false, false, true)
+	if err != nil || len(first) != secretLen || !show {
+		t.Fatalf("-new-secret with no secret yet = %x, %v, %v; want a new one, shown", first, show, err)
+	}
+	if kept, _, err := secretForWorker(path, true, false, false); err != nil || !bytes.Equal(kept, first) {
+		t.Errorf("-secret after it = %x, %v; want the same %x", kept, err, first)
+	}
+	second, show, err := secretForWorker(path, true, false, true)
+	if err != nil || len(second) != secretLen || bytes.Equal(second, first) || !show {
+		t.Fatalf("-new-secret again = %x, %v, %v; want another secret than %x, shown", second, show, err, first)
+	}
+	if kept, _, err := workerSecret(path); err != nil || !bytes.Equal(kept, second) {
+		t.Errorf("the next start reads %x, %v; want the new %x", kept, err, second)
+	}
+	checkPrivate(t, path)
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(path), "*.new")); len(left) > 0 {
+		t.Errorf("left behind %v", left)
+	}
+
+	// A file that holds no secret is replaced too: that is how to recover from one.
+	os.WriteFile(path, []byte("not a secret"), 0o600)
+	if key, err := renewSecret(path); err != nil || len(key) != secretLen {
+		t.Errorf("renewSecret over a stray file = %x, %v; want a new secret", key, err)
+	}
+
+	// When the new file cannot be written, the old secret stays.
+	if runtime.GOOS != "windows" {
+		dir := filepath.Dir(path)
+		before, _ := os.ReadFile(path)
+		os.Chmod(dir, 0o500)
+		defer os.Chmod(dir, 0o755)
+		if _, err := renewSecret(path); err == nil {
+			t.Skip("this account can write to a read-only folder")
+		}
+		if after, _ := os.ReadFile(path); !bytes.Equal(after, before) {
+			t.Errorf("a failed -new-secret left %q; want the old %q", after, before)
 		}
 	}
 }

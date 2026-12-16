@@ -18,6 +18,7 @@ Each release's notes are the section below with its version. The release workflo
 - `llmpool.json` is written readable only by its owner on a Mac or Linux.
 - A worker started with `-secret` prints its secret only when it first creates it, not at every start.
 - A worker started with `-secret` limits how many connections it sets up at once.
+- `llmpool worker -new-secret` makes a new secret in place of the old one, prints its line once as a first `-secret` start does, and runs the worker with it. A failure leaves the old secret in place. `llmpool dedicate` refuses it. Covered by unit tests only.
 - This changes a default: when other machines can reach `listen`, the pool now asks for an API key, which llmpool makes once and keeps in a file in its folder; `llmpool status -show-key` prints it, and `"api_key": false` gives back the open pool. `"api_key": true` asks for it on this machine only too. Run on the PC alone (2026-12-16), not yet with a pool other machines can reach.
 - `SECURITY.md` says how to report a problem privately and what a plain worker, `-allow` and `-secret` do and do not protect.
 

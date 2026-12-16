@@ -154,6 +154,11 @@ func checkModel(path string) finding {
 	if _, err := blockCount(path); err != nil {
 		return fail("model: %s cannot be read as a model file (%v). That usually means its download was cut short", path, err)
 	}
+	// The table of weights says where each starts, so a file that ends before
+	// the last one starts is found. One cut within the last is not.
+	if _, err := blockBytes(path); err != nil {
+		return fail("model: %s cannot be read as a model file (%v). That usually means its download was cut short", path, err)
+	}
 	return pass("model: %s", path)
 }
 

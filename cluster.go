@@ -454,11 +454,13 @@ func spillAdvice(spill int64) string {
 
 // smallerSibling names another file in the model's folder that is the same
 // model in less space. sure means the files' metadata give the same
-// architecture, layer count and name. Without it only architecture, layer
+// architecture, layer count, name, size label and fine-tune: a base model
+// beside its instruct one shares the rest. Without it only architecture, layer
 // count, size label and fine-tune agree and the names differ, as copies from
 // two uploaders do. Of several it names the largest, the least changed from the
 // model, and a sure one first. The first part of a split file is not a whole
-// model and is passed over.
+// model, and a file whose weights cannot be placed, such as a partial
+// download, cannot be loaded; both are passed over.
 func smallerSibling(path string) (name string, sure, ok bool) {
 	id := func(p string) (exact, loose string, ok bool) {
 		if parts, _, _ := metaUint(p, "split.count"); parts > 1 {
@@ -473,11 +475,12 @@ func smallerSibling(path string) (name string, sure, ok bool) {
 		if !found {
 			base, _, _ = metaString(p, "general.name")
 		}
+		label, _, _ := metaString(p, "general.size_label")
+		tune, _, _ := metaString(p, "general.finetune")
 		if base != "" {
-			exact = fmt.Sprintf("%s\x00%d\x00%s", arch, blocks, base)
+			exact = fmt.Sprintf("%s\x00%d\x00%s\x00%s\x00%s", arch, blocks, base, label, tune)
 		}
-		if label, _, _ := metaString(p, "general.size_label"); label != "" {
-			tune, _, _ := metaString(p, "general.finetune")
+		if label != "" {
 			loose = fmt.Sprintf("%s\x00%d\x00%s\x00%s", arch, blocks, label, tune)
 		}
 		return exact, loose, exact != "" || loose != ""
@@ -496,14 +499,27 @@ func smallerSibling(path string) (name string, sure, ok bool) {
 			info.Size() >= self.Size() || info.Size() <= bestSize && info.Size() <= altSize {
 			continue
 		}
-		gotExact, gotLoose, ok := id(filepath.Join(filepath.Dir(path), e.Name()))
+		file := filepath.Join(filepath.Dir(path), e.Name())
+		gotExact, gotLoose, ok := id(file)
+		sure := false
 		switch {
 		case !ok:
+			continue
 		case exact != "" && gotExact == exact:
-			if info.Size() > bestSize {
-				best, bestSize = e.Name(), info.Size()
+			if info.Size() <= bestSize {
+				continue
 			}
+			sure = true
 		case loose != "" && gotLoose == loose && info.Size() > altSize:
+		default:
+			continue
+		}
+		if _, err := blockBytes(file); err != nil {
+			continue
+		}
+		if sure {
+			best, bestSize = e.Name(), info.Size()
+		} else {
 			alt, altSize = e.Name(), info.Size()
 		}
 	}

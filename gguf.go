@@ -224,8 +224,15 @@ func readUint(r io.Reader, size int) (uint64, error) {
 	return binary.LittleEndian.Uint64(buf[:]), nil
 }
 
+// maxSkip is more than any file holds. A length above it is damage, and as
+// an int64 it could turn negative, which io.CopyN takes as nothing to skip.
+const maxSkip = 1 << 62
+
 func skipGGUFValue(r *bufio.Reader, typ uint32) error {
 	skip := func(n uint64) error {
+		if n > maxSkip {
+			return fmt.Errorf("a GGUF value of %d bytes: the file is damaged", n)
+		}
 		_, err := io.CopyN(io.Discard, r, int64(n))
 		return err
 	}
@@ -245,7 +252,15 @@ func skipGGUFValue(r *bufio.Reader, typ uint32) error {
 		if err != nil {
 			return err
 		}
+		// Arrays within arrays would each be one more call deep, as deep as a
+		// file asks.
+		if elem == ggufArray {
+			return errors.New("a GGUF array of arrays, which llmpool does not read")
+		}
 		if size, ok := ggufScalarSize[uint32(elem)]; ok {
+			if count > maxSkip/uint64(size) {
+				return fmt.Errorf("a GGUF array of %d values: the file is damaged", count)
+			}
 			return skip(count * uint64(size))
 		}
 		for i := uint64(0); i < count; i++ {

@@ -219,10 +219,20 @@ func TestCheckModel(t *testing.T) {
 	dir := t.TempDir()
 	cut := filepath.Join(dir, "cut.gguf")
 	os.WriteFile(cut, []byte("GGUF"), 0o644)
-	if got := checkModel(tinyGGUF(t)); got.status != "ok" {
+	whole := filepath.Join(dir, "whole.gguf")
+	writeGGUF(t, whole, map[string]string{"general.architecture": "qwen3"}, map[string]uint32{"qwen3.block_count": 2},
+		[]string{"blk.0.attn_q.weight", "blk.1.attn_q.weight", "output.weight"}, []int{64, 64, 64})
+	if got := checkModel(whole); got.status != "ok" {
 		t.Errorf("checkModel(a model file) = %+v, want ok", got)
 	}
-	for _, path := range []string{filepath.Join(dir, "gone.gguf"), cut} {
+	// Cut off in the weights, after its metadata: the last tensor starts past the end.
+	data, _ := os.ReadFile(whole)
+	inWeights := filepath.Join(dir, "in-weights.gguf")
+	os.WriteFile(inWeights, data[:len(data)-100], 0o644)
+	if _, err := blockCount(inWeights); err != nil {
+		t.Fatalf("the cut file's metadata should still read: %v", err)
+	}
+	for _, path := range []string{filepath.Join(dir, "gone.gguf"), cut, inWeights} {
 		if got := checkModel(path); got.status != "not ok" {
 			t.Errorf("checkModel(%s) = %+v, want not ok", path, got)
 		}

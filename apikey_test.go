@@ -228,7 +228,7 @@ func TestRequestsSendKey(t *testing.T) {
 	}
 	key, _ := readKey(keyPath())
 	url, seen := fakePool(t, key)
-	self := Proc{PID: os.Getpid()}
+	self := Proc{Name: thisProgram(), PID: os.Getpid()}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
@@ -243,7 +243,7 @@ func TestRequestsSendKey(t *testing.T) {
 	}
 
 	// This test's own process stands in for llama-server, alive.
-	host := Proc{PID: os.Getpid(), Log: filepath.Join(stateDir(), "host.log")}
+	host := Proc{Name: thisProgram(), PID: os.Getpid(), Log: filepath.Join(stateDir(), "host.log")}
 	writeState(t, State{URL: url, Model: "m.gguf", KeyFile: keyPath(), Procs: []Proc{host}})
 	var err error
 	out := supervisorSays(t, func() { err = cmdStatus(false) })
@@ -287,7 +287,7 @@ func TestRequestsSendKey(t *testing.T) {
 	gone := func(role string) Proc {
 		return Proc{Name: "no-such-program", PID: os.Getpid(), Log: filepath.Join(stateDir(), role+".log")}
 	}
-	relay := Proc{PID: os.Getpid(), Log: filepath.Join(stateDir(), "relay.log")}
+	relay := Proc{Name: thisProgram(), PID: os.Getpid(), Log: filepath.Join(stateDir(), "relay.log")}
 	for name, st := range map[string]State{
 		"llama-server gone":           {Procs: []Proc{gone("host")}},
 		"relay gone":                  {Upstream: "127.0.0.1:1", Procs: []Proc{host, gone("relay")}},
@@ -308,10 +308,10 @@ func TestRequestsWithoutKey(t *testing.T) {
 	url, seen := fakePool(t, "")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if err := waitHealthy(ctx, url, Proc{PID: os.Getpid()}, nil); err != nil {
+	if err := waitHealthy(ctx, url, Proc{Name: thisProgram(), PID: os.Getpid()}, nil); err != nil {
 		t.Fatal(err)
 	}
-	writeState(t, State{URL: url, Model: "m.gguf", Procs: []Proc{{PID: os.Getpid(), Log: filepath.Join(stateDir(), "host.log")}}})
+	writeState(t, State{URL: url, Model: "m.gguf", Procs: []Proc{{Name: thisProgram(), PID: os.Getpid(), Log: filepath.Join(stateDir(), "host.log")}}})
 	var err error
 	out := supervisorSays(t, func() { err = cmdStatus(true) })
 	if err != nil || !strings.Contains(out, "is ready") || !strings.Contains(out, "no API key") {

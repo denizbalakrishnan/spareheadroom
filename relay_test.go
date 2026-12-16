@@ -400,7 +400,7 @@ func TestStatusServerDown(t *testing.T) {
 	}
 	relay := httptest.NewServer(relayHandler(net.JoinHostPort("127.0.0.1", port), ""))
 	defer relay.Close()
-	self := Proc{PID: os.Getpid(), Log: filepath.Join(stateDir(), "relay.log")} // alive, as the relay would be
+	self := Proc{Name: thisProgram(), PID: os.Getpid(), Log: filepath.Join(stateDir(), "relay.log")} // alive, as the relay would be
 
 	for name, st := range map[string]State{
 		"no relay":   {URL: loading.URL, Model: "m.gguf", Procs: []Proc{host}},

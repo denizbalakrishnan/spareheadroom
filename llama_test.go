@@ -678,7 +678,7 @@ func TestWaitHealthyCancelled(t *testing.T) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
 	defer loading.Close()
-	self := Proc{PID: os.Getpid()} // alive, so only the context ends the wait
+	self := Proc{Name: thisProgram(), PID: os.Getpid()} // alive, so only the context ends the wait
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

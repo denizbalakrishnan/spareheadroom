@@ -166,9 +166,27 @@ func (s *State) respawn(i int, env []string, prog string, args ...string) error 
 	return s.save()
 }
 
+// alive reports whether p's process id still runs p's program. The id may
+// have gone to another program since, which stop must not kill.
 func alive(p Proc) bool {
 	name, _, ok := procInfo(p.PID)
-	return ok && strings.Contains(name, p.Name)
+	return ok && sameProgram(name, p.Name)
+}
+
+// sameProgram reports whether name, as procInfo gives it, is the program
+// recorded as want: by the name alone, without .exe, and on Windows without
+// regard to capitals. ps gives a Mac's full path, which may hold spaces. Linux
+// cuts a name to 15 characters, and tasklist may cut a long one, so a cut name
+// that begins want is taken as want: a running program must never look ended.
+func sameProgram(name, want string) bool {
+	got := filepath.Base(name)
+	if runtime.GOOS == "windows" {
+		got, want = strings.ToLower(got), strings.ToLower(want)
+	}
+	if trimExe(got) == want {
+		return true
+	}
+	return len(got) >= 15 && strings.HasPrefix(want+".exe", got)
 }
 
 func (s *State) anyAlive() bool {

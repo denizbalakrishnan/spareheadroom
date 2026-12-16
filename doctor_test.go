@@ -297,8 +297,10 @@ func TestCheckListen(t *testing.T) {
 
 func TestPoolHolder(t *testing.T) {
 	dir := t.TempDir()
-	// This test's own process is alive under any name it contains.
-	live := func(role string) Proc { return Proc{PID: os.Getpid(), Log: filepath.Join(dir, role+".log")} }
+	// This test's own process, under its own name, stands in for a running one.
+	live := func(role string) Proc {
+		return Proc{Name: thisProgram(), PID: os.Getpid(), Log: filepath.Join(dir, role+".log")}
+	}
 	dead := func(role string) Proc {
 		return Proc{Name: "no-such-program", PID: os.Getpid(), Log: filepath.Join(dir, role+".log")}
 	}

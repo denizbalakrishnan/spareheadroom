@@ -283,6 +283,16 @@ func TestWaitingLine(t *testing.T) {
 	}
 }
 
+// thisProgram is the test program's name as Proc records a program's, for a
+// test that stands in for a running process with its own.
+func thisProgram() string {
+	self, err := os.Executable()
+	if err != nil {
+		self = os.Args[0]
+	}
+	return strings.TrimSuffix(filepath.Base(self), ".exe")
+}
+
 // supervisorSays runs f with the supervisor's log lines going to the returned string.
 func supervisorSays(t *testing.T, f func()) string {
 	t.Helper()
@@ -484,5 +494,34 @@ func TestStopSupervisor(t *testing.T) {
 		if killed := err != nil; killed != ignore {
 			t.Errorf("ignoring the marker: %v; the supervisor ended with %v, want it killed: %v", ignore, err, ignore)
 		}
+	}
+}
+
+// A process id given to another program after llmpool's ended is not taken for
+// it, though its path holds the name; a name cut short still is.
+func TestSameProgram(t *testing.T) {
+	for _, c := range []struct {
+		name, want string
+		same       bool
+	}{
+		{"llama-server.exe", "llama-server", true},
+		{"/Users/someone/llmpool/bin/llama-server", "llama-server", true},
+		{"/Applications/Some App.app/Contents/MacOS/llmpool", "llmpool", true},
+		{"/Users/someone/llmpool/notes-app", "llmpool", false},
+		{"/Applications/llmpool helper.app/Contents/MacOS/helper", "llmpool", false},
+		{"llmpool-old.exe", "llmpool", false},
+		{"ggml-rpc-server", "ggml-rpc-server", true},
+		{"a-long-program-", "a-long-program-name", true}, // Linux keeps 15 characters
+		{"a-long-program-name-that.e", "a-long-program-name-that", true},
+		{"llmpool.ex", "llmpool", false}, // too short to be a cut name
+		{"another-long-program", "a-long-program-name", false},
+		{"llama", "llama-server", false},
+	} {
+		if got := sameProgram(c.name, c.want); got != c.same {
+			t.Errorf("sameProgram(%q, %q) = %v; want %v", c.name, c.want, got, c.same)
+		}
+	}
+	if got := sameProgram("LLAMA-SERVER.EXE", "llama-server"); got != (runtime.GOOS == "windows") {
+		t.Errorf("sameProgram with other capitals = %v; want it the same only on Windows", got)
 	}
 }

@@ -547,6 +547,16 @@ Not tested: a task with more than one tool call, a longer conversation, writing 
 
 Not tested: `llmpool dedicate` on the real PC, which needs a restart.
 
+**llmpool's own relay, on the PC alone** (2026-12-14). llmpool f4b744b, built from that commit, llama.cpp b12774, `"relay": true`, no workers, Qwen3 1.7B Q4_0 (1.06 GB), which fits on the card. 6.8 GB of the PC's memory was available before the load. One load. This shows that the relay starts, passes requests on and stops. It does not show that it cures the HTTP 500 in the two notes above, because this small model's own template accepts a late system message.
+
+*Start and stop.* `start` was ready in 2 s and printed `relay: on; a system message that is not first in a chat request is moved to the start`. llama-server listened on a free port of 127.0.0.1 and the relay on the pool's usual address, also 127.0.0.1; neither listened on the network. `status` listed llama-server and the relay, at 14 MiB. After `llmpool stop` neither process was left, nothing listened on either port, and a request was refused.
+
+*Requests through the relay*, over `/v1/chat/completions` with thinking off, one each: no system message, system message first, second, and first with another later. All four gave HTTP 200, in 0.05 to 0.50 s. The last two also gave HTTP 200 when sent straight to llama-server, so they say nothing about the move itself. A streamed answer came as 9 chunks from 0.03 to 0.10 s, too short to show much about streaming.
+
+*With llama-server ended by hand behind it*, the relay stayed up and answered HTTP 502 in 0.02 s, with the cause in `relay.log`. Two faults showed. The 502 had an empty body, so the program that gets it is told nothing. And `status`, which did say `llama-server NOT RUNNING`, went on to say the address `is still loading`. 25 s later nothing had restarted llama-server, as expected without `"supervise"`.
+
+Not tested: the relay on the pair or with the 27B model, Claude Code through it, and what it costs in speed. The Mac was not reachable, so no pool test ran.
+
 **Mac alone, graphics memory + RAM, on battery** (2026-11-19). MacBook Pro, Apple M5, 16 GB, macOS 26.6.2, Low Power Mode off, battery 61% falling to 40%. Driven from the PC over SSH. Split chosen by llama.cpp's fitter: 43 layers on Metal, 23 in RAM. Metal reported 12.1 GB free before loading.
 
 The server's own timers gave 0.08, 0.07 and 0.07 tok/s (80 tokens in 974 s, 1,144 s and 1,155 s). The three runs took 3,401 s in total.

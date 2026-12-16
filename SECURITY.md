@@ -48,7 +48,7 @@ What `-secret` leaves open:
 
 ### Finding workers on the network
 
-A worker that listens on a network address answers questions on UDP port 50051 with the machine's name, its address and port, the devices it lends and whether it asks for a secret. On a Mac it also answers a second question with how much memory is free and how much swap is in use. It answers anyone on the network who asks, unless it was started with `-allow`, in which case it answers only those addresses and its own machine. It never sends the secret.
+A worker that listens on a network address answers questions on UDP port 50051 with the machine's name, its address and port, the devices it lends, whether it asks for a secret and the llama.cpp build `llmpool setup` recorded for it, such as `b12774`. On a Mac it also answers a second question with how much memory is free and how much swap is in use. It answers anyone on the network who asks, unless it was started with `-allow`, in which case it answers only those addresses and its own machine. It never sends the secret.
 
 The answers are not checked. Any machine on the network can answer `llmpool init` or `llmpool find` as if it were a worker, with any name and address. `llmpool init` shows each worker it finds with its address and adds none to `llmpool.json` until you confirm it, unless you tell it to add every answer without asking. It warns when one name answers from more than one address. Check that each name and address is one of your machines before you do. A worker you add receives its share of the model and the intermediate values of every prompt, and the host uses whatever it sends back.
 

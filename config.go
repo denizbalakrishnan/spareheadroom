@@ -25,6 +25,7 @@ type Worker struct {
 	via     string // 127.0.0.1 address of the tunnel llama.cpp uses instead of Addr
 	locked  bool   // from the network: the worker wants a secret
 	claimed string // from the network: the address the answer named, when it is not the one it came from
+	build   string // from the network: the llama.cpp build the worker runs, such as b12774, when it said
 }
 
 // rpcAddr is the address llama.cpp is given for this worker.
@@ -223,6 +224,9 @@ func cmdInit(path, model string, find func() []Worker, trustAll bool, answers *b
 				note += "   asks for a secret: paste the line it printed between the [ ] of \"workers\""
 			}
 			fmt.Printf("  %-18s %-21s %s\n", w.Name, w.Addr, note)
+			if note := buildNote(w); note != "" {
+				fmt.Printf("    %s\n", note)
+			}
 		}
 	}
 	ambiguous := warnSameName(found)

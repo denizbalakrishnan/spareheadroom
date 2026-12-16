@@ -229,8 +229,31 @@ func TestWorkerEntry(t *testing.T) {
 		{secret, false, `{"name":"mac","addr":"192.168.1.20:50052","devices":["MTL0"],"secret":"` + secret + `"}`},
 		{"", true, `{"name":"mac","addr":"192.168.1.20:50052","devices":["MTL0"],"locked":true}`},
 	} {
-		if got := workerEntry("mac", "192.168.1.20:50052", []string{"MTL0"}, c.secret, c.locked); got != c.want {
+		if got := workerEntry("mac", "192.168.1.20:50052", []string{"MTL0"}, c.secret, c.locked, ""); got != c.want {
 			t.Errorf("workerEntry = %s, want %s", got, c.want)
+		}
+	}
+}
+
+// The worker sends only the build tag, and nothing when the record is missing or odd.
+func TestRecordedBuild(t *testing.T) {
+	dir := t.TempDir()
+	for _, c := range []struct {
+		record, want string
+	}{
+		{"", ""},
+		{llamaBuild + " cuda\n", llamaBuild},
+		{"b100 metal", "b100"},
+		{"b100", "b100"},
+		{"something else", ""},
+		{"b12\u001b[2K cpu", ""},
+	} {
+		os.Remove(filepath.Join(dir, buildFile))
+		if c.record != "" {
+			os.WriteFile(filepath.Join(dir, buildFile), []byte(c.record), 0o644)
+		}
+		if got := recordedBuild(dir); got != c.want {
+			t.Errorf("recordedBuild with %q recorded = %q; want %q", c.record, got, c.want)
 		}
 	}
 }

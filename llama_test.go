@@ -386,6 +386,26 @@ func TestInit(t *testing.T) {
 	if cfg := decodeConfig(t, path); !reflect.DeepEqual(cfg.Workers, []Worker{mac}) {
 		t.Errorf("init wrote workers %+v; want only the one that asks for no secret", cfg.Workers)
 	}
+
+	// A worker on another llama.cpp build is named as such and still added;
+	// the build came from the network and stays out of the file.
+	old := Worker{Name: "old", Addr: "192.168.1.22:50052", Devices: []string{"CPU"}, build: "b1"}
+	path = filepath.Join(t.TempDir(), "build.json")
+	out := supervisorSays(t, func() {
+		if err := cmdInit(path, model, func() []Worker { return []Worker{old} }, true, nil); err != nil {
+			t.Error(err)
+		}
+	})
+	if !strings.Contains(out, "runs llama.cpp b1, but this llmpool needs "+llamaBuild) {
+		t.Errorf("init said %q; want it to name the other build", out)
+	}
+	if data, _ := os.ReadFile(path); strings.Contains(string(data), "build") || strings.Contains(string(data), "\"b1\"") {
+		t.Errorf("init wrote %s; want no build in llmpool.json", data)
+	}
+	old.build = ""
+	if cfg := decodeConfig(t, path); !reflect.DeepEqual(cfg.Workers, []Worker{old}) {
+		t.Errorf("init wrote workers %+v; want the worker on the other build added", cfg.Workers)
+	}
 }
 
 // Any machine can answer the search under any name, so what it says is

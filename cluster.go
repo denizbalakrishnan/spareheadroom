@@ -958,7 +958,7 @@ func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, ca
 		if conn, err := net.ListenPacket("udp4", fmt.Sprintf(":%d", discoveryPort)); err == nil {
 			held := &heldCache{read: localHeld, now: time.Now}
 			// The answer says that a secret is needed, never what it is.
-			go answerProbes(conn, workerEntry(hostName(), listen, devs, "", key != nil), allowed, localMemory, held.get)
+			go answerProbes(conn, workerEntry(hostName(), listen, devs, "", key != nil, recordedBuild(llamaDir)), allowed, localMemory, held.get)
 		}
 	}
 
@@ -1065,10 +1065,10 @@ func announce(llamaDir, listen, devices string, allowed []net.IP, secret string,
 		shown = net.JoinHostPort(addrs[0], port)
 	}
 	if secret != "" && !showSecret {
-		fmt.Printf("To add this worker by hand, put this in \"workers\" in llmpool.json, with the \"secret\" this worker printed when it first started:\n  %s\n", workerEntry(hostName(), shown, devs, "", false))
+		fmt.Printf("To add this worker by hand, put this in \"workers\" in llmpool.json, with the \"secret\" this worker printed when it first started:\n  %s\n", workerEntry(hostName(), shown, devs, "", false, ""))
 		fmt.Println("The secret is left out here so it does not land in logs. To print the line with it again, start the worker with -show-secret.")
 	} else {
-		fmt.Printf("`llmpool init` on the host looks for this worker on the network. To add it by hand, put this in \"workers\" in llmpool.json:\n  %s\n", workerEntry(hostName(), shown, devs, secret, false))
+		fmt.Printf("`llmpool init` on the host looks for this worker on the network. To add it by hand, put this in \"workers\" in llmpool.json:\n  %s\n", workerEntry(hostName(), shown, devs, secret, false, ""))
 	}
 	if guessed && len(addrs) > 1 {
 		fmt.Printf("This machine has more than one address. If the host cannot connect, use %s in that line instead.\n", strings.Join(addrs[1:], " or "))
@@ -1076,16 +1076,18 @@ func announce(llamaDir, listen, devices string, allowed []net.IP, secret string,
 	return devs
 }
 
-// workerEntry is the line for "workers" in llmpool.json. locked is for the
-// answer to a network search, which says a secret is needed but never what it is.
-func workerEntry(name, addr string, devices []string, secret string, locked bool) string {
+// workerEntry is the line for "workers" in llmpool.json. locked and build are
+// for the answer to a network search, which says a secret is needed but never
+// what it is, and which llama.cpp build the worker runs.
+func workerEntry(name, addr string, devices []string, secret string, locked bool, build string) string {
 	entry, _ := json.Marshal(struct {
 		Name    string   `json:"name"`
 		Addr    string   `json:"addr"`
 		Devices []string `json:"devices"`
 		Secret  string   `json:"secret,omitempty"`
 		Locked  bool     `json:"locked,omitempty"`
-	}{name, addr, devices, secret, locked})
+		Build   string   `json:"build,omitempty"`
+	}{name, addr, devices, secret, locked, build})
 	return string(entry)
 }
 

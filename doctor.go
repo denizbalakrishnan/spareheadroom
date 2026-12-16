@@ -307,6 +307,10 @@ func udpFinding(w Worker, a *Worker, r reach, p probe) finding {
 		return fail("%s: answers as %q and asks for a secret, but llmpool.json has none for it. Paste the line the worker printed, with its \"secret\"", w.Name, a.Name)
 	case !a.locked && w.Secret != "":
 		return fail("%s: answers as %q without asking for a secret, but llmpool.json has one for it. That usually means the worker was started without -secret", w.Name, a.Name)
+	case buildNote(*a) != "":
+		return fail("%s: answers as %q and %s", w.Name, a.Name, buildNote(*a))
+	case a.build != "":
+		return pass("%s: answers on UDP %d as %q, on llama.cpp %s", w.Name, p.udpPort, a.Name, a.build)
 	}
 	return pass("%s: answers on UDP %d as %q", w.Name, p.udpPort, a.Name)
 }

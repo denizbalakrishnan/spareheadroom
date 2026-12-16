@@ -121,7 +121,7 @@ func TestCheckWorker(t *testing.T) {
 	open := listenLocal(t).Addr().String()
 	_, port, _ := net.SplitHostPort(open)
 	entry := func(port string, locked bool) string {
-		return workerEntry("mac", "0.0.0.0:"+port, []string{"MTL0"}, "", locked)
+		return workerEntry("mac", "0.0.0.0:"+port, []string{"MTL0"}, "", locked, "")
 	}
 	for _, c := range []struct {
 		name    string
@@ -133,6 +133,8 @@ func TestCheckWorker(t *testing.T) {
 		{"healthy", open, fakeWorker(t, entry(port, false)), "ok, ok", `answers on UDP`},
 		{"other port", open, fakeWorker(t, entry("50099", false)), "not ok, ok", "listens on port 50099"},
 		{"wants a secret", open, fakeWorker(t, entry(port, true)), "not ok, ok", "has none for it"},
+		{"same build", open, fakeWorker(t, workerEntry("mac", "0.0.0.0:"+port, []string{"MTL0"}, "", false, llamaBuild)), "ok, ok", "on llama.cpp " + llamaBuild},
+		{"other build", open, fakeWorker(t, workerEntry("mac", "0.0.0.0:"+port, []string{"MTL0"}, "", false, "b1")), "not ok, ok", "runs llama.cpp b1, but this llmpool needs " + llamaBuild},
 		{"udp blocked", open, quietPort(t), "not ok, ok", "lets that port through but not UDP"},
 		{"allow", hangUp(t), quietPort(t), "not ok, not ok", "-allow"},
 		{"not running", closedPort(t), quietPort(t), "not ok, not ok", "refused the connection at once"},
@@ -182,8 +184,8 @@ func TestCheckWorkerSecret(t *testing.T) {
 	}()
 	addr := ln.Addr().String()
 	_, port, _ := net.SplitHostPort(addr)
-	locked := fakeWorker(t, workerEntry("mac", "0.0.0.0:"+port, []string{"MTL0"}, "", true))
-	plain := fakeWorker(t, workerEntry("mac", "0.0.0.0:"+port, []string{"MTL0"}, "", false))
+	locked := fakeWorker(t, workerEntry("mac", "0.0.0.0:"+port, []string{"MTL0"}, "", true, ""))
+	plain := fakeWorker(t, workerEntry("mac", "0.0.0.0:"+port, []string{"MTL0"}, "", false, ""))
 
 	for _, c := range []struct {
 		name    string
@@ -330,7 +332,7 @@ func TestWorkerSide(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, buildFile), []byte(llamaBuild+" metal\n"), 0o644)
 	_, port, _ := net.SplitHostPort(listenLocal(t).Addr().String())
 
-	running := fakeWorker(t, workerEntry("mac", "0.0.0.0:"+port, []string{"MTL0"}, "", false))
+	running := fakeWorker(t, workerEntry("mac", "0.0.0.0:"+port, []string{"MTL0"}, "", false, ""))
 	if found := workerSide("127.0.0.1", dir, testProbe(running)); statuses(found) != "ok, ok, ok, ok" {
 		t.Errorf("worker running: got %+v", found)
 	}

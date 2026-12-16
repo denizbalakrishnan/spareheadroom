@@ -19,7 +19,7 @@ func TestFindWorkers(t *testing.T) {
 		return conn
 	}
 	mac, other, locked, rogue := listen(), listen(), listen(), listen()
-	go answerProbes(mac, workerEntry("mac", "0.0.0.0:50052", []string{"MTL0"}, "", false), nil, localMemory, noHeld)
+	go answerProbes(mac, workerEntry("mac", "0.0.0.0:50052", []string{"MTL0"}, "", false, ""), nil, localMemory, noHeld)
 	// An answer is data from the network. It must not be able to mark itself
 	// as a worker the host starts on its own machine.
 	go answerProbes(other, `{"name":"pc","addr":"10.0.0.7:50052","devices":["CUDA0"],"local":true,"threads":9}`, nil, localMemory, noHeld)
@@ -61,6 +61,13 @@ func TestReadAnswer(t *testing.T) {
 		`{"name":"mac","addr":"0.0.0.0:50052","devices":["MTL0\u001b[2K"]}`,
 		`{"name":"mac","addr":"0.0.0.0:50052","devices":[]}`,
 		`{"name":"mac","addr":"0.0.0.0:50052","devices":[` + strings.Repeat(`"CPU",`, 16) + `"CPU"]}`,
+		`{"name":"mac","addr":"0.0.0.0:50052","devices":["MTL0"],"build":"b12774\u001b[2K"}`,
+		`{"name":"mac","addr":"0.0.0.0:50052","devices":["MTL0"],"build":"b12774 cuda"}`,
+		`{"name":"mac","addr":"0.0.0.0:50052","devices":["MTL0"],"build":"b123456789"}`,
+		`{"name":"mac","addr":"0.0.0.0:50052","devices":["MTL0"],"build":"B12774"}`,
+		`{"name":"mac","addr":"0.0.0.0:50052","devices":["MTL0"],"build":"b"}`,
+		`{"name":"mac","addr":"0.0.0.0:50052","devices":["MTL0"],"build":"12774"}`,
+		`{"name":"mac","addr":"0.0.0.0:50052","devices":["MTL0"],"build":12774}`,
 		`not json`,
 	} {
 		if w, ok := readAnswer([]byte(answer), from); ok {
@@ -71,13 +78,13 @@ func TestReadAnswer(t *testing.T) {
 	// Listening on every address, on its own address, or with no address
 	// given, a worker is listed where its answer came from.
 	for _, addr := range []string{"0.0.0.0:50052", "192.168.1.20:50052", ":50052"} {
-		w, ok := readAnswer([]byte(workerEntry("Office-PC.lan_2", addr, []string{"CUDA0", "Vulkan1", "CPU"}, "", false)), from)
+		w, ok := readAnswer([]byte(workerEntry("Office-PC.lan_2", addr, []string{"CUDA0", "Vulkan1", "CPU"}, "", false, "")), from)
 		if !ok || w.Addr != "192.168.1.20:50052" || w.claimed != "" {
 			t.Errorf("answer naming %s = %+v, %v; want it at 192.168.1.20:50052", addr, w, ok)
 		}
 	}
 	// Naming another address, it is listed with both and never at the one it names.
-	w, ok := readAnswer([]byte(workerEntry("mac", "192.168.1.30:50052", []string{"MTL0"}, "", false)), from)
+	w, ok := readAnswer([]byte(workerEntry("mac", "192.168.1.30:50052", []string{"MTL0"}, "", false, "")), from)
 	if !ok || w.Addr != "192.168.1.20:50052" || w.claimed != "192.168.1.30:50052" {
 		t.Errorf("answer naming another address = %+v, %v; want it from 192.168.1.20, claiming 192.168.1.30", w, ok)
 	}
@@ -112,8 +119,8 @@ func TestHandshakeLimitPerAddress(t *testing.T) {
 func TestFindWorkersKeepsSameName(t *testing.T) {
 	var answerers []*net.UDPAddr
 	for _, entry := range []string{
-		workerEntry("mac", "0.0.0.0:50052", []string{"MTL0"}, "", false),
-		workerEntry("Mac", "127.0.0.1:50053", []string{"CUDA0"}, "", false),
+		workerEntry("mac", "0.0.0.0:50052", []string{"MTL0"}, "", false, ""),
+		workerEntry("Mac", "127.0.0.1:50053", []string{"CUDA0"}, "", false, ""),
 	} {
 		conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 		if err != nil {
@@ -196,5 +203,30 @@ func TestGuardRelays(t *testing.T) {
 	buf := make([]byte, 4)
 	if _, err := io.ReadFull(c, buf); err != nil || string(buf) != "ping" {
 		t.Errorf("through the guard: got %q, %v; want the backend's echo", buf, err)
+	}
+}
+
+// An answer with a build says it; one without, from an older worker, is
+// taken as before. Only a build other than this llmpool's gets a note.
+func TestAnswerBuild(t *testing.T) {
+	from := &net.UDPAddr{IP: net.IPv4(192, 168, 1, 20), Port: 50051}
+	for _, c := range []struct {
+		build, note string
+	}{
+		{"", ""},
+		{llamaBuild, ""},
+		{"b1", "runs llama.cpp b1, but this llmpool needs " + llamaBuild},
+		{"b9999999", "`llmpool setup -force` on that machine replaces it"},
+	} {
+		w, ok := readAnswer([]byte(workerEntry("mac", "0.0.0.0:50052", []string{"MTL0"}, "", false, c.build)), from)
+		if !ok || w.build != c.build {
+			t.Errorf("answer with build %q = %+v, %v; want it taken with that build", c.build, w, ok)
+		}
+		if note := buildNote(w); c.note == "" && note != "" || !strings.Contains(note, c.note) {
+			t.Errorf("buildNote(%q) = %q; want %q", c.build, note, c.note)
+		}
+	}
+	if got := workerEntry("mac", "192.168.1.20:50052", []string{"MTL0"}, "", false, ""); strings.Contains(got, "build") {
+		t.Errorf("workerEntry without a build = %s; want no build field", got)
 	}
 }

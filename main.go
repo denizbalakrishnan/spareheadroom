@@ -38,7 +38,7 @@ On the machine you use (the host):
   llmpool init   [-config llmpool.json] [-yes] MODEL.gguf
                                            write a settings file for this model, asking which workers found on the network to add;
                                            -yes adds them all without asking, trusting every machine that answers
-  llmpool find                             list the workers on the network
+  llmpool find                             list the workers on the network, and any on another llama.cpp build than this one needs
   llmpool start  [-config llmpool.json]    start the pool and wait until it answers
   llmpool stop                             stop everything this machine started
   llmpool status [-show-key]               show what is running; -show-key also prints the pool's API key

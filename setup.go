@@ -58,6 +58,17 @@ func installedBuild(dir string) (string, bool) {
 	return label, err == nil && label != ""
 }
 
+// recordedBuild is the build alone, such as "b12774", that setup recorded in
+// dir, or "" when none or something unexpected is recorded.
+func recordedBuild(dir string) string {
+	label, _ := installedBuild(dir)
+	build, _, _ := strings.Cut(label, " ")
+	if !validBuild(build) {
+		return ""
+	}
+	return build
+}
+
 // llamaStatus is the `version` line about the llama.cpp in dir.
 func llamaStatus(dir string) string {
 	if checkLlama(dir, "llama-server", "") != nil {

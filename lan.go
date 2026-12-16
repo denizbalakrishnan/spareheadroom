@@ -140,16 +140,21 @@ func findWorkers(conn *net.UDPConn, dests []*net.UDPAddr, wait time.Duration) (f
 
 // readAnswer turns an answer from the network into a Worker, or reports that
 // it is unusable. Everything in it ends up on the terminal and in
-// llmpool.json, so a name, device or port that could hold control characters
-// or anything else unexpected is refused rather than cleaned up.
+// llmpool.json, so a name, device, port or build that could hold control
+// characters or anything else unexpected is refused rather than cleaned up.
 func readAnswer(data []byte, from *net.UDPAddr) (Worker, bool) {
 	var a struct {
 		Name    string   `json:"name"`
 		Addr    string   `json:"addr"`
 		Devices []string `json:"devices"`
 		Locked  bool     `json:"locked"`
+		Build   string   `json:"build"`
 	}
 	if json.Unmarshal(data, &a) != nil || !validName(a.Name) || len(a.Devices) == 0 || len(a.Devices) > maxDevices {
+		return Worker{}, false
+	}
+	// Older workers send no build, and nothing is claimed about theirs.
+	if a.Build != "" && !validBuild(a.Build) {
 		return Worker{}, false
 	}
 	for _, d := range a.Devices {
@@ -173,7 +178,7 @@ func readAnswer(data []byte, from *net.UDPAddr) (Worker, bool) {
 	// as one this machine starts. The address is the one the answer came from,
 	// which it cannot make up; a worker listening on every address could not
 	// know it anyway.
-	w := Worker{Name: a.Name, Addr: net.JoinHostPort(from.IP.String(), port), Devices: a.Devices, locked: a.Locked}
+	w := Worker{Name: a.Name, Addr: net.JoinHostPort(from.IP.String(), port), Devices: a.Devices, locked: a.Locked, build: a.Build}
 	if !claimed.IsUnspecified() && !claimed.Equal(from.IP) {
 		w.claimed = net.JoinHostPort(claimed.String(), port)
 	}
@@ -206,6 +211,28 @@ func validDevice(s string) bool {
 		}
 	}
 	return true
+}
+
+// validBuild allows a llama.cpp build tag such as b12774.
+func validBuild(s string) bool {
+	if len(s) < 2 || len(s) > 8 || s[0] != 'b' {
+		return false
+	}
+	for _, r := range s[1:] {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// buildNote says that w runs another llama.cpp build than this llmpool needs,
+// or is "" when it runs the same one or did not say.
+func buildNote(w Worker) string {
+	if w.build == "" || w.build == llamaBuild {
+		return ""
+	}
+	return fmt.Sprintf("runs llama.cpp %s, but this llmpool needs %s, and machines on different builds refuse each other. `llmpool setup -force` on that machine replaces it", w.build, llamaBuild)
 }
 
 func isAlnum(r rune) bool {
@@ -251,7 +278,7 @@ func lanWorkers() []Worker {
 	defer conn.Close()
 	found, ignored := findWorkers(conn, broadcastAddrs(), 2*time.Second)
 	if ignored > 0 {
-		fmt.Printf("Ignored the answers of %d machine(s) with an unusable name, device or address.\n", ignored)
+		fmt.Printf("Ignored the answers of %d machine(s) with an unusable name, device, address or build.\n", ignored)
 	}
 	return found
 }
@@ -268,9 +295,12 @@ func cmdFind() error {
 			fmt.Printf("  %s\n", claimedLine(w))
 			continue
 		}
-		fmt.Printf("  %s\n", workerEntry(w.Name, w.Addr, w.Devices, "", false))
+		fmt.Printf("  %s\n", workerEntry(w.Name, w.Addr, w.Devices, "", false, ""))
 		if w.locked {
 			fmt.Println("    asks for a secret: paste the line that worker printed instead")
+		}
+		if note := buildNote(w); note != "" {
+			fmt.Printf("    %s\n", note)
 		}
 	}
 	warnSameName(found)

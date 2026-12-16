@@ -70,6 +70,31 @@ func TestMoveLateSystem(t *testing.T) {
 		{"unknown fields and numbers kept", msgs,
 			`{"temperature":1.50,"max_tokens":1e3,"x_extra":{"a": [1, 2.0]},"messages":[{"role":"user","content":"<b>&</b>","n":10.0},{"role":"system","content":"s"}]}`,
 			`{"max_tokens":1e3,"messages":[{"role":"user","content":"<b>&</b>","n":10.0}],"system":[{"text":"s","type":"text"}],"temperature":1.50,"x_extra":{"a": [1, 2.0]}}`, 1},
+		// Only the exact keys count, as in llama-server; of a key given twice, the last.
+		{"Role beside role", chat, `{"messages":[{"role":"user","content":"u"},{"role":"user","Role":"system","content":"X"}]}`, "", 0},
+		{"Content beside content", chat,
+			`{"messages":[{"role":"user","content":"u"},{"role":"system","Content":"no","content":"b"}]}`,
+			`{"messages":[{"content":"b","role":"system"},{"role":"user","content":"u"}]}`, 1},
+		{"Messages without messages", chat, `{"Messages":[{"role":"user","content":"u"},{"role":"system","content":"b"}]}`, "", 0},
+		{"Messages beside messages, nothing to move", chat,
+			`{"Messages":[{"role":"user","content":"u"},{"role":"system","content":"b"}],"messages":[{"role":"user","content":"u"}]}`, "", 0},
+		{"Messages beside messages, kept as it was", chat,
+			`{"Messages":[1],"messages":[{"role":"user","content":"u"},{"role":"system","content":"b"}]}`,
+			`{"Messages":[1],"messages":[{"content":"b","role":"system"},{"role":"user","content":"u"}]}`, 1},
+		{"role twice, user last", chat, `{"messages":[{"role":"user","content":"u"},{"role":"system","role":"user","content":"b"}]}`, "", 0},
+		{"role twice, system last", chat,
+			`{"messages":[{"role":"user","content":"u"},{"role":"user","role":"system","content":"b"}]}`,
+			`{"messages":[{"content":"b","role":"system"},{"role":"user","content":"u"}]}`, 1},
+		{"content twice", chat,
+			`{"messages":[{"role":"user","content":"u"},{"role":"system","content":"old","content":"b"}]}`,
+			`{"messages":[{"content":"b","role":"system"},{"role":"user","content":"u"}]}`, 1},
+		{"messages twice, the last with a late system", chat,
+			`{"messages":[{"role":"user","content":"x"}],"messages":[{"role":"user","content":"u"},{"role":"system","content":"b"}]}`,
+			`{"messages":[{"content":"b","role":"system"},{"role":"user","content":"u"}]}`, 1},
+		{"messages twice, the last with nothing to move", chat,
+			`{"messages":[{"role":"user","content":"u"},{"role":"system","content":"b"}],"messages":[{"role":"user","content":"u"}]}`, "", 0},
+		{"Type in a part", chat, `{"messages":[{"role":"user","content":"u"},{"role":"system","content":[{"Type":"text","text":"c"}]}]}`, "", 0},
+		{"Text in a part", msgs, `{"messages":[{"role":"user","content":"u"},{"role":"system","content":[{"type":"text","Text":"c"}]}]}`, "", 0},
 		{"invalid JSON", chat, `{"messages":[{"role":"user","content":"u"},{"role":"system"`, "", 0},
 		{"not an object", chat, `[{"role":"user"},{"role":"system","content":"b"}]`, "", 0},
 		{"no messages", msgs, `{"prompt":"hi"}`, "", 0},
@@ -88,12 +113,12 @@ func TestMoveLateSystem(t *testing.T) {
 	}
 }
 
-// relayPair starts an upstream with handler h and a relay in front of it.
-func relayPair(t *testing.T, h http.HandlerFunc) string {
+// relayPair starts an upstream with handler h and a relay with key in front of it.
+func relayPair(t *testing.T, key string, h http.HandlerFunc) string {
 	t.Helper()
 	up := httptest.NewServer(h)
 	t.Cleanup(up.Close)
-	relay := httptest.NewServer(relayHandler(up.Listener.Addr().String()))
+	relay := httptest.NewServer(relayHandler(up.Listener.Addr().String(), key))
 	t.Cleanup(relay.Close)
 	return relay.URL
 }
@@ -104,7 +129,7 @@ func TestRelayRewrites(t *testing.T) {
 		length           int64
 	}
 	got := make(chan seen, 1)
-	url := relayPair(t, func(w http.ResponseWriter, r *http.Request) {
+	url := relayPair(t, "", func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		got <- seen{r.URL.Path, r.Header.Get("Authorization"), string(body), r.ContentLength}
 		w.Write([]byte("ok"))
@@ -112,6 +137,7 @@ func TestRelayRewrites(t *testing.T) {
 	late := `{"messages":[{"role":"user","content":"u"},{"role":"system","content":"b"}]}`
 	for _, c := range []struct{ path, want string }{
 		{"/v1/chat/completions", `{"messages":[{"content":"b","role":"system"},{"role":"user","content":"u"}]}`},
+		{"/chat/completions", `{"messages":[{"content":"b","role":"system"},{"role":"user","content":"u"}]}`},
 		{"/v1/messages?beta=true", `{"messages":[{"role":"user","content":"u"}],"system":[{"text":"b","type":"text"}]}`},
 		{"/v1/completions", late},
 	} {
@@ -132,7 +158,7 @@ func TestRelayRewrites(t *testing.T) {
 
 func TestRelayStreams(t *testing.T) {
 	release := make(chan struct{})
-	url := relayPair(t, func(w http.ResponseWriter, r *http.Request) {
+	url := relayPair(t, "", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		w.Write([]byte("data: one\n\n"))
 		w.(http.Flusher).Flush()
@@ -170,7 +196,7 @@ func TestRelayLimits(t *testing.T) {
 	// Served without a socket: a client still sending a refused body can see
 	// the connection close before it reads the answer.
 	rec := httptest.NewRecorder()
-	relayHandler(up.Listener.Addr().String()).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/messages", bytes.NewReader(make([]byte, maxRelayBody+1))))
+	relayHandler(up.Listener.Addr().String(), "").ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/messages", bytes.NewReader(make([]byte, maxRelayBody+1))))
 	if rec.Code != http.StatusRequestEntityTooLarge || called.Load() {
 		t.Errorf("oversized body: status %d, upstream called %v; want 413 and not called", rec.Code, called.Load())
 	}
@@ -179,7 +205,7 @@ func TestRelayLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	relay := httptest.NewServer(relayHandler(net.JoinHostPort("127.0.0.1", port)))
+	relay := httptest.NewServer(relayHandler(net.JoinHostPort("127.0.0.1", port), ""))
 	defer relay.Close()
 	resp, err := http.Get(relay.URL + "/health")
 	if err != nil {
@@ -209,6 +235,122 @@ func TestRelayLimits(t *testing.T) {
 		if resp.StatusCode != http.StatusBadGateway || resp.Header.Get("Content-Type") != "application/json" || err != nil ||
 			body.Type != wantType || body.Error.Type != wantErr || !strings.Contains(body.Error.Message, "llama-server is not answering") {
 			t.Errorf("%s with upstream down: %d %q %+v, %v", path, resp.StatusCode, resp.Header.Get("Content-Type"), body, err)
+		}
+	}
+}
+
+// With a key, only chat requests that carry it are read and rewritten; the
+// rest reach llama-server as they came, for it to refuse.
+func TestRelayKey(t *testing.T) {
+	const key = "k3y"
+	got := make(chan string, 1)
+	url := relayPair(t, key, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		got <- string(body)
+	})
+	late := `{"messages":[{"role":"user","content":"u"},{"role":"system","content":"b"}]}`
+	moved := `{"messages":[{"content":"b","role":"system"},{"role":"user","content":"u"}]}`
+	for _, c := range []struct{ name, header, value, want string }{
+		{"no key", "", "", late},
+		{"Bearer", "Authorization", "Bearer " + key, moved},
+		{"x-api-key", "x-api-key", key, moved},
+		{"wrong Bearer", "Authorization", "Bearer nope", late},
+		{"wrong x-api-key", "x-api-key", "nope", late},
+		{"key without Bearer", "Authorization", key, late},
+	} {
+		req, _ := http.NewRequest(http.MethodPost, url+"/v1/chat/completions", strings.NewReader(late))
+		if c.header != "" {
+			req.Header.Set(c.header, c.value)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if body := <-got; body != c.want {
+			t.Errorf("%s: upstream got %s; want %s", c.name, body, c.want)
+		}
+	}
+}
+
+// A client that stops partway through a chat body is cut off once the body's
+// time is up, and llama-server never sees the request.
+func TestRelayBodyDeadline(t *testing.T) {
+	defer func(d time.Duration) { relayBodyTime = d }(relayBodyTime)
+	relayBodyTime = 300 * time.Millisecond
+	var called atomic.Bool
+	url := relayPair(t, "", func(w http.ResponseWriter, r *http.Request) { called.Store(true) })
+	conn, err := net.Dial("tcp", strings.TrimPrefix(url, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(5 * time.Second))
+	began := time.Now()
+	io.WriteString(conn, "POST /v1/chat/completions HTTP/1.1\r\nHost: relay\r\nContent-Length: 100\r\n\r\n{\"messages\":")
+	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatalf("no answer to a stalled body: %v", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusRequestTimeout || called.Load() || time.Since(began) > 3*time.Second {
+		t.Errorf("stalled body: status %d after %s, upstream called %v; want 408 soon after %s, not called",
+			resp.StatusCode, time.Since(began), called.Load(), relayBodyTime)
+	}
+}
+
+// The body's deadline ends with the body: an answer that streams for longer is not cut.
+func TestRelayLongAnswer(t *testing.T) {
+	defer func(d time.Duration) { relayBodyTime = d }(relayBodyTime)
+	relayBodyTime = 200 * time.Millisecond
+	url := relayPair(t, "", func(w http.ResponseWriter, r *http.Request) {
+		io.ReadAll(r.Body)
+		w.Write([]byte("data: one\n\n"))
+		w.(http.Flusher).Flush()
+		time.Sleep(4 * relayBodyTime)
+		w.Write([]byte("data: two\n\n"))
+	})
+	resp, err := http.Post(url+"/v1/chat/completions", "application/json", strings.NewReader(`{"stream":true,"messages":[]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, err := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if err != nil || string(body) != "data: one\n\ndata: two\n\n" {
+		t.Errorf("answer = %q, %v; want both chunks", body, err)
+	}
+}
+
+// The path a client sent is logged quoted and cut, so it cannot start lines of
+// its own, and at most one line a second however many requests fail.
+func TestRelayLogsQuoted(t *testing.T) {
+	port, err := freePort()
+	if err != nil {
+		t.Fatal(err)
+	}
+	relay := httptest.NewServer(relayHandler(net.JoinHostPort("127.0.0.1", port), ""))
+	defer relay.Close()
+	began := time.Now()
+	out := supervisorSays(t, func() {
+		for range 3 {
+			resp, err := http.Get(relay.URL + "/v1/x%0Afake%1B%5B2K" + strings.Repeat("a", 300))
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			resp.Body.Close()
+		}
+	})
+	took := time.Since(began)
+	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+	// On Windows a refused connection can take seconds, letting more lines through.
+	if len(lines) < 1 || len(lines) > 1+int(took/time.Second) {
+		t.Errorf("%d lines in %s:\n%s", len(lines), took, out)
+	}
+	for _, line := range lines {
+		if strings.ContainsFunc(line, func(r rune) bool { return r < 0x20 || r == 0x7f }) ||
+			!strings.Contains(line, `"/v1/x\nfake\x1b[2K`+strings.Repeat("a", 186)+`"`) {
+			t.Errorf("log line %q; want the path quoted and cut to 200 bytes", line)
 		}
 	}
 }
@@ -256,7 +398,7 @@ func TestStatusServerDown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	relay := httptest.NewServer(relayHandler(net.JoinHostPort("127.0.0.1", port)))
+	relay := httptest.NewServer(relayHandler(net.JoinHostPort("127.0.0.1", port), ""))
 	defer relay.Close()
 	self := Proc{PID: os.Getpid(), Log: filepath.Join(stateDir(), "relay.log")} // alive, as the relay would be
 

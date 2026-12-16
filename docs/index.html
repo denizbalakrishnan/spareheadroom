@@ -329,7 +329,7 @@ OpenAI API
 <div class="r"><dl class="m"><dt>graphics card</dt><dd>The first device llmpool fills: the host's own card, <code>CUDA0</code> for an NVIDIA card. It holds as many layers as fit, leaving 1024 MiB spare by default; <code>margin_mib</code> changes that. In Fig. 1 a GTX 1650 with 4 GB held 7 layers.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>the card also drives your screen: a much smaller spare leaves little for others.</p></div></div>
 
-<div class="r"><dl class="m"><dt>processor and RAM</dt><dd>Layers that fit on no graphics device stay in the host's ordinary RAM and run on its processor. With drafting on, llmpool also passes <code>--no-host</code>, which repacks them into a faster layout and uses 2.1 to 3.8 GB more RAM (<span class="nb">2026-11-30</span>). In Fig. 1 there were 16 of them. llmpool printed a <code>WARNING</code> for these, and chose a smaller processing batch, which made room for 3 more layers on the devices.</dd></dl>
+<div class="r"><dl class="m"><dt>processor and RAM</dt><dd>Layers that fit on no graphics device stay in the host's ordinary RAM and run on its processor. With drafting on, llmpool also passes <code>--no-host</code>, which repacks them into a faster layout and uses 2.1 to 3.8 GB more RAM (<span class="nb">2026-11-30</span>). In Fig. 1 there were 16 of them. llmpool printed a <code>WARNING</code> for these.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>the slow part: each layer moved off it made a trip 1 to 3% shorter (<span class="nb">2026-12-01</span>).</p><p class="n"><span aria-hidden="true"># </span>llmpool plan warns when there are any. A smaller model file moves them.</p></div></div>
 
 <div class="r"><dl class="m"><dt>rpc-server</dt><dd>llama.cpp's worker program. It holds layers in the worker's memory and computes them when the host asks. <code>llmpool worker</code> starts it in the same window; Ctrl+C stops both. With <code>-secret</code> or <code>-allow</code> it listens on that machine only, behind llmpool.</dd></dl>
@@ -382,9 +382,9 @@ WITH DRAFTING
   checks all 3 in one trip
   518 ms per trip, 2.93 kept
   5.60 tokens/s</pre>
-<figcaption><b>Fig.&nbsp;3</b>&nbsp; One trip, without and with drafting. <span class="nb">2026-11-21</span>, a seeded test on the Q4_0 file, one Windows PC and one MacBook; from BASELINES.md.</figcaption>
+<figcaption><b>Fig.&nbsp;3</b>&nbsp; One trip, without and with drafting. <span class="nb">2026-11-20</span> and 21, a seeded test on the Q4_0 file, one Windows PC and one MacBook; from BASELINES.md.</figcaption>
 </figure>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>host's part: its layers, and the draft layer on its card. Every trip starts and ends there.</p><p class="n"><span aria-hidden="true"># </span>Mac's part: its 41 layers took about 74 ms for one token, 11 to 15 ms more for two to eight.</p></div>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>host's part: its layers, and the draft layer on its card. Every trip starts and ends there.</p><p class="n"><span aria-hidden="true"># </span>Mac's part: its 41 layers took about 74 ms for one token, 11 to 15 ms more for two to eight (<span class="nb">2026-11-30</span>).</p></div>
 </div>
 
 <p>What I measured about the trip:</p>
@@ -533,7 +533,7 @@ WITH DRAFTING
 <div class="r"><dl class="m"><dt id="o-max">-max-tokens N</dt><dd>How many tokens each run generates. Default 200. A thinking model's thinking counts as generated tokens.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>short runs say little about long conversations.</p></div></div>
 <dl class="m"><dt id="o-json">-json</dt><dd>Prints the results as JSON, for scripts. The same measurements, machine-readable.</dd></dl>
-<dl class="m"><dt id="o-prompt">-prompt relay|code|prose</dt><dd>Which built-in prompt <code>bench</code> sends. Default relay, the same request as before, so its figures compare with the dated ones.</dd></dl>
+<dl class="m"><dt id="o-prompt">-prompt relay|code|prose</dt><dd>Which built-in prompt <code>bench</code> sends. Default relay, the prompt earlier versions of <code>bench</code> sent.</dd></dl>
 <dl class="m"><dt id="o-seed">-seed N</dt><dd>Seeds the first run with N and each later run with the next number, so a bench can be repeated. Default: no seed.</dd></dl>
 <dl class="m"><dt id="o-no-think">-no-think</dt><dd>Switches the model's thinking off for these requests.</dd></dl>
 

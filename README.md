@@ -226,13 +226,13 @@ One setting is left to you because it depends on how the pool is used. llama-ser
 | MacBook Pro alone (M5, 16 GB) | 0.07 tokens per second | 44 s |
 | **Both, pooled with llmpool over Wi-Fi** | **5.35 to 7.25 tokens per second** | **5.3 to 6.0 s** |
 
-The single-machine rows are from 2026-11-19, with the 16.8 GB Q4_K_M file of Qwen3.8-27B. The pooled row covers seven benchmark sets from 2026-11-21 to 2026-11-30, each the median of five runs, with the 16.1 GB Q4_0 file; the first-word wait was recorded for six. One pair of machines, short tests, other programs open on both. Every figure, the method and the things that went wrong are in [BASELINES.md](BASELINES.md).
+The single-machine rows are from 2026-11-19, with the 16.8 GB Q4_K_M file of Qwen3.8-27B. The pooled row covers eight benchmark sets from 2026-11-21 to 2026-11-30, each the median of five runs, with the 16.1 GB Q4_0 file; the first-word wait was recorded for six. One pair of machines, short tests, other programs open on both. Every figure, the method and the things that went wrong are in [BASELINES.md](BASELINES.md).
 
 On 2026-12-12 (the Q4_0 file; 3 loads with llmpool, 3 by hand and 2 of stock llama.cpp, one session, one pair), llmpool's defaults tied with the same llama.cpp arguments typed by hand while generating, and took 10 to 18 s longer to start. Against stock llama.cpp RPC at the same layer split, llmpool's settings were 1.63 to 1.85 times faster on the `llmpool bench` prompt, 2.4 to 2.7 times on code and 12 to 33% on prose; stock read a 1,030-token prompt 38% faster by medians.
 
 ## Status
 
-Early. As of 2026-11-30:
+Early. As of 2026-12-14:
 
 | Works and is tested | Not tested yet |
 |---|---|

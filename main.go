@@ -30,6 +30,7 @@ On each helper machine (a worker):
                                            -awake keeps the machine from sleeping while the worker runs;
                                            -close "editor,game" first asks every window of those programs to close and forces none;
                                            a program that does not close is reported and left running
+  llmpool doctor -host HOST_ADDRESS        check this machine's side: llama.cpp, that its worker answers, and the way to the host
   llmpool dedicate [worker options]        write, but do not install, a definition that starts this worker when the machine
                                            starts, before anyone logs in, and print the commands to install and remove it
 
@@ -41,6 +42,7 @@ On the machine you use (the host):
   llmpool start  [-config llmpool.json]    start the pool and wait until it answers
   llmpool stop                             stop everything this machine started
   llmpool status [-show-key]               show what is running; -show-key also prints the pool's API key
+  llmpool doctor [-config llmpool.json]    check, without changing anything, each link the pool needs and say which is broken
   llmpool plan   [-config llmpool.json]    show how the model would be split, without loading it
   llmpool bench  [-n 3] [-max-tokens 200] [-json] [-prompt relay|code|prose] [-seed N] [-no-think]
                                            measure the running pool
@@ -105,6 +107,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 			}
 			return cmdPlan(cfg)
 		}
+	case "doctor":
+		path := fs.String("config", "llmpool.json", "settings file")
+		host := fs.String("host", "", "run on a worker: check this machine's side, and its way to the host at this address")
+		do = func() error { return cmdDoctor(*path, *host, stdout) }
 	case "stop":
 		do = cmdStop
 	case "status":

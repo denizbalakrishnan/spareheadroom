@@ -207,6 +207,7 @@ td.num,th.num{text-align:right;padding-right:0;font-variant-numeric:tabular-nums
 <p><b>llmpool plan</b> [<b>-config</b> FILE]</p>
 <p><b>llmpool start</b> [<b>-config</b> FILE]</p>
 <p><b>llmpool status</b> [<b>-show-key</b>]</p>
+<p><b>llmpool doctor</b> [<b>-config</b> FILE] [<b>-host</b> ADDRESS]</p>
 <p><b>llmpool bench</b> [<b>-n</b> RUNS] [<b>-max-tokens</b> N] [<b>-json</b>] [<b>-prompt</b> relay|code|prose] [<b>-seed</b> N] [<b>-no-think</b>]</p>
 <p><b>llmpool stop</b></p>
 <p><b>llmpool version</b></p>
@@ -468,6 +469,13 @@ WITH DRAFTING
 <dt>options</dt><dd><code>-show-key</code> also prints the pool's API key</dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>it can't see memory on other machines.</p><p class="n"><span aria-hidden="true"># </span>it says when the pool stopped because a worker went away.</p></div></div>
 
+<div class="r"><dl class="m"><dt>llmpool doctor <span class="where">&nbsp; host, or a helper with -host</span></dt><dd>When the pool doesn't come up, says which link is broken and on which side, and changes nothing. One line per check, ok or not ok, and for each failed one what it usually means: llama.cpp and its build, <code>llmpool.json</code>, the model file, the pool's port, then for each worker whether it answers the search, whether its TCP port takes a connection, refuses it at once or gives no answer, and with a secret whether the encrypted handshake succeeds. On a helper, <code>-host ADDRESS</code> checks that side instead: llama.cpp, that its worker answers, and whether the host's address is on its network.
+<dl class="k"><dt>network</dt><dd>The same question as <code>find</code>, sent to each worker's address only, a plain connection to each worker's port, and the same encrypted handshake as <code>start</code>. A few seconds for all workers together.</dd>
+<dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
+<dt>writes</dt><dd>nothing; prints one line per check, and never a secret</dd>
+<dt>options</dt><dd><a href="#o-config">-config</a>, -host ADDRESS</dd></dl></dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>refused at once: the machine was reached and nothing listens there. No answer: usually a firewall.</p><p class="n"><span aria-hidden="true"># </span>whether the host gets through a helper's firewall shows only from the host.</p></div></div>
+
 <div class="r"><dl class="m"><dt>llmpool bench <span class="where">&nbsp; host</span></dt><dd>Measures the running pool: tokens per second, and the wait for the first token.
 <dl class="k"><dt>network</dt><dd>Sends a fixed test prompt, by default one of about 120 tokens, to the pool a few times.</dd>
 <dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
@@ -653,7 +661,7 @@ WITH DRAFTING
 Wrote llmpool.json for model.gguf.</pre>
 <div class="r">
 <p>The secret never crosses the network, so <code>init</code> can't add the Mac. Open <code>llmpool.json</code> and paste the Mac's line between the <code>[ ]</code> of <code>"workers"</code>:</p>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>no answers? A firewall is the usual reason.</p></div>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>no answers? A firewall is the usual reason. llmpool doctor says which side.</p></div>
 </div>
 <pre class="out file" aria-label="llmpool.json with the Mac's line pasted in">{
   "model": "C:/models/model.gguf",

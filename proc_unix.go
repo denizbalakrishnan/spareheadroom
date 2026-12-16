@@ -24,18 +24,20 @@ func detach(cmd *exec.Cmd) {
 }
 
 // procInfo returns a process's program name and resident memory.
-// ok is false when no such process exists.
+// ok is false when no such process runs. One that has ended is still listed,
+// in state Z, until its parent waits for it, which start does not do and
+// nothing does in some containers.
 func procInfo(pid int) (name string, rssKB int, ok bool) {
-	out, err := exec.Command("ps", "-o", "rss=,comm=", "-p", strconv.Itoa(pid)).Output()
+	out, err := exec.Command("ps", "-o", "rss=,stat=,comm=", "-p", strconv.Itoa(pid)).Output()
 	if err != nil {
 		return "", 0, false
 	}
 	fields := strings.Fields(string(out))
-	if len(fields) < 2 {
+	if len(fields) < 3 || strings.HasPrefix(fields[1], "Z") {
 		return "", 0, false
 	}
 	rssKB, _ = strconv.Atoi(fields[0])
-	return strings.Join(fields[1:], " "), rssKB, true
+	return strings.Join(fields[2:], " "), rssKB, true
 }
 
 // listPrograms names every program running on this machine, as machineHeld

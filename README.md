@@ -256,7 +256,7 @@ Early. As of 2026-12-14:
 | `bench`'s `-prompt`, `-seed` and `-no-think`, with its first-run and drafting lines, on one load (2026-12-14) | |
 | | `dedicate`: covered by unit tests only. A worker started this way has never been run on any system, so whether it can use the graphics card is not known |
 
-Newer than those pair tests, and covered by unit tests only: `init` asking before it adds a worker, `-yes` and the names it skips, two workers with one name refused, the address taken from where an answer came from, `-show-secret` and the secret printed once, `llmpool.json` written with mode 0600, the limits on handshakes at once on a worker with `-secret`, `plan` naming a smaller file of the same model, `start` leaving out workers the plan gives no layers, Ctrl+C during `start`, layer sizes read from the model file for the advice under `plan`, and `bench`'s `-prompt`, `-seed` and `-no-think` with its reasoning, drafting and first-run lines, and `doctor`. None has been run on the two machines.
+Covered by unit tests only, and not run on the two machines: `init` asking before it adds a worker, `-yes` and the names it skips, two workers with one name refused, the address taken from where an answer came from, `-show-secret` and the secret printed once, `llmpool.json` written with mode 0600, the limits on handshakes at once on a worker with `-secret`, and `doctor` against a real worker.
 
 ## Limits
 

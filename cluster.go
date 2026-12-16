@@ -1154,8 +1154,7 @@ func announce(llamaDir, listen, devices string, allowed []net.IP, secret string,
 		return nil
 	}
 	if allowed == nil && secret == "" {
-		fmt.Fprintln(os.Stderr, "WARNING: llama.cpp's rpc-server has no password. Anyone who can reach",
-			listen, "can use this machine. Only do this on a network you trust, or pass -secret to encrypt the link, or -allow with your host's address.")
+		fmt.Fprintln(os.Stderr, openWarning(listen))
 	}
 	if allowed != nil {
 		names := make([]string, len(allowed))
@@ -1192,6 +1191,12 @@ func announce(llamaDir, listen, devices string, allowed []net.IP, secret string,
 		fmt.Printf("This machine has more than one address. If the host cannot connect, use %s in that line instead.\n", strings.Join(addrs[1:], " or "))
 	}
 	return devs
+}
+
+// openWarning is what a worker with neither -allow nor -secret says about who can use it.
+func openWarning(listen string) string {
+	return "WARNING: llama.cpp's rpc-server has no password. Anyone who can reach " + listen +
+		" can use this machine. Only do this on a network you trust, or pass -secret to encrypt the link, or -allow with your host's address."
 }
 
 // workerEntry is the line for "workers" in llmpool.json. locked and build are

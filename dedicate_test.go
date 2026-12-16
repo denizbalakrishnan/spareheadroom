@@ -63,6 +63,39 @@ func TestWorkerArgs(t *testing.T) {
 	if got := workerArgs(dedicateFlags(t)); !reflect.DeepEqual(got, []string{"worker"}) {
 		t.Errorf("workerArgs with no options = %q", got)
 	}
+	// At startup the working folder is another, so a relative -llama is made whole.
+	abs, err := filepath.Abs(filepath.Join("tools", "llama"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := workerArgs(dedicateFlags(t, "-llama", filepath.Join("tools", "llama"))); !reflect.DeepEqual(got, []string{"worker", "-llama=" + abs}) {
+		t.Errorf("workerArgs with a relative -llama = %q; want it as %s", got, abs)
+	}
+}
+
+// A worker open to anyone says so when it is dedicated, as it would say at
+// each start to nobody; with -allow or -secret it does not.
+func TestDedicateOpenWarning(t *testing.T) {
+	useStateDir(t)
+	if err := os.WriteFile(filepath.Join(stateDir(), "worker-secret"), []byte("00112233445566778899aabbccddeeff"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		args []string
+		warn bool
+	}{
+		{[]string{"-listen", "0.0.0.0:50052"}, true},
+		{[]string{"-listen", "0.0.0.0:50052", "-allow", "192.168.1.10"}, false},
+		{[]string{"-listen", "0.0.0.0:50052", "-secret"}, false},
+	} {
+		var out bytes.Buffer
+		if err := cmdDedicate(dedicateFlags(t, c.args...), &out); err != nil {
+			t.Fatalf("cmdDedicate(%q) = %v", c.args, err)
+		}
+		if got := strings.Contains(out.String(), openWarning("0.0.0.0:50052")); got != c.warn {
+			t.Errorf("cmdDedicate(%q) warned: %v; want %v\n%s", c.args, got, c.warn, out.String())
+		}
+	}
 }
 
 func TestDedicateRefused(t *testing.T) {

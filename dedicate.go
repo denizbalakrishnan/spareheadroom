@@ -196,8 +196,9 @@ func quoteArg(s string) string {
 	return b.String()
 }
 
-// workerArgs is the worker's command line: the options given, as given.
-// -secret is a switch; the secret itself stays in the worker's own file.
+// workerArgs is the worker's command line: the options given, as given, but
+// a relative -llama made absolute, as at startup the working folder is
+// another. -secret is a switch; the secret itself stays in the worker's own file.
 func workerArgs(fs *flag.FlagSet) []string {
 	args := []string{"worker"}
 	fs.Visit(func(f *flag.Flag) {
@@ -207,7 +208,13 @@ func workerArgs(fs *flag.FlagSet) []string {
 			}
 			return
 		}
-		args = append(args, "-"+f.Name+"="+f.Value.String())
+		value := f.Value.String()
+		if f.Name == "llama" {
+			if abs, err := filepath.Abs(value); err == nil {
+				value = abs
+			}
+		}
+		args = append(args, "-"+f.Name+"="+value)
 	})
 	return args
 }
@@ -364,6 +371,11 @@ func cmdDedicate(fs *flag.FlagSet, out io.Writer) error {
 	}
 	for _, line := range dedicationText(d, runtime.GOOS, path) {
 		fmt.Fprintln(out, line)
+	}
+	// The worker says this at each start, where nobody reads it.
+	value := func(name string) string { return fs.Lookup(name).Value.String() }
+	if value("secret") != "true" && value("allow") == "" {
+		fmt.Fprintln(out, openWarning(value("listen")))
 	}
 	return nil
 }

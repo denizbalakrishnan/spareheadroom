@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
@@ -45,6 +46,9 @@ type State struct {
 	// With an API key: the file holding it, so status, bench and the
 	// supervisor can send it.
 	KeyFile string `json:"key_file,omitempty"`
+	// llama.cpp could not use this model's draft layer, so the supervisor must
+	// not switch drafting on again either.
+	NoDraft bool `json:"no_draft,omitempty"`
 }
 
 // find returns the index of the process with the given role, or -1.
@@ -284,6 +288,115 @@ func loadHint(err error, drafting bool) error {
 		return err
 	}
 	return fmt.Errorf("%w\nThis model file's draft layer was switched on. If the lines above mention the draft, MTP or speculative decoding, add \"--spec-type\", \"none\" to \"server_args\" in llmpool.json and run `llmpool start` again.", err)
+}
+
+// What llama.cpp b12774 prints when it cannot use a model's draft layer: it
+// refuses, or stops at an assertion that names MTP.
+var (
+	draftRefused = regexp.MustCompile(`context type MTP requested but|failed to create MTP context|has no MTP graph|GGML_ASSERT\(.*MTP`)
+	ranOut       = regexp.MustCompile(`(?i)out of memory|OutOfDeviceMemory|insufficient memory|(failed|unable) to allocate`)
+)
+
+// draftFailure returns the line of llama-server's log that shows the draft
+// layer ended the load, or "". A shortage of memory or a lost worker can end in
+// the same message; neither is the draft layer's fault, and a second load would
+// meet it too.
+func draftFailure(log string) string {
+	if ranOut.MatchString(log) || strings.Contains(log, rpcGaveUp) {
+		return ""
+	}
+	for line := range strings.Lines(log) {
+		if draftRefused.MatchString(line) {
+			return strings.TrimSpace(line)
+		}
+	}
+	return ""
+}
+
+// loadModel starts llama-server with args and waits until it answers. If llama.cpp
+// cannot use the model's draft layer, it loads the model once more without
+// drafting. On an error the caller stops what is left running.
+func loadModel(ctx context.Context, cfg *Config, p Plan, st *State, args []string, drafting, pooled bool) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err := st.spawn("host", nil, exe(cfg, "llama-server"), args...); err != nil {
+		return err
+	}
+	h := len(st.Procs) - 1
+	fmt.Println("Loading the model...")
+	noting := func(waited time.Duration) { fmt.Println(loadingNote(waited, pooled)) }
+	err := waitHealthy(ctx, st.serverURL(), st.Procs[h], noting)
+	if err == nil || ctx.Err() != nil || !drafting {
+		return err
+	}
+	log, _ := os.ReadFile(st.Procs[h].Log)
+	reason := draftFailure(string(log))
+	if reason == "" {
+		return loadHint(err, true)
+	}
+
+	fmt.Printf("llama.cpp could not use this model's draft layer, so the model is loaded once more without drafting. It said:\n  %s\n", reason)
+	fmt.Println("To skip the failed try next time, add \"--spec-type\", \"none\" to \"server_args\" in llmpool.json.")
+	if err := readyAgain(ctx, cfg, st, pooled); err != nil {
+		return err
+	}
+	if stopped(st) {
+		return errStopped
+	}
+	cfg.noDraft, st.NoDraft = true, true
+	args, _ = startArgs(cfg, p)
+	if err := st.respawn(h, nil, exe(cfg, "llama-server"), args...); err != nil {
+		return err
+	}
+	fmt.Println("Loading the model...")
+	return waitHealthy(ctx, st.serverURL(), st.Procs[h], noting)
+}
+
+var errStopped = errors.New("the pool was stopped by `llmpool stop` before the second load")
+
+// stopped reports whether `llmpool stop` ended this start from another window:
+// it removes the state file, or a later start has written its own.
+func stopped(st *State) bool {
+	now, err := loadState()
+	return err == nil && (now == nil || !slices.Equal(now.Procs, st.Procs))
+}
+
+// readyAgain waits, after a load that failed, until the pool may be loaded
+// again: a Mac has had time to take its memory back, and every worker answers.
+func readyAgain(ctx context.Context, cfg *Config, st *State, pooled bool) error {
+	mac := hasMac(cfg)
+	if !pooled && !mac {
+		return ctx.Err()
+	}
+	now := time.Now()
+	wait := reloadAt(now, now, mac).Sub(now)
+	fmt.Printf("Waiting %s first, so that every machine has its memory back.\n", wait)
+	for end := now.Add(wait); time.Now().Before(end); {
+		if stopped(st) {
+			return errStopped
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(min(time.Second, time.Until(end))):
+		}
+	}
+	if err := cfg.waitForMemory(ctx); err != nil {
+		return err
+	}
+	if !pooled {
+		return nil
+	}
+	for _, w := range cfg.Workers {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if ask(w) != answered {
+			return fmt.Errorf("worker %q no longer answers after the failed load. Start `llmpool worker` again on that machine, then run `llmpool start`", w.Name)
+		}
+	}
+	return nil
 }
 
 // bringUp starts local workers, checks that every worker is reachable and
@@ -573,7 +686,7 @@ func refuseIfRunning() error {
 // server_args replaces this choice, because llama-server ignores a second one.
 func draftArgs(cfg *Config, p Plan) []string {
 	n, _, _ := metaUint(cfg.Model, ".nextn_predict_layers")
-	if n == 0 || cfg.Parallel > 1 || slices.Contains(cfg.ServerArgs, "--spec-type") {
+	if n == 0 || cfg.noDraft || cfg.Parallel > 1 || slices.Contains(cfg.ServerArgs, "--spec-type") {
 		return nil
 	}
 	// No confidence gate: drafts of one length let llama.cpp reuse the previous
@@ -754,22 +867,15 @@ func cmdStart(cfg *Config) error {
 		}
 		return err
 	}
-	if ctx.Err() != nil {
-		stopAll(st)
-		return errInterrupted
-	}
-	if err := st.spawn("host", nil, exe(cfg, "llama-server"), args...); err != nil {
-		stopAll(st)
-		return err
-	}
-	fmt.Println("Loading the model...")
-	noting := func(waited time.Duration) { fmt.Println(loadingNote(waited, pooled)) }
-	if err := waitHealthy(ctx, st.serverURL(), st.Procs[len(st.Procs)-1], noting); err != nil {
+	if err := loadModel(ctx, cfg, plan, st, args, drafting, pooled); err != nil {
+		if errors.Is(err, errStopped) {
+			return err // all is ended already, and the state file may be a later start's
+		}
 		stopAll(st)
 		if ctx.Err() != nil {
 			return errInterrupted
 		}
-		return loadHint(err, drafting)
+		return err
 	}
 	if cfg.Relay {
 		if ctx.Err() != nil {

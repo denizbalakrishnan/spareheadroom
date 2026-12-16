@@ -51,6 +51,7 @@ type Config struct {
 
 	path       string        // absolute path of this file, for the supervisor
 	upstream   string        // with "relay": the 127.0.0.1 address llama-server listens on behind the relay
+	noDraft    bool          // llama.cpp could not use this model's draft layer
 	deviceWait time.Duration // limit on asking the workers for their devices; 0 waits as long as it takes
 	guards     []*memGuard   // Macs whose memory is watched while the pool loads
 	notes      []string      // lines about those Macs, shown with the plan

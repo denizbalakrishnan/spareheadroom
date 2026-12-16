@@ -10,7 +10,11 @@ import (
 
 // TestMain lets the test program stand in for a llama.cpp program that never
 // answers: run with LLMPOOL_TEST_HANG set, it only waits until it is ended.
+// With LLMPOOL_TEST_SERVER set it is fakeServer.
 func TestMain(m *testing.M) {
+	if says := os.Getenv("LLMPOOL_TEST_SERVER"); says != "" {
+		os.Exit(fakeServer(says, os.Args[1:]))
+	}
 	if os.Getenv("LLMPOOL_TEST_HANG") != "" {
 		time.Sleep(time.Hour)
 		os.Exit(1)

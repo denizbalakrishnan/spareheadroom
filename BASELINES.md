@@ -557,6 +557,8 @@ Not tested: `llmpool dedicate` on the real PC, which needs a restart.
 
 Not tested: the relay on the pair or with the 27B model, Claude Code through it, and what it costs in speed. The Mac was not reachable, so no pool test ran.
 
+**A draft layer llama.cpp cannot use** (2026-12-16). On the PC alone, llama.cpp b12774, llmpool built from the commit that adds this note. Qwen3 1.7B (Q4_0, 1.06 GB) has no draft layer. Started by hand with `--spec-type draft-mtp`, llama-server loaded the model, printed `context type MTP requested but model doesn't contain MTP layers`, and ended. A copy of that file was then given a metadata entry that llmpool reads as a draft layer and llama.cpp ignores. `llmpool start` switched drafting on, met that refusal, printed it, loaded the model again without drafting and was ready 4 s after it began; one chat request was answered. Not tested: a model with a real draft layer that llama.cpp cannot run, and the same with a worker, where `start` waits 10 s, or 60 s with a Mac, between the two loads.
+
 **The relay on the real failure, and the API key** (2026-12-16). llmpool e3143c8, built from that commit, llama.cpp b12774, on the PC alone. The HTTP 500 comes from the 27B model's chat template, not its weights, so that template was read out of the Q4_0 file and given to Qwen3 1.7B Q4_0 with `"server_args": ["--chat-template-file", ...]`. `"relay": true`, `"api_key": true`, context 8,192, the default listen address, which only this PC can reach. One load, ready in 3 s. The PC was short of memory: 3.1 GB available before the load, 1.7 GB at the lowest.
 
 *Where the system message stands*, over `/v1/chat/completions` with thinking off, one request each, sent straight to llama-server and then through the relay:

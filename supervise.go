@@ -24,11 +24,14 @@ import (
 
 const (
 	maxRestarts = 3 // in any hour; a worker that keeps dropping needs a person
-	// A Mac froze once when a pool was loaded again 3 s after a stop, with its
-	// memory nearly full.
+	stampLayout = "2006-01-02 15:04:05"
+)
+
+// How long to wait between two loads; tests shorten them. A Mac froze once when
+// a pool was loaded again 3 s after a stop, with its memory nearly full.
+var (
 	macPause    = 60 * time.Second
 	workerPause = 10 * time.Second
-	stampLayout = "2006-01-02 15:04:05"
 )
 
 // How often llama-server and the workers are checked, and how long a worker
@@ -235,6 +238,7 @@ func freshConfig(base *Config, st *State) (*Config, error) {
 	cfg.MarginMiB = maps.Clone(base.MarginMiB)
 	cfg.Workers = slices.Clone(base.Workers)
 	cfg.upstream = st.Upstream // the port the relay passes to
+	cfg.noDraft = st.NoDraft
 	for i, w := range cfg.Workers {
 		if w.Secret == "" {
 			continue

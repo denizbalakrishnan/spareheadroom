@@ -31,7 +31,7 @@ Each release's notes are the section below with its version. The release workflo
 
 - `server_args` that set something llmpool sets itself (`-c`, `-np`, `-m`, `--host`, `--port`, `--rpc`, `-dev`, `-fit`) are refused, so the split is planned for what actually loads.
 - The planner gives llama.cpp's fitter every memory setting it honours: `-b`, `-ub`, `-ctk`, `-ctv`, `-fa`, `-nkvo`, `--swa-full` and `--no-op-offload`.
-- `llmpool start` says it is still loading during a long first load, and says how to turn drafting off when a load fails with it on.
+- `llmpool start` says it is still loading during a long first load, and says how to turn drafting off when a load fails with it on. When llama-server's log shows that llama.cpp cannot use the model's draft layer, it loads the model once more without drafting.
 - `help`, `-h` and `version` work as expected; an unknown command or a stray argument is named instead of ignored.
 - `llmpool bench` refuses zero runs or zero tokens.
 - `llmpool bench` takes `-prompt relay|code|prose`, `-seed N` and `-no-think`, the settings of the seeded test, and with none of them sends the same request as before. It shows the wait for the first answer token and counts reasoning apart from the answer when the server sends reasoning, shows accepted drafts when the server reports drafting, and labels the first run, which stays in the median.

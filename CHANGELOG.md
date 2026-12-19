@@ -13,6 +13,8 @@ Each release's notes are the section below with its version. The release workflo
 
 ### Security
 
+- `llmpool worker -show-secret` without `-secret` is refused before anything starts, and the message gives the command with `-secret` added; before, the option was ignored without a word. `-new-secret` with or without `-show-secret` works as before, and `llmpool dedicate` already refused `-show-secret`. Covered by unit tests only.
+- On a Mac or Linux account with no home folder, where neither `HOME` nor (on Linux) `XDG_CACHE_HOME` is set, llmpool refuses to run and says to set one, instead of keeping its secret, API key and llama.cpp in the temp folder, which other accounts can see into. `llmpool find`, `llmpool init`, `llmpool version` and `llmpool help` still run, and `version` says the folder could not be found. Windows is unchanged. Covered by unit tests only.
 - `llmpool init` shows each worker it finds on the network with its address, and adds none to `llmpool.json` until you confirm. `llmpool init` and `llmpool find` warn when one name answers from more than one address.
 - The address shown for a found worker is the one its answer came from. An answer that names a different address is listed but never added, and answers with an unusable name, device or port are ignored.
 - Worker names may use only letters, digits, `.`, `-` and `_`, and two workers cannot share a name. Device names in `llmpool.json` may use only letters, digits and `_`.

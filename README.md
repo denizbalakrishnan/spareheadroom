@@ -284,6 +284,8 @@ Covered by unit tests only, and not run on the two machines: `init` asking befor
 | A worker's copy of its share of the model, with `-cache` | llama.cpp's own cache folder, `~/Library/Caches/llama.cpp/rpc` on a Mac; the `LLAMA_CACHE` setting moves it. It keeps every model's share: 10 GB for the 16.8 GB file on the test Mac (2026-11-19). |
 | Settings | `llmpool.json`, where you ran `init`, written with mode 0600 (owner only, on a Mac or Linux) |
 
+On a Mac or Linux, llmpool finds its folder through `HOME` (or `XDG_CACHE_HOME` on Linux); on an account with neither it refuses to run rather than use the shared temp folder.
+
 The installers put the program in `%LOCALAPPDATA%\llmpool\bin` on Windows and `~/.local/bin` on a Mac or Linux. To remove llmpool, stop it, then delete these folders, `llmpool.json` and the `llmpool` program, and take its folder off your PATH: [INSTALL.md](INSTALL.md#removing-everything) has the steps.
 
 ## Build from source

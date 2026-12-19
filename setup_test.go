@@ -149,6 +149,17 @@ func TestInstallFromTar(t *testing.T) {
 	}
 }
 
+// A link to "." or ".." would let a later entry through it land outside the folder.
+func TestUntarRefusesDotLinks(t *testing.T) {
+	for _, to := range []string{"..", ".", ""} {
+		archive := filepath.Join(t.TempDir(), "llama.tar.gz")
+		os.WriteFile(archive, tarOf(t, nil, map[string]string{"evil": to}), 0o644)
+		if err := untar(archive, t.TempDir()); err == nil || !strings.Contains(err.Error(), "unsafe link") {
+			t.Errorf("link to %q: want an unsafe link error, got %v", to, err)
+		}
+	}
+}
+
 func TestInstallRefusals(t *testing.T) {
 	server := exeName("llama-server")
 	good := zipOf(t, map[string]string{server: "server"})

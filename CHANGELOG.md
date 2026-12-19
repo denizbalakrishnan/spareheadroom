@@ -25,6 +25,7 @@ Each release's notes are the section below with its version. The release workflo
 - `llmpool stop` and `llmpool status` recognise a process llmpool started by its program's exact name, so a process id that another program has taken since is never stopped. Covered by unit tests only.
 - On Linux, a program that has ended but is still listed, because its parent has not collected it, no longer counts as running: `llmpool start` notices a `llama-server` that ends while the model loads, and `llmpool stop` does not wait for a program that is gone. Covered by unit tests only.
 - A model file whose metadata holds an array of arrays, or a length too large to be real, is refused instead of read on. Covered by unit tests only.
+- `llmpool setup` refuses a llama.cpp archive with a link to `.` or `..`, which would let a later file in it land outside the install folder. Covered by unit tests only.
 - `SECURITY.md` says how to report a problem privately and what a plain worker, `-allow` and `-secret` do and do not protect.
 
 ### Commands and errors

@@ -143,6 +143,7 @@ Then delete the marked line from your shell's startup file.
 | `llmpool was not installed: llmpool itself is installed ..., but llmpool setup did not finish` | Fix what `llmpool setup` printed above it, usually the internet connection, then run `llmpool setup`. |
 | `... is in use. Stop the pool and any worker on this machine, then run setup again` | Run `llmpool stop`, press Ctrl+C in any worker window, then `llmpool setup -force`. |
 | `... holds llama.cpp ..., but this llmpool uses ...` | Stop the pool, then run `llmpool setup -force`. |
+| `llmpool doctor` says `skipped` for llama.cpp: `its build was not recorded` | That llama.cpp was installed by an older llmpool, which kept no record of the build. To have it checked, stop the pool and any worker, then run `llmpool setup -force`. |
 
 ## For AI assistants
 

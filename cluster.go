@@ -129,6 +129,7 @@ func launch(logName string, env []string, prog string, args ...string) (*os.Proc
 	if err != nil {
 		return nil, Proc{}, err
 	}
+	logFile.Chmod(0o600) // a log an older llmpool left keeps its mode otherwise
 	defer logFile.Close()
 
 	cmd := exec.Command(prog, args...)

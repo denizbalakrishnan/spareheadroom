@@ -1030,7 +1030,7 @@ func cmdStatus(showKey bool) error {
 		case supervised:
 			label = procLabel(p, st.Procs)
 		}
-		if _, rssKB, ok := procInfo(p.PID); ok && alive(p) {
+		if name, rssKB, ok := procInfo(p.PID); ok && sameProgram(name, p.Name) {
 			fmt.Printf("  %-18s running, %d MiB in memory (pid %d)\n", label, rssKB/1024, p.PID)
 		} else {
 			fmt.Printf("  %-18s NOT RUNNING; see %s\n", label, p.Log)

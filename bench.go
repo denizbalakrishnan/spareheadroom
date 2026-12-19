@@ -329,7 +329,7 @@ func cmdBench(runs, maxTokens int, asJSON bool, opt benchOptions) error {
 	}
 	res.MedianGenPerSec, res.MedianFirstTokenMs = median(speeds), median(firsts)
 	for _, p := range st.Procs {
-		if _, rssKB, ok := procInfo(p.PID); ok && alive(p) {
+		if name, rssKB, ok := procInfo(p.PID); ok && sameProgram(name, p.Name) {
 			res.ProcessMiB[fmt.Sprintf("%s (pid %d)", p.Name, p.PID)] = rssKB / 1024
 		}
 	}

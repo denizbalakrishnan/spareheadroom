@@ -16,6 +16,7 @@ Each release's notes are the section below with its version. The release workflo
 - The address shown for a found worker is the one its answer came from. An answer that names a different address is listed but never added, and answers with an unusable name, device or port are ignored.
 - Worker names may use only letters, digits, `.`, `-` and `_`, and two workers cannot share a name. Device names in `llmpool.json` may use only letters, digits and `_`.
 - `llmpool.json` is written readable only by its owner on a Mac or Linux.
+- The log files of the programs `llmpool start` runs are created readable only by their owner on a Mac or Linux. A log file left by an older version keeps its permissions. Not tested on a Mac or Linux.
 - A worker started with `-secret` prints its secret only when it first creates it, not at every start.
 - A worker started with `-secret` limits how many connections it sets up at once.
 - A Mac worker reads its memory at most once a second, however often it is asked. Covered by unit tests only.

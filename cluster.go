@@ -124,7 +124,8 @@ func renameRetry(from, to string) error {
 // launch starts a detached process that writes to logName.log in stateDir.
 func launch(logName string, env []string, prog string, args ...string) (*os.Process, Proc, error) {
 	logPath := filepath.Join(stateDir(), logName+".log")
-	logFile, err := os.Create(logPath)
+	// Readable by its owner only: other accounts on a Mac or Linux have no need of what the pool logs.
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
 		return nil, Proc{}, err
 	}

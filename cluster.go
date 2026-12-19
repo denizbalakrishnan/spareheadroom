@@ -124,7 +124,7 @@ func renameRetry(from, to string) error {
 // launch starts a detached process that writes to logName.log in stateDir.
 func launch(logName string, env []string, prog string, args ...string) (*os.Process, Proc, error) {
 	logPath := filepath.Join(stateDir(), logName+".log")
-	// Readable by its owner only: other accounts on a Mac or Linux have no need of what the pool logs.
+	// Other accounts on a Mac or Linux have no need of what the pool logs.
 	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
 	if err != nil {
 		return nil, Proc{}, err
@@ -1234,7 +1234,8 @@ func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, ca
 	if err := cmd.Start(); err != nil {
 		return err
 	}
-	// A slow first start must not leave the guard unserved for good: wait as long as rpc-server runs.
+	// A slow start must not leave the guard unserved for good: this waits
+	// for as long as rpc-server runs.
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 	go func() {

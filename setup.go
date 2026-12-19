@@ -342,7 +342,8 @@ func untar(archive, dest string) error {
 			err = writeFile(path, t, h.FileInfo().Mode().Perm())
 		case tar.TypeSymlink:
 			// The libraries are versioned links such as libllama.dylib -> libllama.1.dylib.
-			// "." and ".." pass the Base test but would let a later entry through the link escape dest.
+			// "." and ".." pass the Base test, and a later entry through
+			// such a link would land outside dest.
 			if filepath.Base(h.Linkname) != h.Linkname || h.Linkname == "." || h.Linkname == ".." {
 				return fmt.Errorf("unsafe link %q -> %q", h.Name, h.Linkname)
 			}

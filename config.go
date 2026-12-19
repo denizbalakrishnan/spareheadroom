@@ -184,7 +184,8 @@ func checkWorkers(path string, ws []Worker) error {
 			return fmt.Errorf("%s: two workers are named %q, counting capitals as the same. Rename one of them", path, w.Name)
 		}
 		named[strings.ToLower(w.Name)] = true
-		// The host starts this rpc-server itself with no secret, so it must not take connections from the network.
+		// The host starts this rpc-server itself, with no secret and no
+		// guard in front of it.
 		if w.Local && reachable(w.Addr) {
 			return fmt.Errorf("%s: worker %q is started by this machine with no secret, so other machines must not reach %q. Use 127.0.0.1:PORT", path, w.Name, w.Addr)
 		}

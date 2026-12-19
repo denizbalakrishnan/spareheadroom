@@ -1233,11 +1233,20 @@ func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, ca
 	if err := cmd.Start(); err != nil {
 		return err
 	}
+	// A slow first start must not leave the guard unserved for good: wait as long as rpc-server runs.
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
 	go func() {
 		backend := net.JoinHostPort(host, port)
-		if waitPort(context.Background(), backend, 20*time.Second) == nil {
-			serveGuard(guard, backend, allowed, open)
+		for said := false; waitPort(ctx, backend, 20*time.Second) != nil; said = true {
+			if ctx.Err() != nil {
+				return
+			}
+			if !said {
+				fmt.Println("The worker is still waiting for rpc-server to start.")
+			}
 		}
+		serveGuard(guard, backend, allowed, open)
 	}()
 	return cmd.Wait()
 }

@@ -192,6 +192,18 @@ func workerFlags(fs *flag.FlagSet) func() error {
 	awake := fs.Bool("awake", false, "keep this machine from sleeping while the worker runs")
 	closing := fs.String("close", "", "programs to ask to close before lending, comma-separated, such as \"editor,game\". Every window of each program named is asked to close, as a click on its X asks; none is forced. A program that does not close is reported and left running")
 	return func() error {
+		// Without a secret there is nothing to show, and the worker would
+		// start without the line the user asked for.
+		if *showSecret && !*secret && !*newSecret {
+			var with []string
+			for _, a := range workerArgs(fs) {
+				if a == "-show-secret" {
+					with = append(with, "-secret")
+				}
+				with = append(with, a)
+			}
+			return fmt.Errorf("-show-secret needs -secret: it prints the line holding the worker's secret, and without -secret there is none. Nothing was started. Run:\n  llmpool %s", quoteArgs(with))
+		}
 		return cmdWorker(*llamaDir, *listen, *devices, *allow, *closing, *threads, *cache, *secret, *showSecret, *newSecret, *awake)
 	}
 }

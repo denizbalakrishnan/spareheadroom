@@ -53,3 +53,31 @@ func TestRun(t *testing.T) {
 		t.Errorf("version = %d, %q; want 0 and a line starting \"llmpool \"", code, stdout.String())
 	}
 }
+
+// -show-secret alone is refused with the command to type; with -secret or
+// -new-secret it is not, and those starts go on to look for llama.cpp,
+// which this empty folder does not hold.
+func TestWorkerShowSecretNeedsSecret(t *testing.T) {
+	useStateDir(t)
+	llama := t.TempDir()
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"-show-secret", "-listen", "0.0.0.0:50052"}, "-show-secret needs -secret"},
+		{[]string{"-secret", "-show-secret", "-listen", "0.0.0.0:50052"}, "llama.cpp was not found"},
+		{[]string{"-new-secret", "-show-secret", "-listen", "0.0.0.0:50052"}, "llama.cpp was not found"},
+		{[]string{"-new-secret", "-listen", "0.0.0.0:50052"}, "llama.cpp was not found"},
+	} {
+		var stdout, stderr bytes.Buffer
+		args := append([]string{"worker", "-llama", llama}, c.args...)
+		if code := run(args, &stdout, &stderr); code != 1 || !strings.Contains(stderr.String(), c.want) {
+			t.Errorf("run(%q) = %d, %q; want 1 and %q", args, code, stderr.String(), c.want)
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	run([]string{"worker", "-show-secret", "-listen", "0.0.0.0:50052", "-llama", llama}, &stdout, &stderr)
+	if want := "\n  llmpool " + quoteArgs([]string{"worker", "-listen=0.0.0.0:50052", "-llama=" + llama, "-secret", "-show-secret"}) + "\n"; !strings.HasSuffix(stderr.String(), want) {
+		t.Errorf("refusal = %q; want it to end with %q", stderr.String(), want)
+	}
+}

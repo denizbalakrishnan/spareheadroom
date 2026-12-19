@@ -110,6 +110,7 @@ func TestDedicateRefused(t *testing.T) {
 		{[]string{"-listen", "0.0.0.0:50052", "-allow", "my-pc"}, "-allow"},
 		{[]string{"-listen", "0.0.0.0:50052", "-close", "editor"}, "-close"},
 		{[]string{"-listen", "0.0.0.0:50052", "-secret", "-show-secret"}, "-show-secret"},
+		{[]string{"-listen", "0.0.0.0:50052", "-show-secret"}, "-show-secret"},
 		{[]string{"-listen", "0.0.0.0:50052", "-new-secret"}, "-new-secret"},
 		{[]string{"-listen", "0.0.0.0:50052", "-secret"}, "no worker secret yet"},
 	} {

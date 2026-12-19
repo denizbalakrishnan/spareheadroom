@@ -586,6 +586,14 @@ Not tested: the relay with the 27B model itself or on the pair, a tool call comp
 
 *Why Q4_K_M got no suggestion on 2026-12-14*, read from the files' metadata, no load: the Q4_K_M file gives its base name as `Qwen_Qwen3.8`, the other two as `Qwen3.8-27B`, and b8d195f asked for the same name. Architecture, layer count (65) and size label (27B) agree in all three. Since af48973 `plan` takes those as enough for a maybe, and names the Q4_0 file as `Possibly faster`.
 
+**An interrupt while `start` and `plan` wait for a worker** (2026-12-16). On the PC alone, llama.cpp b12774, llmpool 3fce93a beside 4f5d0c7, the build before the change, each built from its commit. Loopback addresses only, a state folder of its own for each run, no model loaded: every run was interrupted before the load. A helper program started llmpool in a new process group and sent it one Ctrl+Break 6 s later, which llmpool takes as it takes Ctrl+C. Nobody typed it, and it reached everything llmpool had started as well. Each case ran once per build.
+
+*A worker that accepts the connection and never answers*, a listening socket standing in for one. 3fce93a: `start` ended less than 0.1 s after the interrupt and `plan` at once, its time not noted. `start` printed `interrupted; everything this start had begun is stopped again`. Nothing was left running and no state file was left. 4f5d0c7: `start` ended without a line and left nothing running.
+
+*A worker of this machine's own started, and a second worker absent.* 4f5d0c7 left the first worker's rpc-server running and `state.json` behind after the interrupt. 3fce93a ended 0.1 s after it and left neither.
+
+Not tested: an interrupt that reaches llmpool alone, as over SSH, which the unit tests cover; an interrupt while llama.cpp's fitter runs; the same on a Mac.
+
 **Mac alone, graphics memory + RAM, on battery** (2026-11-19). MacBook Pro, Apple M5, 16 GB, macOS 26.6.2, Low Power Mode off, battery 61% falling to 40%. Driven from the PC over SSH. Split chosen by llama.cpp's fitter: 43 layers on Metal, 23 in RAM. Metal reported 12.1 GB free before loading.
 
 The server's own timers gave 0.08, 0.07 and 0.07 tok/s (80 tokens in 974 s, 1,144 s and 1,155 s). The three runs took 3,401 s in total.

@@ -25,7 +25,7 @@ Open an issue with the "A measurement" template: the machines, the model file an
   go test ./...
   ```
 
-  `gofmt -l .` should print nothing. The two extra `go vet` lines check the Mac and Linux code from any machine; on Windows PowerShell, set `$env:GOOS` and `$env:GOARCH` instead. CI runs the tests on Windows, macOS and Linux.
+  `gofmt -l .` should print nothing. The two extra `go vet` lines check the Mac and Linux code from any machine; on Windows PowerShell, set `$env:GOOS` and `$env:GOARCH` instead. CI runs the tests on Windows, macOS and Linux. On Linux it runs them a second time under Go's race detector (`go test -race ./...`), which needs a C compiler.
 - Comments say why, not what.
 - Keep the README's voice: plain words, short sentences, no claims a test has not shown.
 

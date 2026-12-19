@@ -550,10 +550,22 @@ func TestCheckWorkers(t *testing.T) {
 	}
 	bad, local := ok, ok
 	bad.Secret = "abc"
-	local.Local = true
+	local.Local, local.Addr = true, "127.0.0.1:50052"
 	for name, w := range map[string]Worker{"bad secret": bad, "local with a secret": local} {
 		if err := checkWorkers("llmpool.json", []Worker{w}); err == nil || !strings.Contains(err.Error(), `worker "mac"`) {
 			t.Errorf("%s: got %v; want an error naming the worker", name, err)
+		}
+	}
+	// The host starts a local worker's rpc-server itself, with nothing guarding it.
+	for addr, want := range map[string]bool{"127.0.0.1:50053": true, "localhost:50053": true, "[::1]:50053": true,
+		"0.0.0.0:50053": false, ":50053": false, "192.168.1.20:50053": false} {
+		w := Worker{Name: "pc", Addr: addr, Devices: []string{"CPU"}, Local: true}
+		err := checkWorkers("llmpool.json", []Worker{w})
+		if want && err != nil {
+			t.Errorf("local worker at %s was refused: %v", addr, err)
+		}
+		if !want && (err == nil || !strings.Contains(err.Error(), "llmpool.json: ") || !strings.Contains(err.Error(), `worker "pc"`) || !strings.Contains(err.Error(), "127.0.0.1:PORT")) {
+			t.Errorf("local worker at %s: got %v; want it refused, naming the file, the worker and 127.0.0.1:PORT", addr, err)
 		}
 	}
 }

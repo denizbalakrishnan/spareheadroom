@@ -26,6 +26,7 @@ Each release's notes are the section below with its version. The release workflo
 - On Linux, a program that has ended but is still listed, because its parent has not collected it, no longer counts as running: `llmpool start` notices a `llama-server` that ends while the model loads, and `llmpool stop` does not wait for a program that is gone. Covered by unit tests only.
 - A model file whose metadata holds an array of arrays, or a length too large to be real, is refused instead of read on. Covered by unit tests only.
 - `llmpool setup` refuses a llama.cpp archive with a link to `.` or `..`, which would let a later file in it land outside the install folder. Covered by unit tests only.
+- A worker with `"local": true` in `llmpool.json` must have an address only this machine can reach, such as `127.0.0.1:50053`; one on `0.0.0.0`, an empty host or a network address is refused, since the host starts that worker itself with nothing guarding it. Covered by unit tests only.
 - `SECURITY.md` says how to report a problem privately and what a plain worker, `-allow` and `-secret` do and do not protect.
 
 ### Commands and errors

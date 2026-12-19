@@ -17,7 +17,7 @@ Each release's notes are the section below with its version. The release workflo
 - The address shown for a found worker is the one its answer came from. An answer that names a different address is listed but never added, and answers with an unusable name, device or port are ignored.
 - Worker names may use only letters, digits, `.`, `-` and `_`, and two workers cannot share a name. Device names in `llmpool.json` may use only letters, digits and `_`.
 - `llmpool.json` is written readable only by its owner on a Mac or Linux.
-- The log files of the programs `llmpool start` runs are created readable only by their owner on a Mac or Linux. A log file left by an older version is made so at the next start. Not tested on a Mac or Linux.
+- The log files of the programs `llmpool start` runs are created readable only by their owner on a Mac or Linux. A log file left by an older version is made so the next time it is opened: seen on the Mac for one such file, four times of four (2026-12-19). A log file llmpool makes new was not looked at there.
 - A worker started with `-secret` prints its secret only when it first creates it, not at every start.
 - A worker started with `-secret` limits how many connections it sets up at once.
 - A Mac worker reads its memory at most once a second, however often it is asked. Covered by unit tests only.
@@ -34,7 +34,7 @@ Each release's notes are the section below with its version. The release workflo
 
 ### Commands and errors
 
-- `llmpool find`, `llmpool init` and `llmpool doctor` ask the network for workers twice, the second time a third of the way into the wait, so one lost question, or a worker that has only just started, no longer ends in "No workers answered". On the two test machines one `find` straight after a worker's start found nothing, once, and the next ones found it (2026-12-19); the second question is covered by unit tests only.
+- `llmpool find`, `llmpool init` and `llmpool doctor` ask the network for workers twice, the second time a third of the way into the wait, so one lost question, or a worker that has only just started, no longer ends in "No workers answered". On the two test machines, a `find` sent within about half a second of the worker's start listed the Mac six times of six; the version that asked once missed it five times of six (2026-12-19).
 - `server_args` that set something llmpool sets itself (`-c`, `-np`, `-m`, `--host`, `--port`, `--rpc`, `-dev`, `-fit`) are refused, so the split is planned for what actually loads.
 - The planner gives llama.cpp's fitter every memory setting it honours: `-b`, `-ub`, `-ctk`, `-ctv`, `-fa`, `-nkvo`, `--swa-full` and `--no-op-offload`.
 - `llmpool start` says it is still loading during a long first load, and says how to turn drafting off when a load fails with it on. When llama-server's log shows that llama.cpp cannot use the model's draft layer, it loads the model once more without drafting.

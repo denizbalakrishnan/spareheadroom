@@ -1137,6 +1137,9 @@ func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, ca
 	// -show-secret does not: it is used to read the secret while the worker runs.
 	var guard net.Listener
 	if newSecret {
+		if at := answersOn(listen); at != "" {
+			return fmt.Errorf("something on this machine already answers on port %s, at %s.\nThe secret was not changed. If that is a worker, stop it first, then start again with -new-secret", port, at)
+		}
 		if guard, err = net.Listen("tcp", listen); err != nil {
 			return fmt.Errorf("%w\nThe secret was not changed. Stop the worker that runs on this port first, then start again with -new-secret", err)
 		}
@@ -1233,6 +1236,27 @@ func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, ca
 		}
 	}()
 	return cmd.Wait()
+}
+
+// answersOn returns an address of this machine where something already takes
+// connections on listen's port, or "". Windows and macOS let a second program
+// listen on 127.0.0.1 beside one on 0.0.0.0, so getting the port does not show
+// that no worker runs on it.
+func answersOn(listen string) string {
+	host, port, _ := net.SplitHostPort(listen)
+	hosts := []string{"127.0.0.1"}
+	if ip := net.ParseIP(host); ip != nil && !ip.IsUnspecified() {
+		hosts = append(hosts, host)
+	}
+	for _, h := range slices.Compact(append(hosts, lanAddrs()...)) {
+		addr := net.JoinHostPort(h, port)
+		// Short: Windows takes seconds to say that nothing listens.
+		if conn, err := net.DialTimeout("tcp", addr, 300*time.Millisecond); err == nil {
+			conn.Close()
+			return addr
+		}
+	}
+	return ""
 }
 
 // announce tells whoever started the worker how the host can reach it. It

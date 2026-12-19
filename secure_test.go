@@ -542,6 +542,40 @@ func TestNewSecretPortTaken(t *testing.T) {
 	}
 }
 
+// A worker on another address of this machine holds the port just the same:
+// the new start could listen beside it, and must not replace its secret.
+func TestNewSecretPortTakenElsewhere(t *testing.T) {
+	useStateDir(t)
+	path := filepath.Join(stateDir(), "worker-secret")
+	old, _, err := workerSecret(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	llama := t.TempDir()
+	if err := os.WriteFile(filepath.Join(llama, exeName("ggml-rpc-server")), nil, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	running := listenLocal(t)
+	_, port, _ := net.SplitHostPort(running.Addr().String())
+	if at := answersOn("0.0.0.0:" + port); at != running.Addr().String() {
+		t.Errorf("answersOn with a listener on %s = %q; want that address", running.Addr(), at)
+	}
+	var werr error
+	supervisorSays(t, func() {
+		werr = cmdWorker(llama, "127.0.0.2:"+port, "CPU", "", "", 0, false, false, false, true, false)
+	})
+	if werr == nil || !strings.Contains(werr.Error(), "not changed") || !strings.Contains(werr.Error(), running.Addr().String()) {
+		t.Errorf("cmdWorker -new-secret beside a worker on %s = %v; want an error that names it and says the secret was not changed", running.Addr(), werr)
+	}
+	if now, _, err := workerSecret(path); err != nil || !bytes.Equal(now, old) {
+		t.Errorf("the secret is now %x, %v; want the old %x", now, err, old)
+	}
+	running.Close()
+	if at := answersOn("0.0.0.0:" + port); at != "" {
+		t.Errorf("answersOn with nothing listening = %q; want none", at)
+	}
+}
+
 // localhost is this machine only, and a worker with no host in -listen is
 // shown at one of this machine's addresses, as with 0.0.0.0.
 func TestAnnounceAddress(t *testing.T) {

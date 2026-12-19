@@ -594,6 +594,34 @@ Not tested: the relay with the 27B model itself or on the pair, a tool call comp
 
 Not tested: an interrupt that reaches llmpool alone, as over SSH, which the unit tests cover; an interrupt while llama.cpp's fitter runs; the same on a Mac.
 
+**Worker commands on the real pair, no model loaded** (2026-12-19). llmpool c168abb on both machines, built from that commit, llama.cpp b12774, the pair over the PC's 5 GHz hotspot. The Mac was charging, at 63%, with 67% of its memory free. The PC had 2.4 GB of memory available, which is short, but no model was loaded at any point. Every check ran once. The Mac's worker ran with `-listen 0.0.0.0:50052` and `-allow` with the PC's address. For the build and secret checks it also had a home folder of its own, so the secret the Mac already had stayed as it was; its checksum was the same afterwards.
+
+*llmpool's unit tests on the Mac.* The tests of c168abb were compiled on the PC for the Mac with `go test -c` and run there before any worker started, in a folder of their own: 153 passed and none failed, in under 25 s with the copying. They include the tests for telling a running process from one that has ended, for `stop` waiting for the supervisor, and for loading a model again without drafting.
+
+*`doctor`.* With the Mac's worker down, `doctor` on the PC gave two `not ok` lines for the Mac and ended with 1: no answer on UDP 50051, and on TCP `refused the connection at once: the machine was reached, and nothing listens on that port`. `doctor -host` on the Mac said that no worker answers there, passed the line about the host's address, and ended with 1. With the worker up, both gave `ok` for every line about it and ended with 0. On both machines the line for llama.cpp itself read `skipped`, `its build was not recorded`: both copies were installed before llmpool wrote the build down.
+
+*The build a worker names.* Because the installed copy has no record, the worker ran from two copies of the Mac's llama.cpp folder with a record written in by hand, `b12774` in one and `b12000` in the other. The programs in both were the same b12774. With `b12774`, `find` and `init -yes` on the PC listed the Mac with no remark, and `doctor` said `answers on UDP 50051 as "mac", on llama.cpp b12774`. With `b12000`, all three said `runs llama.cpp b12000, but this llmpool needs b12774, and machines on different builds refuse each other`, and named `llmpool setup -force` on that machine. `doctor` counted it as `not ok`. `init -yes` printed the line and added the worker all the same.
+
+*An older llmpool on one side.* b8d195f is from before a worker named its build. Its `find` on the PC listed a c168abb worker. A b8d195f worker on the Mac was listed by c168abb's `find`, and `doctor` passed it with `answers on UDP 50051 as "mac"` and no word about a build. b8d195f has no `doctor`.
+
+*The secret*, in this order, each start on the Mac and each `doctor` on the PC:
+
+| Step | Result |
+|---|---|
+| `worker -secret`, the first start | Printed its line with the secret. `doctor`: `the encrypted handshake succeeded with the secret in llmpool.json` |
+| `worker -new-secret` on the same address while that worker ran | `bind: address already in use`, then `The secret was not changed. Stop the worker that runs on this port first, then start again with -new-secret`, exit 1. The secret file's checksum was unchanged and the running worker still passed the handshake |
+| `worker -secret -show-secret` with no `-listen`, that worker still running | Printed `This worker's secret, for its line in llmpool.json on the host:` with the same secret. It was ended after 5 s |
+| `worker -new-secret` with the worker stopped | Printed a different secret. `doctor` with the old one: `not ok`, `the worker closed the link, most likely because "secret" in llmpool.json is not the one it printed`. With the new one the handshake succeeded |
+| `worker -secret` again | Printed no secret and said that `-show-secret` prints it again. The handshake with the new secret still succeeded |
+
+In the third step the second worker did start, on 127.0.0.1:50052, beside the one on 0.0.0.0:50052: macOS let both listen.
+
+*An interrupt in `plan`.* On the PC, `plan` ran against the Mac's `-secret` worker in a console of its own, and a helper program sent one Ctrl+C to that console as soon as the process that carries the encrypted link was running. Nobody typed it, and it reached that process as well. `plan` printed `interrupted; the workers and links this plan started are stopped again`, no llmpool or llama.cpp process was left on the PC, and the Mac's worker passed `doctor` again. Which of its waits `plan` was in was not noted. On the Mac, `plan` ran against a socket on the Mac itself that takes a connection and never answers, with a real model file named. 6 s in it was still waiting, with `llama-server` as its child. `kill -INT` was then sent to llmpool alone. It ended within about 2 s, read once a second, printed the same line, and left no llmpool or llama.cpp process. `plan` loads nothing, so this was not the Mac as host.
+
+*`-close` naming the worker's own terminal*, on the PC only. A worker on a loopback address was started from a copy of `cmd.exe` under a name of its own, with `-close` and that name. It printed `Not asked: this worker runs inside`, the name, `and closing it would end the worker too.` Both were still running 6 s later.
+
+Not tested: anything with a model loaded, so nothing here about the relay or the API key on the pair. Two machines that really run different llama.cpp builds. `init` asking before it adds a worker, the names it skips, and two workers with one name. `-new-secret` on another address than the running worker's: since macOS let a second worker listen on 127.0.0.1 beside one on 0.0.0.0, that case may not be refused there. `-close` on a Mac, or naming a terminal a person opened. Ctrl+C typed by a person. `dedicate`.
+
 **Mac alone, graphics memory + RAM, on battery** (2026-11-19). MacBook Pro, Apple M5, 16 GB, macOS 26.6.2, Low Power Mode off, battery 61% falling to 40%. Driven from the PC over SSH. Split chosen by llama.cpp's fitter: 43 layers on Metal, 23 in RAM. Metal reported 12.1 GB free before loading.
 
 The server's own timers gave 0.08, 0.07 and 0.07 tok/s (80 tokens in 974 s, 1,144 s and 1,155 s). The three runs took 3,401 s in total.

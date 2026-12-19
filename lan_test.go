@@ -44,6 +44,36 @@ func TestFindWorkers(t *testing.T) {
 	}
 }
 
+// One lost question must not hide a worker: it is asked a second time.
+func TestFindWorkersAsksAgain(t *testing.T) {
+	deaf, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer deaf.Close()
+	go func() {
+		buf := make([]byte, 64)
+		for asked := 0; ; asked++ {
+			_, from, err := deaf.ReadFromUDP(buf)
+			if err != nil {
+				return
+			}
+			if asked > 0 {
+				deaf.WriteToUDP([]byte(workerEntry("mac", "0.0.0.0:50052", []string{"MTL0"}, "", false, "")), from)
+			}
+		}
+	}()
+	asker, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer asker.Close()
+	got, _ := findWorkers(asker, []*net.UDPAddr{deaf.LocalAddr().(*net.UDPAddr)}, 600*time.Millisecond)
+	if len(got) != 1 || got[0].Name != "mac" {
+		t.Errorf("findWorkers with the first question lost = %+v; want the worker, found on the second", got)
+	}
+}
+
 func TestReadAnswer(t *testing.T) {
 	from := &net.UDPAddr{IP: net.IPv4(192, 168, 1, 20), Port: 50051}
 	for _, answer := range []string{

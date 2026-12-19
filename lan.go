@@ -107,19 +107,29 @@ func answerProbes(conn net.PacketConn, entry string, allowed []net.IP, mem func(
 
 // findWorkers asks dests which machines are running `llmpool worker` and
 // collects the answers for the length of wait. ignored counts the machines
-// whose answers were unusable.
+// whose answers were unusable. It asks twice: Wi-Fi drops a broadcast now and
+// then, and a worker that has only just started is not listening yet.
 func findWorkers(conn *net.UDPConn, dests []*net.UDPAddr, wait time.Duration) (found []Worker, ignored int) {
-	for _, d := range dests {
-		conn.WriteToUDP([]byte(probeText), d)
+	ask := func() {
+		for _, d := range dests {
+			conn.WriteToUDP([]byte(probeText), d)
+		}
 	}
+	ask()
+	again := time.Now().Add(wait / 3)
 	deadline := time.Now().Add(wait)
-	conn.SetReadDeadline(deadline)
+	conn.SetReadDeadline(again)
 
 	seen, bad := map[string]bool{}, map[string]bool{}
 	buf := make([]byte, 2048)
 	for time.Now().Before(deadline) {
 		n, from, err := conn.ReadFromUDP(buf)
 		if err != nil {
+			if !again.IsZero() && !time.Now().Before(again) {
+				ask()
+				again = time.Time{}
+				conn.SetReadDeadline(deadline)
+			}
 			continue
 		}
 		w, ok := readAnswer(buf[:n], from)

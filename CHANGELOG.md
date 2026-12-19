@@ -34,6 +34,7 @@ Each release's notes are the section below with its version. The release workflo
 
 ### Commands and errors
 
+- `llmpool find`, `llmpool init` and `llmpool doctor` ask the network for workers twice, the second time a third of the way into the wait, so one lost question, or a worker that has only just started, no longer ends in "No workers answered". On the two test machines one `find` straight after a worker's start found nothing, once, and the next ones found it (2026-12-19); the second question is covered by unit tests only.
 - `server_args` that set something llmpool sets itself (`-c`, `-np`, `-m`, `--host`, `--port`, `--rpc`, `-dev`, `-fit`) are refused, so the split is planned for what actually loads.
 - The planner gives llama.cpp's fitter every memory setting it honours: `-b`, `-ub`, `-ctk`, `-ctv`, `-fa`, `-nkvo`, `--swa-full` and `--no-op-offload`.
 - `llmpool start` says it is still loading during a long first load, and says how to turn drafting off when a load fails with it on. When llama-server's log shows that llama.cpp cannot use the model's draft layer, it loads the model once more without drafting.

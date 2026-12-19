@@ -57,12 +57,32 @@ func (s *State) find(role string) int {
 	return slices.IndexFunc(s.Procs, func(p Proc) bool { return p.role() == role })
 }
 
+// stateDir is llmpool's folder. The temp folder stands in only on Windows,
+// where it is the account's own; elsewhere run refuses first.
 func stateDir() string {
 	base, err := os.UserCacheDir()
 	if err != nil {
 		base = os.TempDir()
 	}
 	return filepath.Join(base, "llmpool")
+}
+
+// stateDirMissing says why llmpool's folder cannot be found on goos, given
+// what os.UserCacheDir returned, or nil when it can.
+func stateDirMissing(goos string, cacheErr error) error {
+	if goos == "windows" || cacheErr == nil {
+		return nil
+	}
+	set := "HOME, or XDG_CACHE_HOME,"
+	if goos == "darwin" {
+		set = "HOME"
+	}
+	return fmt.Errorf("llmpool keeps its secret, API key and llama.cpp in a folder in this account's home folder, and found no home folder for this account (%v). It does not use the temp folder instead, as other accounts can see into it. Set %s to a folder this account owns, then run the command again", cacheErr, set)
+}
+
+func stateDirErr() error {
+	_, err := os.UserCacheDir()
+	return stateDirMissing(runtime.GOOS, err)
 }
 
 func statePath() string { return filepath.Join(stateDir(), "state.json") }

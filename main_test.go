@@ -2,7 +2,9 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -51,6 +53,61 @@ func TestRun(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := run([]string{"version"}, &stdout, &stderr); code != 0 || !strings.HasPrefix(stdout.String(), "llmpool ") {
 		t.Errorf("version = %d, %q; want 0 and a line starting \"llmpool \"", code, stdout.String())
+	}
+}
+
+// With no cache folder, a Mac or Linux refuses instead of using the temp
+// folder; Windows keeps the temp folder, which is the account's own there.
+func TestStateDirMissing(t *testing.T) {
+	none := errors.New("$HOME is not defined")
+	for _, c := range []struct {
+		goos    string
+		err     error
+		want    string // "" for no refusal
+		notWant string
+	}{
+		{"darwin", nil, "", ""},
+		{"linux", nil, "", ""},
+		{"windows", none, "", ""},
+		{"darwin", none, "Set HOME to a folder", "XDG_CACHE_HOME"},
+		{"linux", none, "Set HOME, or XDG_CACHE_HOME, to a folder", ""},
+	} {
+		err := stateDirMissing(c.goos, c.err)
+		if c.want == "" {
+			if err != nil {
+				t.Errorf("stateDirMissing(%s, %v) = %v; want nil", c.goos, c.err, err)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "secret, API key and llama.cpp") ||
+			!strings.Contains(err.Error(), "found no home folder for this account") || c.notWant != "" && strings.Contains(err.Error(), c.notWant) {
+			t.Errorf("stateDirMissing(%s, %v) = %v; want a refusal with %q", c.goos, c.err, err, c.want)
+		}
+	}
+}
+
+// The whole command line, where it applies: every command that needs the
+// folder stops before it runs, and version and help still answer.
+func TestRunWithoutHome(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows keeps the temp folder")
+	}
+	t.Setenv("HOME", "")
+	t.Setenv("XDG_CACHE_HOME", "")
+	// Commands that change nothing even when the check is missing.
+	for _, args := range [][]string{{"status"}, {"worker", "-secret", "-llama", t.TempDir()}} {
+		var stdout, stderr bytes.Buffer
+		if code := run(args, &stdout, &stderr); code != 1 || !strings.Contains(stderr.String(), "found no home folder for this account") || stdout.Len() > 0 {
+			t.Errorf("run(%q) with no home = %d\nstdout: %q\nstderr: %q\nwant 1 and the refusal", args, code, stdout.String(), stderr.String())
+		}
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"version"}, &stdout, &stderr); code != 0 || !strings.HasPrefix(stdout.String(), "llmpool ") || !strings.Contains(stdout.String(), "llmpool's folder could not be found") {
+		t.Errorf("version with no home = %d, %q; want 0, the version and a word on the folder", code, stdout.String())
+	}
+	stdout.Reset()
+	if code := run([]string{"help"}, &stdout, &stderr); code != 0 || !strings.Contains(stdout.String(), "llmpool setup") {
+		t.Errorf("help with no home = %d, %q; want 0 and the usage", code, stdout.String())
 	}
 }
 

@@ -150,7 +150,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		do = func() error { return cmdRelay(*listen, *to, *keyFile) }
 	case "version":
 		do = func() error {
-			fmt.Fprintf(stdout, "llmpool %s (llama.cpp %s)\n  %s\n", version, llamaBuild, llamaStatus(defaultLlamaDir()))
+			found := "llama.cpp: not looked for, as llmpool's folder could not be found: this account has no home folder"
+			if stateDirErr() == nil {
+				found = llamaStatus(defaultLlamaDir())
+			}
+			fmt.Fprintf(stdout, "llmpool %s (llama.cpp %s)\n  %s\n", version, llamaBuild, found)
 			return nil
 		}
 	default:
@@ -168,6 +172,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	err := strayArgs(cmd, fs)
+	// Checked once here rather than at each use of the folder. These commands
+	// never use it, and version reports it missing itself.
+	switch cmd {
+	case "version", "find", "init", "tunnel", "relay":
+	default:
+		if err == nil {
+			err = stateDirErr()
+		}
+	}
 	if err == nil {
 		err = do()
 	}

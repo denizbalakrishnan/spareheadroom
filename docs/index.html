@@ -439,7 +439,7 @@ WITH DRAFTING
 <dt>writes</dt><dd>nothing; prints one settings line per worker, with the address its answer came from (an answer naming another address is described, not given a line), then a caution that any machine on the network can answer, under any name</dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>sees only the same local network, and firewalls can hide machines.</p><p class="n"><span aria-hidden="true"># </span>a worker with a secret says it needs one, but never sends it.</p><p class="n"><span aria-hidden="true"># </span>a worker on another llama.cpp build is named with both builds. llmpool setup -force on that machine replaces it.</p><p class="n"><span aria-hidden="true"># </span>add a line only if its address is one of your machines.</p></div></div>
 
-<div class="r"><dl class="m"><dt>llmpool init MODEL.gguf <span class="where">&nbsp; host</span></dt><dd>Writes a starting <code>llmpool.json</code> for the model. Lists each machine that answered on the network, with its name, address and devices, then asks about each worker without a secret: <code>Add NAME at ADDRESS (DEVICES)? [y/N]</code>. Anything but y is no. With no terminal to ask on, it adds none.
+<div class="r"><dl class="m"><dt>llmpool init MODEL.gguf <span class="where">&nbsp; host</span></dt><dd>Writes a starting <code>llmpool.json</code> for the model. Lists each machine that answered on the network, with its name, address and devices, then asks about each worker without a secret: <code>Add NAME at ADDRESS (DEVICES)? [y/N]</code>. Anything but y or yes is no. With no terminal to ask on, it adds none.
 <dl class="k"><dt>network</dt><dd>The same search as <code>find</code>.</dd>
 <dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
 <dt>writes</dt><dd><code>llmpool.json</code> in the folder you run it from, with mode 0600. It refuses to overwrite one that exists.</dd>
@@ -466,14 +466,14 @@ WITH DRAFTING
 <dl class="k"><dt>network</dt><dd>Asks the running server whether it is ready.</dd>
 <dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
 <dt>writes</dt><dd>nothing; shows each program and its memory</dd>
-<dt>options</dt><dd><code>-show-key</code> also prints the pool's API key</dd></dl></dd></dl>
+<dt>options</dt><dd><a href="#o-show-key">-show-key</a></dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>it can't see memory on other machines.</p><p class="n"><span aria-hidden="true"># </span>it says when the pool stopped because a worker went away.</p></div></div>
 
 <div class="r"><dl class="m"><dt>llmpool doctor <span class="where">&nbsp; host, or a helper with -host</span></dt><dd>When the pool doesn't come up, says which link is broken and on which side, and changes nothing. One line per check, ok or not ok, and for each failed one what it usually means: llama.cpp and its build, <code>llmpool.json</code>, the model file, the pool's port, then for each worker whether it answers the search and on which llama.cpp build, whether its TCP port takes a connection, refuses it at once or gives no answer, and with a secret whether the encrypted handshake succeeds. On a helper, <code>-host ADDRESS</code> checks that side instead: llama.cpp, that its worker answers, and whether the host's address is on its network.
 <dl class="k"><dt>network</dt><dd>The same question as <code>find</code>, sent to each worker's address only, a plain connection to each worker's port, and the same encrypted handshake as <code>start</code>. A few seconds for all workers together.</dd>
 <dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
 <dt>writes</dt><dd>nothing; prints one line per check, and never a secret</dd>
-<dt>options</dt><dd><a href="#o-config">-config</a>, -host ADDRESS</dd></dl></dd></dl>
+<dt>options</dt><dd><a href="#o-config">-config</a>, <a href="#o-host">-host</a></dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>refused at once: the machine was reached and nothing listens there. No answer: usually a firewall.</p><p class="n"><span aria-hidden="true"># </span>whether the host gets through a helper's firewall shows only from the host.</p></div></div>
 
 <div class="r"><dl class="m"><dt>llmpool bench <span class="where">&nbsp; host</span></dt><dd>Measures the running pool: tokens per second, and the wait for the first token.
@@ -514,7 +514,7 @@ WITH DRAFTING
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>left out by default so the secret doesn't land in logs.</p></div></div>
 <div class="r"><dl class="m"><dt id="o-new-secret">-new-secret</dt><dd>Works as <code>-secret</code>, but first makes a new secret in place of the old one and prints the line for the host with it, once. The new file is written beside the old one and swapped in, so if that fails the old secret still works. If another worker holds the port, nothing is changed: stop that worker first.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>a host with the old secret is refused until its llmpool.json has the new line.</p><p class="n"><span aria-hidden="true"># </span>dedicate refuses it: a start at every boot must not change the secret.</p></div></div>
-<div class="r"><dl class="m"><dt id="o-allow">-allow ADDRESS</dt><dd>Refuses every machine except the addresses named: your host's. <code>rpc-server</code> then listens on this machine only, and llmpool passes on connections from the allowed addresses.</dd></dl>
+<div class="r"><dl class="m"><dt id="o-allow">-allow ADDRESS</dt><dd>Refuses every machine except this one and the addresses named: your host's. Several are separated by commas. <code>rpc-server</code> then listens on this machine only, and llmpool passes on connections from the allowed addresses.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>encrypts nothing. No measurable speed cost on the test pair.</p></div></div>
 <div class="r"><dl class="m"><dt id="o-devices">-devices A,B</dt><dd>Which of this machine's devices to lend, fastest first. Default: all its graphics devices, or the processor if it has none.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>device names come from llama.cpp, such as MTL0 on a Mac.</p></div></div>
@@ -528,6 +528,10 @@ WITH DRAFTING
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>handy for one file per model, or a copy with no workers to try the host alone.</p></div></div>
 <div class="r"><dl class="m"><dt id="o-yes">-yes</dt><dd><code>init</code> only. Adds every worker without a secret that answers on the network, without asking. This trusts every answer. A name that answered from more than one address is skipped: add the right one by hand.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>any machine can claim to be a worker, and would get part of the model and of every prompt.</p></div></div>
+
+<h3>status, doctor</h3>
+<dl class="m"><dt id="o-show-key">-show-key</dt><dd><code>status</code> only. Also prints the pool's API key, if llmpool made one.</dd></dl>
+<dl class="m"><dt id="o-host">-host ADDRESS</dt><dd><code>doctor</code> only, on a helper. Checks that machine's side instead, with ADDRESS the host's: llama.cpp, that its worker answers, and whether the host's address is on its network.</dd></dl>
 
 <h3>bench</h3>
 <div class="r"><dl class="m"><dt id="o-n">-n RUNS</dt><dd>How many runs <code>bench</code> makes. Default 3. Each run sends the same prompt again.</dd></dl>
@@ -871,7 +875,7 @@ tokens per second</pre>
 </main>
 
 <p id="live" class="vh" aria-live="polite"></p>
-<footer class="foot"><span>llmpool, current code (after v0.1.0)</span><span><span class="nb">2026-12-13</span></span><span>LLMPOOL(1)</span></footer>
+<footer class="foot"><span>llmpool, current code (after v0.1.0)</span><span><span class="nb">2026-12-16</span></span><span>LLMPOOL(1)</span></footer>
 </div>
 
 <script>

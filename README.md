@@ -59,7 +59,7 @@ curl -fsSL https://github.com/denizbalakrishnan/llmpool/releases/latest/download
 
 Each checks the release file against the release's `SHA256SUMS`, installs it for your user only without administrator rights, adds it to your PATH if needed, and runs `llmpool setup`, which downloads the llama.cpp build llmpool is tested with. Then open a new terminal. [INSTALL.md](INSTALL.md) says what each step changes, how to upgrade and remove llmpool, and what the usual errors mean.
 
-These two commands need a public release that carries the installers, and v0.1.0 does not. Until there is one, [install by hand](INSTALL.md#install-by-hand) or [build from source](#build-from-source), which is one command.
+These two commands need a public release that carries the installers, and v0.1.0 does not. Until there is one, [install by hand](INSTALL.md#install-by-hand) or [build from source](#build-from-source), which needs Go and git.
 
 **Install with an AI assistant.** Paste this into one:
 
@@ -85,7 +85,7 @@ The link to this worker is encrypted, and only a host with its secret can use it
   {"name":"macbook","addr":"192.168.1.20:50052","devices":["MTL0"],"secret":"<32 characters>"}
 ```
 
-Copy that line now. Later starts print it without the secret; `-show-secret` prints it again.
+Copy that line now. Later starts print it without the secret; `-secret -show-secret` prints it again.
 
 A worker started without `-secret` or `-allow` runs llama.cpp's `rpc-server` with no password and no encryption, open to anything that can reach its port. Leave both out only on a network you trust completely.
 
@@ -120,7 +120,7 @@ For a worker started without `-secret`, `init` asks instead, one worker at a tim
 llmpool start
 ```
 
-This is what the test pair printed on 2026-12-12 (load A1 in [BASELINES.md](BASELINES.md)), without the advice about a smaller model file and the last line, which names the log folder:
+This is what the test pair printed on 2026-12-12 (load A1 in [BASELINES.md](BASELINES.md)), where the worker was named `mac`, without the advice about a smaller model file and the last line, which names the log folder. A first load, which sends each worker its share, takes much longer than the 46 s here (see [Limits](#limits)):
 
 ```
 Qwen3.8-27B-Q4_0.gguf: 66 layers, context 8192
@@ -151,7 +151,7 @@ A model is a stack of layers that run in order. The host keeps the layers that f
 | Command | What it does |
 |---|---|
 | `llmpool setup` | Downloads llama.cpp for this machine. `-backend cuda`, `vulkan` or `cpu` overrides the choice; `-force` replaces an install. |
-| `llmpool worker` | Lends this machine to a host. `-secret` encrypts the link and admits only a host with the worker's secret; the secret is printed only when it is first made, and `-show-secret` prints it again. `-new-secret` makes a new secret in place of the old one and prints its line once; a host with the old secret is refused until its `llmpool.json` has that line. If another worker holds the port, it changes nothing. `-allow ADDRESS` refuses every machine but that one; that machine can also ask which programs hold the worker's graphics memory, and no other machine gets an answer. At start the worker lists those programs. `-close "editor,game"` first asks every window of the programs named to close, forces none, and reports any that stay running and how much memory was freed. It refuses the program the worker runs inside when it can tell, such as the editor whose terminal started it. Stop it with Ctrl+C. |
+| `llmpool worker` | Lends this machine to a host. `-secret` encrypts the link and admits only a host with the worker's secret; the secret is printed only when it is first made, and `-show-secret` prints it again. `-new-secret` makes a new secret in place of the old one and prints its line once; a host with the old secret is refused until its `llmpool.json` has that line. If another worker holds the port, `-new-secret` changes nothing. `-allow ADDRESS` refuses every machine but that one and the worker's own, and takes several addresses separated by commas; those machines can also ask which programs hold the worker's graphics memory, and no other machine gets an answer. At start the worker lists those programs. `-close "editor,game"` first asks every window of the programs named to close, forces none, and reports any that stay running and how much memory was freed. It refuses the program the worker runs inside when it can tell, such as the editor whose terminal started it. Stop it with Ctrl+C. |
 | `llmpool dedicate` | Takes the worker's options and writes a definition that would start that worker when the machine starts, before anyone logs in: a scheduled task on Windows, launchd on a Mac, systemd on Linux. It installs nothing and prints the commands to install and remove it yourself. |
 | `llmpool init MODEL.gguf` | Writes a starting `llmpool.json` for that model. It lists the machines that answered on the network and asks about each one (default no); with no terminal to ask on, it adds none. `-yes` adds them all, trusting every answer, but skips a name that answered from more than one address. A worker with a secret, or an answer naming an address other than the one it came from, is listed but never added: paste its worker's line. |
 | `llmpool find` | Lists the workers on the network, as lines for `llmpool.json`, each with the address its answer came from. A worker on another llama.cpp build than this llmpool needs is named with both builds; `llmpool setup -force` on that machine replaces it. `init` says the same and still adds it. Any machine can answer under any name: add a line only if its address is one of your machines. |
@@ -189,12 +189,12 @@ A model is a stack of layers that run in order. The host keeps the layers that f
 | `model` | Path to the `.gguf` file. Use forward slashes, on Windows too. |
 | `ctx` | How much text the model keeps in view, in tokens. Default 8192. |
 | `parallel` | Requests answered at the same time. Default 1, which gives one answer the fastest. With 4, four jobs ran at about 2 tokens per second each. |
-| `listen` | Where the chat page and API are served. The default is this machine only. Set to an address other machines can reach, the pool asks for an API key (see `api_key`). |
+| `listen` | Where the chat page and API are served. The default is this machine only. When it is set to an address other machines can reach, the pool asks for an API key (see `api_key`). |
 | `margin_mib` | Memory to leave free on a device, by label. The host's devices are labelled by name (`CUDA0`, `MTL0`), a worker's as `worker/device` (`macbook/MTL0`). Default 1024 for a graphics card. For a Mac, llmpool asks the Mac how much memory is really free and leaves it about 2 GB; if the Mac cannot be asked, it keeps 3072. |
-| `workers` | The helper machines, fastest first. No two may share an address, or a name with capitals counted as the same. `"secret"` is the one a worker started with `-secret` printed; the host then reaches it through an encrypted link. `init` writes the file with mode 0600, readable by its owner only on a Mac or Linux; Windows ignores the mode, so there the folder's permissions decide. `"local": true` makes the host start and stop that worker itself, which is useful for trying llmpool on one machine. |
+| `workers` | The helper machines, fastest first. No two may share an address, or a name; names that differ only in capitals count as the same. `"secret"` is the one a worker started with `-secret` printed; the host then reaches it through an encrypted link. `init` writes the file with mode 0600, readable by its owner only on a Mac or Linux; Windows ignores the mode, so there the folder's permissions decide. `"local": true` makes the host start and stop that worker itself, which is useful for trying llmpool on one machine. |
 | `server_args` | Passed to `llama-server` unchanged. `"--spec-type", "none"` turns drafting off. The memory settings `-b`, `-ub`, `-ctk`, `-ctv`, `-fa`, `-nkvo`, `--swa-full` and `--no-op-offload` are also given to the fitter, so the split counts them. What llmpool sets itself (`-c`, `-np`, `-m`, `--host`, `--port`, `--rpc`, `-dev`, `-fit`) is refused here: use the keys above, and `-ngl` with `-ts` to pin a split. |
 | `relay` | Off by default. With `true`, llama-server listens on this machine only, on a port llmpool picks, and a relay inside llmpool takes the `listen` address in its place, so you still use one address. The relay passes every request on unchanged but one kind: in a chat request to `/v1/messages`, `/v1/chat/completions` or `/chat/completions`, a system message that is not first in `messages` is moved to the start, into the top-level `system` on the first route and into the last of the opening system and developer messages on the other two, or else into a new system message. On those two a `developer` message that comes after the conversation has begun is moved the same way. A message to move that holds more than text, such as an image, leaves the whole request unchanged. Some models' chat templates refuse a system message anywhere else, and llama-server then answers with an error. Run on the PC alone with a 1.7B model under the 27B model's chat template, every request that failed for a late system message got an answer through the relay (2026-12-16, see [BASELINES.md](BASELINES.md)). Moving a late `developer` message is newer and covered by unit tests only. |
-| `api_key` | Left out: the pool asks for an API key when `listen` is an address other machines can reach, and not on this machine only. `true`: it always asks, also on this machine only. `false`: it never asks, and anyone who can reach `listen` can use the model. The key is made once, kept in a file named `api-key` in llmpool's folder, readable by its owner only on a Mac or Linux, and used again at every start; llmpool prints it only with `llmpool status -show-key`. A client sends it in the standard `Authorization: Bearer` header. A key of your own in `server_args` (`--api-key` or `--api-key-file`) replaces all of this. |
+| `api_key` | Left out: the pool asks for an API key when `listen` is an address other machines can reach, and not when only this machine can reach it. `true`: it always asks, also on this machine only. `false`: it never asks, and anyone who can reach `listen` can use the model. The key is made once, kept in a file named `api-key` in llmpool's folder, readable by its owner only on a Mac or Linux, and used again at every start; llmpool prints it only with `llmpool status -show-key`. A client sends it in the standard `Authorization: Bearer` header. A key of your own in `server_args` (`--api-key` or `--api-key-file`) replaces all of this. |
 | `llama_dir` | Where llama.cpp is, if you did not use `llmpool setup`. |
 
 **A smaller attention cache.** `"-ctk", "q8_0", "-ctv", "q8_0"` in `server_args` halves the memory that holds the conversation, at no quality cost measured; `q4_0` quarters it. On the test model `q4_0` moved one layer off the host's processor: trips were 1 to 3% shorter, and perplexity on one text was 0.46% higher at 4,096 tokens (2026-12-01). `llmpool plan` shows the effect without loading.
@@ -232,7 +232,7 @@ On 2026-12-12 (the Q4_0 file; 3 loads with llmpool, 3 by hand and 2 of stock lla
 
 ## Status
 
-Early. As of 2026-12-14:
+Early. As of 2026-12-16:
 
 | Works and is tested | Not tested yet |
 |---|---|
@@ -293,7 +293,7 @@ cd llmpool
 go build .
 ```
 
-`go test ./...` runs the tests in a few seconds.
+That leaves the program, `llmpool` (`llmpool.exe` on Windows), in that folder; then run `llmpool setup` with it, as the installers do. `go test ./...` runs the tests in a few seconds.
 
 ## Licence
 

@@ -727,6 +727,9 @@ func startArgs(cfg *Config, plan Plan) ([]string, bool) {
 	if cfg.upstream != "" {
 		host, port, _ = net.SplitHostPort(cfg.upstream)
 	}
+	if host == "" {
+		host = "0.0.0.0" // "listen": ":PORT"; llama-server would be given an empty --host
+	}
 	args := []string{"-m", cfg.Model, "--host", host, "--port", port}
 	split := plan.Args
 	if workersUsed(cfg, plan) {

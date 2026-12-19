@@ -301,6 +301,16 @@ func TestStartArgs(t *testing.T) {
 	}
 }
 
+// "listen": ":PORT" means every address, as for rpc-server's -H.
+func TestStartArgsEmptyHost(t *testing.T) {
+	useStateDir(t)
+	cfg := &Config{Model: tinyGGUF(t), Listen: ":9931", Parallel: 1}
+	plan := Plan{Devices: []Device{{ID: "CUDA0", Label: "CUDA0"}}, Total: 10, Layers: []int{10}, Args: []string{"-dev", "CUDA0", "-ngl", "10"}}
+	if args, _ := startArgs(cfg, plan); !strings.HasPrefix(strings.Join(args, " "), "-m "+cfg.Model+" --host 0.0.0.0 --port 9931 ") {
+		t.Errorf("startArgs = %q; want --host 0.0.0.0 --port 9931", args)
+	}
+}
+
 // The workers are left off llama-server's command line only when none of their
 // devices holds anything, and only when nothing pins the split by device.
 func TestWorkersUsed(t *testing.T) {

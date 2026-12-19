@@ -148,7 +148,7 @@ func checkWorkers(path string, ws []Worker) error {
 	seen, named := map[string]bool{}, map[string]bool{}
 	for _, w := range ws {
 		if w.Name == "" || len(w.Devices) == 0 {
-			return fmt.Errorf("worker at %q needs a name and at least one device", w.Addr)
+			return fmt.Errorf("%s: worker at %q needs a name and at least one device", path, w.Addr)
 		}
 		// The name is printed and becomes part of file names.
 		if !validName(w.Name) {
@@ -162,17 +162,22 @@ func checkWorkers(path string, ws []Worker) error {
 				return fmt.Errorf("%s: worker %q: device %q: use the name llama.cpp gives it, such as CUDA0, MTL0 or CPU (letters, digits and '_', at most 32)", path, w.Name, d)
 			}
 		}
-		_, port, err := net.SplitHostPort(w.Addr)
+		host, port, err := net.SplitHostPort(w.Addr)
 		if err != nil {
-			return fmt.Errorf("worker %q addr: %w", w.Name, err)
+			return fmt.Errorf("%s: worker %q addr: %w", path, w.Name, err)
 		}
 		if !validPort(port) {
 			return fmt.Errorf("%s: worker %q: the port in %q must be a number from 1 to 65535", path, w.Name, w.Addr)
 		}
-		if seen[w.Addr] {
-			return fmt.Errorf("two workers share the address %s", w.Addr)
+		// localhost and 127.0.0.1 are one rpc-server.
+		if strings.EqualFold(host, "localhost") {
+			host = "127.0.0.1"
 		}
-		seen[w.Addr] = true
+		addr := net.JoinHostPort(host, port)
+		if seen[addr] {
+			return fmt.Errorf("%s: two workers share the address %s", path, w.Addr)
+		}
+		seen[addr] = true
 		// Device labels, encrypted links and log files are all told apart by
 		// name, and some systems do not tell capitals apart in file names.
 		if named[strings.ToLower(w.Name)] {
@@ -190,7 +195,7 @@ func checkWorkers(path string, ws []Worker) error {
 			return fmt.Errorf("%s: worker %q: %w", path, w.Name, err)
 		}
 		if w.Local {
-			return fmt.Errorf("worker %q is started by this machine and needs no secret", w.Name)
+			return fmt.Errorf("%s: worker %q is started by this machine and needs no secret", path, w.Name)
 		}
 	}
 	return nil

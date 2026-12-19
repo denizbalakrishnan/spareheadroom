@@ -578,6 +578,20 @@ func TestCheckWorkers(t *testing.T) {
 			t.Errorf("local worker at %s: got %v; want it refused, naming the file, the worker and 127.0.0.1:PORT", addr, err)
 		}
 	}
+	// localhost and 127.0.0.1 reach the same rpc-server.
+	one := Worker{Name: "one", Addr: "LocalHost:50052", Devices: []string{"CPU"}}
+	two := Worker{Name: "two", Addr: "127.0.0.1:50052", Devices: []string{"CPU"}}
+	if err := checkWorkers("llmpool.json", []Worker{one, two}); err == nil || !strings.Contains(err.Error(), "share the address") {
+		t.Errorf("workers on LocalHost and 127.0.0.1: got %v; want them refused as one address", err)
+	}
+	// Every error names the file.
+	nameless, badAddr := ok, ok
+	nameless.Name, badAddr.Addr = "", "192.168.1.20"
+	for name, ws := range map[string][]Worker{"no name": {nameless}, "no port": {badAddr}, "same address": {ok, ok}, "local with a secret": {local}} {
+		if err := checkWorkers("llmpool.json", ws); err == nil || !strings.HasPrefix(err.Error(), "llmpool.json: ") {
+			t.Errorf("%s: got %v; want an error starting with the file's name", name, err)
+		}
+	}
 }
 
 func TestSpillAdvice(t *testing.T) {

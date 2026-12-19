@@ -45,7 +45,7 @@ The layers that fit on no graphics device run on the host's processor, and they 
 
 **Visual guide:** [docs/index.html](docs/index.html) explains every part of the pictures below, every command and every setting in plain words, with a first run on a Mac and a Windows PC and how to remove llmpool afterwards. It is one file that makes no network requests: download it and open it in a browser.
 
-**1. Install llmpool on every machine.** On Windows, in PowerShell:
+**1. Install llmpool on every machine.** One of them is the host, which holds the model file and runs the pool: make it the machine with the graphics card and the most RAM, in my pair the Windows PC (a Mac as host with workers is not tested). The others are workers. On Windows, in PowerShell:
 
 ```powershell
 irm https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.ps1 | iex
@@ -85,11 +85,11 @@ The link to this worker is encrypted, and only a host with its secret can use it
   {"name":"macbook","addr":"192.168.1.20:50052","devices":["MTL0"],"secret":"<32 characters>"}
 ```
 
-Copy that line now. Later starts print it without the secret; `-secret -show-secret` prints it again.
+Copy that line now and take it to the host yourself, typed there or on a USB stick, and treat it like a password: `llmpool init` on the host finds the worker by itself, but its answer never carries the secret. Later starts print it without the secret; `-secret -show-secret` prints it again. If Windows or macOS asks whether to allow it on the network, allow it on a private network only; [INSTALL.md](INSTALL.md#for-ai-assistants) names the ports.
 
 A worker started without `-secret` or `-allow` runs llama.cpp's `rpc-server` with no password and no encryption, open to anything that can reach its port. Leave both out only on a network you trust completely.
 
-**4. Start the pool on the machine you sit at.** You need a model as a `.gguf` file, which is how models are shared on [Hugging Face](https://huggingface.co/models?library=gguf).
+**4. Start the pool on the machine you sit at.** You need a model as a `.gguf` file, which is how models are shared on [Hugging Face](https://huggingface.co/models?library=gguf). Pick one smaller than the memory of the whole pool, the graphics memory of every machine plus the host's free RAM; the less of it falls to the host's RAM, the faster it runs, and `llmpool plan` shows that before loading. My two 16 GB machines ran a 16.1 GB and a 13.1 GB file of Qwen3.8-27B from 2026-11-21, the smaller one faster ([BASELINES.md](BASELINES.md)).
 
 ```
 llmpool init path/to/model.gguf
@@ -161,6 +161,8 @@ A model is a stack of layers that run in order. The host keeps the layers that f
 | `llmpool doctor` | Checks, without changing anything, each link the pool needs and prints one line per check: llama.cpp and its build, `llmpool.json`, the model file, the pool's port, and for each worker whether it answers the network search and on which llama.cpp build, whether its TCP port takes a connection, refuses it at once (nothing listens there) or gives no answer (usually a firewall), and, with a secret, whether the encrypted handshake succeeds. Each failed line says what it usually means. On a worker, `-host ADDRESS` checks that machine's side instead: llama.cpp, that its worker answers, and whether the host's address is on its network. Whether the host gets through the worker's firewall shows only from the host. |
 | `llmpool bench` | Measures tokens per second and the wait for the first token. With no options it sends the same request as before, so its figures compare with the dated ones. `-prompt code` or `-prompt prose` picks another built-in prompt, `-seed N` seeds run 1 with N and each later run with the next number, and `-no-think` switches the model's thinking off. When the server sends reasoning, each run also shows the wait for the first answer token and counts reasoning apart from the answer; when it reports drafting, how many drafted tokens were accepted. The first run is labelled, since right after a load it starts cold; it stays in the median. |
 | `llmpool stop` | Stops everything this machine started. |
+| `llmpool version` | Prints the llmpool version and the llama.cpp build it needs, then a line on the llama.cpp in llmpool's folder: its build, `not installed`, or that its build was not recorded. v0.1.0 prints only the first line. |
+| `llmpool help` | Prints the commands with their main options, grouped by the machine each runs on. Each command's `-h` lists all its options. |
 
 ![For each command: what crosses the network, which programs start, which ports open and which files are written](docs/img/commands.svg)
 

@@ -629,7 +629,7 @@ WITH DRAFTING
 <h2 id="h-examples">EXAMPLES</h2>
 <div class="sb">
 
-<p>A first run on a Windows PC and a Mac. This is the way round I've tested: the Windows PC with an NVIDIA card is the host, and an Apple Silicon Mac is the worker. I haven't tested a Mac as the host yet. <span class="acc">PS&gt;</span> is PowerShell on the PC; <span class="acc">%</span> is Terminal on the Mac.</p>
+<p>A first run on a Windows PC and a Mac. This is the way round I've tested: the Windows PC with an NVIDIA card is the host, and an Apple Silicon Mac is the worker. I haven't tested a Mac as the host yet. Make the host the machine with the graphics card and the most RAM: it holds the model file, and layers that fit on no graphics device run from its RAM. <span class="acc">PS&gt;</span> is PowerShell on the PC; <span class="acc">%</span> is Terminal on the Mac.</p>
 
 <h3>1. Put llmpool on both machines</h3>
 <p>On the PC, in PowerShell (not as administrator):</p>
@@ -650,15 +650,15 @@ WITH DRAFTING
 <div class="cmd"><pre><span class="pr">% </span><code>llmpool worker -listen 0.0.0.0:50052 -cache -secret</code></pre><button type="button" class="copy" data-copy="llmpool worker -listen 0.0.0.0:50052 -cache -secret" aria-label="Copy the command: llmpool worker -listen 0.0.0.0:50052 -cache -secret">[copy]</button></div>
 <div class="r">
 <p>The first start after <code>setup</code> can take more than 5 seconds on a Mac while macOS checks the new programs. <code>-secret</code> encrypts the link and lets in only a host that has the Mac's secret. The first time, the worker makes that secret and prints it in the line for the host, such as:</p>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>later starts print the line without the secret. -show-secret prints it again.</p></div>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>later starts print the line without the secret. -show-secret prints it again.</p><p class="n"><span aria-hidden="true"># </span>if macOS asks whether to allow it on the network, allow it on a private network only. It takes the host's connection on TCP 50052 and answers the search on UDP 50051.</p></div>
 </div>
 <pre class="out wrap">{"name":"macbook","addr":"192.168.1.20:50052","devices":["MTL0"],"secret":"&lt;32 characters&gt;"}</pre>
-<p>Copy that line now. Without <code>-secret</code> or <code>-allow</code>, the worker runs llama.cpp's <code>rpc-server</code> with no password and no encryption, open to anything that can reach the port. Leave both out only on a network you trust completely.</p>
+<p>Copy that line now and take it to the PC yourself, typed there or on a USB stick, and treat it like a password: <code>init</code> on the PC finds the Mac by itself, but the Mac's answer never carries the secret. Without <code>-secret</code> or <code>-allow</code>, the worker runs llama.cpp's <code>rpc-server</code> with no password and no encryption, open to anything that can reach the port. Leave both out only on a network you trust completely.</p>
 
 <h3>4. Write the settings file on the PC</h3>
 <div class="r">
-<p>You need a model as a <code>.gguf</code> file. In the folder where you want <code>llmpool.json</code>:</p>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>.gguf: the file format llama.cpp reads. See GLOSSARY.</p></div>
+<p>You need a model as a <code>.gguf</code> file, smaller than the memory of the whole pool: the graphics memory of both machines plus the PC's free RAM. My two 16 GB machines ran a 16.1 GB and a 13.1 GB file of Qwen3.8-27B from <span class="nb">2026-11-21</span>, the smaller one faster. In the folder where you want <code>llmpool.json</code>:</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>.gguf: the file format llama.cpp reads. See GLOSSARY.</p><p class="n"><span aria-hidden="true"># </span>the less of it falls to the PC's RAM, the faster it runs. Step 5 shows that before loading.</p></div>
 </div>
 <div class="cmd"><pre><span class="pr">PS&gt; </span><code>llmpool init path/to/model.gguf</code></pre><button type="button" class="copy" data-copy="llmpool init path/to/model.gguf" aria-label="Copy the command: llmpool init path/to/model.gguf">[copy]</button></div>
 <p>It lists the machines that answered and writes the file:</p>
@@ -667,7 +667,7 @@ WITH DRAFTING
 Wrote llmpool.json for model.gguf.</pre>
 <div class="r">
 <p>The secret never crosses the network, so <code>init</code> can't add the Mac. Open <code>llmpool.json</code> and paste the Mac's line between the <code>[ ]</code> of <code>"workers"</code>:</p>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>no answers? A firewall is the usual reason. llmpool doctor says which side.</p></div>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>if Windows asks whether to allow llmpool on the network, allow it on a private network only. The search is UDP 50051.</p><p class="n"><span aria-hidden="true"># </span>no answers? A firewall is the usual reason. llmpool doctor says which side.</p></div>
 </div>
 <pre class="out file" aria-label="llmpool.json with the Mac's line pasted in">{
   "model": "C:/models/model.gguf",

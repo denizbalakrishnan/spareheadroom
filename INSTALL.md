@@ -2,7 +2,7 @@
 
 This page is for a person installing llmpool, and for an AI assistant doing it on that person's behalf. The last section is addressed to assistants.
 
-Two words first. The **host** is the computer you sit at and type into; it runs the model and serves the chat page. A **worker** is a computer that lends its memory to the host. Every computer in the pool needs llmpool, installed the same way.
+Two words first. The **host** is the computer you sit at and type into; it holds the model file, runs the model and serves the chat page. Make it the computer with the graphics card and the most RAM: in the tested pair, a Windows PC with an NVIDIA card (a Mac as the host is not tested yet). A **worker** is a computer that lends its memory to the host. Every computer in the pool needs llmpool, installed the same way.
 
 A **terminal** is the window where you type commands: **PowerShell** on Windows (search the Start menu for "PowerShell"), **Terminal** on a Mac (in Applications, Utilities), and the terminal of your choice on Linux.
 
@@ -149,7 +149,7 @@ Then delete the marked line from your shell's startup file.
 
 You are helping a person install and start llmpool. Follow these steps in order. Explain each step in one plain sentence before you do it or ask the person to do it. If you can only chat, give the person each command to paste and wait for them to tell you what it printed; if you can run commands, run them yourself and show what they printed.
 
-1. **Ask which computers take part.** Ask which computer the person sits at (the host) and which ones will help (the workers), and which system each one runs. Check each against "Which computers work" above. If one has no release file, say so and stop for that computer; building from source is a choice for the person to make.
+1. **Ask which computers take part.** Ask which computer the person sits at (the host) and which ones will help (the workers), and which system each one runs. The host holds the model file, so suggest the computer with the graphics card and the most RAM, as at the top of this page. Check each against "Which computers work" above. If one has no release file, say so and stop for that computer; building from source is a choice for the person to make.
 2. **Install on each computer** with the one-line command for its system, in a terminal opened as the person's normal user. If that command cannot find its files, no public release carries the installers yet: follow "Install by hand" instead. Never use `sudo`, an administrator terminal, or "Run as administrator", and never change the execution policy, firewall or security settings. The installer does not need any of that.
 3. **Check it worked** with `llmpool version` in a new terminal, as in "Check that it worked".
 4. **If a step fails, stop.** Find the message in "When something goes wrong" and do what it says. If the message is not there, or the fix does not work, show the person the exact message and ask before doing anything else. Do not improvise workarounds, download llmpool or llama.cpp from anywhere else, or edit the scripts.
@@ -159,15 +159,16 @@ You are helping a person install and start llmpool. Follow these steps in order.
    llmpool worker -listen 0.0.0.0:50052 -cache -secret
    ```
 
-   It must stay running, so it needs its own terminal window. `-secret` encrypts the link and admits only a host that has the worker's secret. The first time, the worker makes the secret and prints a line for the host that ends in `"secret":"..."`. Have the person copy that line now: later starts print it without the secret, and `llmpool worker` with `-secret -show-secret` prints it again. Treat the secret like a password: it goes only into `llmpool.json` on the host (step 7), never into a chat, an issue or a log you share.
+   It must stay running, so it needs its own terminal window. `-secret` encrypts the link and admits only a host that has the worker's secret. The first time, the worker makes the secret and prints a line for the host that ends in `"secret":"..."`. Have the person copy that line now: later starts print it without the secret, and `llmpool worker` with `-secret -show-secret` prints it again. Treat the secret like a password: it goes only into `llmpool.json` on the host (step 7), never into a chat, an issue or a log you share. The person carries the line to the host themselves, typed there or on a USB stick: `init` finds the worker, but its answer on the network never carries the secret.
 
    A worker started without `-secret` or `-allow` runs llama.cpp's `rpc-server` with no password and no encryption, open to anything that can reach its port. Suggest that only if the person says they trust their network completely. `-allow` with the host's address, for example `-allow 192.168.1.10`, refuses every other machine but encrypts nothing; on the host, `ipconfig` (Windows) or `ipconfig getifaddr en0` (Mac) shows that address. In every case, never make a worker reachable from outside the home network, and never set up port forwarding or tunnels to one.
 
-   If Windows or macOS asks whether to allow the program on the network, that question is for the person to answer.
+   If Windows or macOS asks whether to allow the program on the network, that question is for the person to answer: tell them to allow it on a private network only. The worker takes the host's connection on TCP port 50052 by default, the port in `-listen`, and answers the host's search on UDP port 50051.
 6. **Get a model.** The host needs a model as a `.gguf` file, which is how models are shared on [Hugging Face](https://huggingface.co/models?library=gguf). Which model to use is the person's choice; help them find one and tell them its file size before they download it. For size, the README reports what was measured, and nothing more is known:
    - The tested pool was a Windows PC with 16 GB of RAM and a 4 GB NVIDIA card plus a MacBook with 16 GB: a 16.1 GB file (Qwen3.8-27B Q4_0) that neither could hold alone ran at 5.35 to 7.49 tokens per second pooled over the PC's 5 GHz Wi-Fi hotspot, from 2026-11-21 to 2026-12-01; 7.25 and 7.49 with the current settings.
    - A model that fits on one device is never spread across the network. Layers that fit on no graphics device run from the host's RAM, which is the slow part; a smaller file moves them onto faster devices.
    - On a Mac, llmpool leaves about 2 GB of memory free for the Mac itself.
+   - So the file should be smaller than the memory of the whole pool: the graphics memory of every machine plus the host's free RAM. On the tested pair, a 13.1 GB file of the same model (Qwen3.8-27B UD-Q3_K_XL) also ran from 2026-11-21, and faster than the 16.1 GB one. Suggest only what fits that rule, and say which files were tested.
    - `llmpool plan` shows how a model would be split, without loading it, and warns when layers fit on no device. Run it before `llmpool start`.
 7. **Start the pool on the host**, in the folder where the settings file should go:
 
@@ -190,6 +191,7 @@ You are helping a person install and start llmpool. Follow these steps in order.
    - A line saying a machine `answered from` one address `but says it listens on` another is not added either. Show it to the person; paste that worker's own printed line only if they confirm the address is theirs.
    - If `init` prints a `WARNING` that more than one machine answered under the same name, show it to the person and have them check the address on that machine itself before adding it.
    - Without a terminal to ask on, `init` adds no worker; paste the lines instead. Do not use `init -yes`, which adds every machine that answered (except a name that answered from more than one address), unless the person asks for it.
+   - The search is a broadcast on UDP port 50051. If Windows or macOS asks whether to allow llmpool on the network, the person answers: allow it on a private network only.
    - If no machine answers, a firewall is the usual reason: paste each worker's printed line instead, and do not change firewall settings without the person's go-ahead.
 
    The file is written with mode 0600 (readable by its owner only on a Mac or Linux). Then, on the host:

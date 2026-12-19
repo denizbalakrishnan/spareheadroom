@@ -232,7 +232,7 @@ On 2026-12-12 (the Q4_0 file; 3 loads with llmpool, 3 by hand and 2 of stock lla
 
 ## Status
 
-Early. As of 2026-12-16:
+Early. As of 2026-12-19:
 
 | Works and is tested | Not tested yet |
 |---|---|
@@ -254,9 +254,10 @@ Early. As of 2026-12-16:
 | `plan` and `start` naming the 13.1 GB file as the faster choice for the 16.1 GB one, with layer sizes read from the model file (2026-12-14). For the 16.8 GB file they named nothing, because its metadata gives the model another name; `plan` now names the 16.1 GB file there as "Possibly faster" | |
 | `start` leaving out the workers for a model that fits on the host's card, and Ctrl+C during `start` stopping what it began, once each (2026-12-14) | |
 | `bench`'s `-prompt`, `-seed` and `-no-think`, with its first-run and drafting lines, on one load (2026-12-14) | |
+| With no model loaded, once each (2026-12-19): `doctor` with the Mac's worker down and up; the llama.cpp build a worker names, in `find`, `init` and `doctor`, with the record written by hand; `-show-secret`; `-new-secret`, refused while the worker ran on the same address and replacing the secret once it was stopped; Ctrl+C in `plan` on each machine | Two machines that really run different llama.cpp builds |
 | | `dedicate`: covered by unit tests only. A worker started this way has never been run on any system, so whether it can use the graphics card is not known |
 
-Covered by unit tests only, and not run on the two machines: `init` asking before it adds a worker, `-yes` and the names it skips, two workers with one name refused, the address taken from where an answer came from, `-show-secret` and the secret printed once, `-new-secret` replacing the secret and leaving it when the port is taken, each wait before the model loads ending on Ctrl+C, tested one by one (the wait for a worker also for real, once in `start` and once in `plan`, on the PC alone, 2026-12-16), `-close` refusing the program the worker runs inside, the llama.cpp build a worker names in its answer, `llmpool.json` written with mode 0600, the limits on handshakes at once on a worker with `-secret`, `start` loading the model again without drafting (run for real once, on the PC alone), and `doctor` against a real worker.
+Covered by unit tests only, and not run on the two machines: `init` asking before it adds a worker, the names `-yes` skips, two workers with one name refused, the address taken from where an answer came from, each wait before the model loads ending on Ctrl+C, tested one by one (the wait for a worker also for real, once in `start` and once in `plan`, on the PC alone, 2026-12-16), `-close` refusing the program the worker runs inside (run for real once, on the PC alone, 2026-12-19), `llmpool.json` written with mode 0600, the limits on handshakes at once on a worker with `-secret`, and `start` loading the model again without drafting (run for real once, on the PC alone).
 
 ## Limits
 

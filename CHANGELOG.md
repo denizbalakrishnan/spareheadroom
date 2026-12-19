@@ -8,6 +8,7 @@ Each release's notes are the section below with its version. The release workflo
 
 - One-line installers. `install.ps1` (Windows) and `install.sh` (Apple Silicon Mac, Linux on x86-64) download the release file for the system, check it against the release's `SHA256SUMS`, install it for the current user without administrator rights or sudo, add it to the PATH if needed and run `llmpool setup`. Running one again upgrades. Both are files of this release.
 - `INSTALL.md` gives every step by hand, how to upgrade and remove llmpool, the usual errors, and instructions an AI assistant can follow for you.
+- When `install.ps1` cannot put the new program in place during an upgrade, it puts the old one back before it stops, so a failed upgrade does not leave llmpool missing. The putting back was run once in Windows PowerShell 5.1, with the move made to fail on purpose (2026-12-19).
 - `llmpool version` and `llmpool setup` show the llama.cpp build that is installed beside the one llmpool needs.
 
 ### Security

@@ -108,8 +108,15 @@
         # move it aside, put the new one in place, and tidy up when possible.
         $old = "$exe.old"
         if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue }
-        if (Test-Path -LiteralPath $exe) { Move-Item -LiteralPath $exe -Destination $old -Force }
-        Move-Item -LiteralPath (Join-Path $tmp $asset) -Destination $exe
+        $movedAside = $false
+        if (Test-Path -LiteralPath $exe) { Move-Item -LiteralPath $exe -Destination $old -Force; $movedAside = $true }
+        try {
+            Move-Item -LiteralPath (Join-Path $tmp $asset) -Destination $exe
+        } catch {
+            # Put the old program back, so a failed upgrade does not leave none.
+            if ($movedAside) { Move-Item -LiteralPath $old -Destination $exe -Force -ErrorAction SilentlyContinue }
+            throw
+        }
         if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue }
         Say "   Installed: $(@($ver)[0])"
     } finally {

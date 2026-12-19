@@ -33,6 +33,16 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
 
+  # The race detector needs a C compiler, which the Linux runner has.
+  race:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - run: go test -race ./...
+
   # Runs the installers against binaries built here, served from a local
   # folder, and checks that a tampered file is refused.
   install:

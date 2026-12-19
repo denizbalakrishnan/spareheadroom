@@ -148,7 +148,7 @@
         Say '6. Skipping llmpool setup, because LLMPOOL_NO_SETUP=1. Run it yourself before using llmpool: llmpool setup'
     } else {
         Say "6. Running llmpool setup. It downloads the llama.cpp build llmpool is tested with into llmpool's own"
-        Say '   folder and checks it: about 24 MB, or about 715 MB on a PC with an NVIDIA graphics card.'
+        Say '   folder and checks it: about 24 MB, or about 714 MB on a PC with an NVIDIA graphics card.'
         & $exe setup
         if ($LASTEXITCODE -ne 0) {
             Fail "llmpool itself is installed at $exe, but llmpool setup did not finish. Fix the problem it printed above, then run: llmpool setup"

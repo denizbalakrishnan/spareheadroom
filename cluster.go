@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -1244,17 +1245,31 @@ func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, ca
 // that no worker runs on it.
 func answersOn(listen string) string {
 	host, port, _ := net.SplitHostPort(listen)
-	hosts := []string{"127.0.0.1"}
+	hosts := []string{"127.0.0.1", "::1"}
 	if ip := net.ParseIP(host); ip != nil && !ip.IsUnspecified() {
-		hosts = append(hosts, host)
+		hosts = append(hosts, ip.String())
 	}
-	for _, h := range slices.Compact(append(hosts, lanAddrs()...)) {
-		addr := net.JoinHostPort(h, port)
-		// Short: Windows takes seconds to say that nothing listens.
-		if conn, err := net.DialTimeout("tcp", addr, 300*time.Millisecond); err == nil {
-			conn.Close()
-			return addr
+	own, _ := net.InterfaceAddrs()
+	for _, a := range own {
+		// A link-local address cannot be dialled without its interface's name.
+		if n, ok := a.(*net.IPNet); ok && !n.IP.IsLinkLocalUnicast() && !slices.Contains(hosts, n.IP.String()) {
+			hosts = append(hosts, n.IP.String())
 		}
+	}
+	answers := make([]bool, len(hosts))
+	var wg sync.WaitGroup
+	for i, h := range hosts {
+		wg.Go(func() {
+			// Short, and all at once: Windows takes seconds to say that nothing listens.
+			if conn, err := net.DialTimeout("tcp", net.JoinHostPort(h, port), 500*time.Millisecond); err == nil {
+				conn.Close()
+				answers[i] = true
+			}
+		})
+	}
+	wg.Wait()
+	if i := slices.Index(answers, true); i >= 0 {
+		return net.JoinHostPort(hosts[i], port)
 	}
 	return ""
 }

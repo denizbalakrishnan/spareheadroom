@@ -574,6 +574,15 @@ func TestNewSecretPortTakenElsewhere(t *testing.T) {
 	if at := answersOn("0.0.0.0:" + port); at != "" {
 		t.Errorf("answersOn with nothing listening = %q; want none", at)
 	}
+	// Whatever address the other worker listens on, here the other loopback.
+	six, err := net.Listen("tcp", "[::1]:"+port)
+	if err != nil {
+		t.Skipf("no IPv6 loopback on this machine: %v", err)
+	}
+	defer six.Close()
+	if at := answersOn("127.0.0.1:" + port); at != six.Addr().String() {
+		t.Errorf("answersOn with a listener on %s = %q; want that address", six.Addr(), at)
+	}
 }
 
 // localhost is this machine only, and a worker with no host in -listen is

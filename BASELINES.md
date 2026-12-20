@@ -648,7 +648,7 @@ A fault of the test script here, not of llmpool: on the first run of this check,
 
 *The load that did not run.* The 27B load at 32,768 with the relay and the API key was to follow in the same session on 776f628. It was started once and the test script's first check refused it, before the Mac was asked anything: the PC had 4.5 GB available, where the script asks for 5.0 before a load. With its usual programs open the PC had 3.6 to 5.3 GB available then, moving by several hundred MB within seconds. Nothing was loaded. The load ran later, on 2026-12-20, with most other programs on the PC closed; it is the next entry.
 
-Not run with 776f628: a `model` download to its end, so neither its checksum nor its rename; a server that answers 429; `setup` and `model` on the PC.
+Not run with 776f628: a `model` download to its end, so neither its checksum nor its rename (one ran on the PC on 2026-12-20, as `sphr model`, in an entry below); a server that answers 429; `setup` and `model` on the PC.
 
 Not tested in this entry: anything with a model loaded. The next entry has the relay and the API key on the pair. Two machines that really run different llama.cpp builds. `init` asking before it adds a worker, the names it skips, and two workers with one name. `-close` on a Mac, or naming a terminal a person opened. Ctrl+C typed by a person. `dedicate`.
 
@@ -695,6 +695,12 @@ At that set-up the installed program, which reports itself as dev-127422f, was t
 *Which folder the PC used.* From 2026-12-20 the program's folder on the PC is `%LOCALAPPDATA%\spareheadroom`, and this run read llama.cpp and the model file from it; earlier runs used the old name's folder. The one file the run left there is an empty `tunnel-mac.log`, from the checks that start an encrypted link.
 
 Not tested under the new names: a model loaded by any route, so `start`, `stop` with a pool, `status`, `bench`, the relay and the API key; `setup` and `model` by these tests; `dedicate`; the installers; the installed program beyond the three commands at set-up, as the tests ran their own build of the same commit; a pool started from an ordinary terminal; the pair on a home network.
+
+**`sphr model`, one download to its end, on the PC** (2026-12-20). The installed program, which reports itself as dev-127422f, run once by hand and not by these tests: `sphr model -dir . qwen3-1.7b-q4` in an empty temporary folder with no `sphr.json` in it. It printed the file's name, size and licence, the address it downloads from with its fixed revision, `disk 23.1 GB free; this needs 2.1 GB, keeping 1 GB spare` and `Downloading Qwen3-1.7B-Q4_0.gguf (1007 MB)`, then progress in steps of 10%, `Qwen3-1.7B-Q4_0.gguf matches its published checksum.` and `Next: sphr init Qwen3-1.7B-Q4_0.gguf`. It exited 0 after 9 s, download and check together, by the shell's clock in whole seconds; the kept output carries no times, so that figure is the one noted at the run. The download started from nothing, with no `Continuing` line, and left no `.part` file.
+
+Checked outside the program: `sha256sum` of the downloaded file gave c876f159707a4e4f70e045106c69db15bfc935a4981706fd4f65c6e7ea1e81c5, the value in `model.go`, and `cmp` found it byte for byte the same as the copy of that file already in the models folder. That older copy, hashed again for this entry, gives the same value at 1,056,782,912 bytes. The downloaded copy was then deleted, and C: had the same free space before and after. The same file is `1.1 GB` on one line and `1007 MB` on another: the first counts in thousands and the second in 1,024s.
+
+Not tested: a server that answers 429; a real download whose checksum is wrong; a continued download run to its end, as the Mac's of 2026-12-19 was cut off twice and never finished; `model` to its end on the Mac; any of the six larger files; `model` in a folder that has a `sphr.json`.
 
 **Mac alone, graphics memory + RAM, on battery** (2026-11-19). MacBook Pro, Apple M5, 16 GB, macOS 26.6.2, Low Power Mode off, battery 61% falling to 40%. Driven from the PC over SSH. Split chosen by llama.cpp's fitter: 43 layers on Metal, 23 in RAM. Metal reported 12.1 GB free before loading.
 

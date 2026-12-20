@@ -113,9 +113,16 @@
         try {
             Move-Item -LiteralPath (Join-Path $tmp $asset) -Destination $exe
         } catch {
+            $why = $_.Exception.Message
             # Put the old program back, so a failed upgrade does not leave none.
             if ($movedAside) { Move-Item -LiteralPath $old -Destination $exe -Force -ErrorAction SilentlyContinue }
-            throw
+            if ($movedAside -and (Test-Path -LiteralPath $exe)) {
+                Fail "the upgrade did not happen, and the sphr that was there before is back in place at $exe ($why). Close any running sphr, then run the installer again."
+            }
+            if ($movedAside) {
+                Fail "the new program could not be put at $exe, and the one that was there could not be put back; it is at $old ($why). Close any running sphr, then run the installer again."
+            }
+            Fail "the program could not be put at $exe ($why). Close any running sphr, then run the installer again."
         }
         if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue }
         Say "   Installed: $(@($ver)[0])"

@@ -10,7 +10,7 @@ The project is renamed from llmpool to spareheadroom: the program is `sphr`, the
 
 - One-line installers. `install.ps1` (Windows) and `install.sh` (Apple Silicon Mac, Linux on x86-64) download the release file for the system, check it against the release's `SHA256SUMS`, install it for the current user without administrator rights or sudo, add it to the PATH if needed and run `sphr setup`. Running one again upgrades. Both are files of this release.
 - `INSTALL.md` gives every step by hand, how to upgrade and remove spareheadroom, the usual errors, and instructions an AI assistant can follow for you.
-- When `install.ps1` cannot put the new program in place during an upgrade, it puts the old one back before it stops, so a failed upgrade does not leave spareheadroom missing. The putting back was run once by hand in Windows PowerShell 5.1, with the move made to fail on purpose (2026-12-19); its output was not kept, and CI does not cover it.
+- When `install.ps1` cannot put the new program in place during an upgrade, it puts the old one back before it stops, so a failed upgrade does not leave spareheadroom missing. It then says that the upgrade did not happen, that the old program is back, and to close any running sphr and run the installer again, with the error that stopped the move. The putting back was run once by hand in Windows PowerShell 5.1, with the move made to fail on purpose (2026-12-19); its output was not kept. A CI check now makes the move fail and checks the message and the old program. It passed once on the PC in Windows PowerShell 5.1 (2026-12-20) and has not yet run on GitHub.
 - `sphr version` and `sphr setup` show the llama.cpp build that is installed beside the one spareheadroom needs.
 
 ### Security

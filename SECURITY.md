@@ -16,13 +16,13 @@ spareheadroom does not run the model itself. It starts llama.cpp's `rpc-server` 
 
 ### A plain worker
 
-`sphr worker -listen` with a network address and neither `-secret` nor `-allow` runs `rpc-server` directly on that address. It has no password and no encryption. Anything that can reach the port can use the worker's memory and processors, and anything that can see the traffic can read what the host sends: the worker's share of the model and the intermediate values of every prompt. llama.cpp's own documentation describes its RPC server as fragile and insecure and says not to run it on an open network. The worker prints a warning when started this way.
+`sphr worker -listen` with a network address and neither `-secret` nor `-allow` runs `rpc-server` directly on that address. It has no password and no encryption. Anything that can reach the port can use the worker's memory and processors, and through a fault in `rpc-server` may be able to crash it or run code in it. Anything that can see the traffic can read what the host sends: the worker's share of the model and the intermediate values of every prompt. llama.cpp's own documentation describes its RPC server as fragile and insecure and says not to run it on an open network. The worker prints a warning when started this way.
 
 Use a plain worker only on a network you trust completely, such as a home network with no guests. Without `-listen`, a worker accepts connections from its own machine only.
 
 ### `-allow`
 
-With `-allow`, `rpc-server` listens on the worker's own machine only, and spareheadroom passes on connections that come from the addresses you named, or from the worker's own machine, and drops the rest.
+With `-allow`, `rpc-server` listens on the worker's own machine only, and spareheadroom passes on connections that come from the addresses you named, or from the worker's own machine over its loopback address, and drops the rest. A connection the worker's own machine makes to the worker's network address usually comes from that address, and is refused unless it is named too.
 
 It checks the source address and nothing else. It encrypts nothing, so the traffic can still be read on the network, and it cannot tell the host from another machine that uses the host's address, for example while the host is switched off. A machine that takes the host's address gets in.
 
@@ -48,7 +48,7 @@ What `-secret` leaves open:
 
 ### Finding workers on the network
 
-A worker that listens on a network address answers questions on UDP port 50051 with the machine's name, its address and port, the devices it lends, whether it asks for a secret and the llama.cpp build `sphr setup` recorded for it, such as `b12774`. On a Mac it also answers a second question with how much memory is free and how much swap is in use. It answers anyone on the network who asks, unless it was started with `-allow`, in which case it answers only those addresses and its own machine. It never sends the secret. It listens for these questions on every network the machine is on, whatever address `-listen` names. Each answer is larger than the question that asked for it, so a question sent with a forged return address makes the worker send more to that address than the sender spent: never forward UDP port 50051 to a worker from the internet.
+A worker that listens on a network address answers questions on UDP port 50051 with the machine's name, its address and port, the devices it lends, whether it asks for a secret and the llama.cpp build `sphr setup` recorded for it, such as `b12774`. On a Mac it also answers a second question with how much memory is free and how much swap is in use. It answers anyone on the network who asks, unless it was started with `-allow`, in which case it answers only those addresses and its own machine's loopback address. It never sends the secret. It listens for these questions on every network the machine is on, whatever address `-listen` names. Each answer is larger than the question that asked for it, so a question sent with a forged return address makes the worker send more to that address than the sender spent: never forward UDP port 50051 to a worker from the internet.
 
 The answers are not checked. Any machine on the network can answer `sphr init` or `sphr find` as if it were a worker, with any name and address. `sphr init` shows each worker it finds with its address and adds none to `sphr.json` until you confirm it, unless you tell it to add every answer without asking. It warns when one name answers from more than one address. Check that each name and address is one of your machines before you do. A worker you add receives its share of the model and the intermediate values of every prompt, and the host uses whatever it sends back.
 
@@ -58,6 +58,7 @@ The answers are not checked. Any machine on the network can answer `sphr init` o
 
 What the key leaves open:
 
+- **Pages that answer without it.** On the PC alone (2026-12-16), `/health` answered without the key, and the built-in chat page opened without it and asked for the key before it would answer.
 - **The traffic.** The API is plain HTTP, so anyone who can see the traffic can read the key and every prompt and answer.
 - **Turning it off.** `"api_key": false` in `sphr.json` serves the pool with no key to anyone who can reach it. A key of your own in `server_args` (`--api-key` or `--api-key-file`) replaces spareheadroom's, and `sphr bench` then sends no key.
 - **No rotation command.** To get a new key, stop the pool, delete the `api-key` file, and start it again; every client then needs the new key.
@@ -71,5 +72,5 @@ The installers download the program and `SHA256SUMS` from the same GitHub releas
 
 ### What no wrapper fixes
 
-- **`rpc-server` has no authentication of its own.** spareheadroom's checks sit in front of it. Whatever reaches its port directly, over the network in plain mode or from the same machine in any mode, is trusted fully.
+- **`rpc-server` has no authentication of its own.** spareheadroom's checks sit in front of it. Whatever reaches its port directly, over the network in plain mode or from the same machine in any mode, is trusted fully, and a fault in `rpc-server` could let it crash that program or run code in it.
 - **A lost worker ends the host's server.** llama.cpp ends `llama-server` when a worker stops answering. Anyone who can cut the link to a worker, or stop the worker, can stop the pool, with or without `-secret`.

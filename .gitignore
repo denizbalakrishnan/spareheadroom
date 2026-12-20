@@ -16,3 +16,8 @@
 /llmpool-*
 /llmpool.json
 demo/
+
+# Working notes that stay on the machine they were written on
+reports/
+research_notes/
+outreach/

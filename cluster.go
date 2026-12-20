@@ -425,26 +425,35 @@ func readyAgain(ctx context.Context, cfg *Config, st *State, pooled bool) error 
 // bringUp starts local workers, checks that every worker is reachable and
 // works out the split. Once ctx ends it starts nothing more.
 func bringUp(ctx context.Context, cfg *Config, st *State) ([]Device, Plan, error) {
-	if err := os.MkdirAll(stateDir(), 0o755); err != nil {
+	if err := reachWorkers(ctx, cfg, st); err != nil {
 		return nil, Plan{}, err
+	}
+	return planPool(ctx, cfg)
+}
+
+// reachWorkers starts local workers and the encrypted links, and checks that
+// every worker is reachable. Once ctx ends it starts nothing more.
+func reachWorkers(ctx context.Context, cfg *Config, st *State) error {
+	if err := os.MkdirAll(stateDir(), 0o755); err != nil {
+		return err
 	}
 	for i, w := range cfg.Workers {
 		if ctx.Err() != nil {
-			return nil, Plan{}, ctx.Err()
+			return ctx.Err()
 		}
 		if w.Local {
 			if err := st.spawn("worker-"+w.Name, nil, exe(cfg, "ggml-rpc-server"), localWorkerArgs(w)...); err != nil {
-				return nil, Plan{}, fmt.Errorf("worker %q: %w", w.Name, err)
+				return fmt.Errorf("worker %q: %w", w.Name, err)
 			}
 		}
 		if err := waitPort(ctx, w.Addr, 20*time.Second); err != nil {
 			if ctx.Err() != nil {
-				return nil, Plan{}, err
+				return err
 			}
 			if w.Local {
-				return nil, Plan{}, fmt.Errorf("worker %q did not come up; see %s", w.Name, filepath.Join(stateDir(), "worker-"+w.Name+".log"))
+				return fmt.Errorf("worker %q did not come up; see %s", w.Name, filepath.Join(stateDir(), "worker-"+w.Name+".log"))
 			}
-			return nil, Plan{}, fmt.Errorf("worker %q at %s is not reachable. Start it on that machine with `llmpool worker`", w.Name, w.Addr)
+			return fmt.Errorf("worker %q at %s is not reachable. Start it on that machine with `llmpool worker`", w.Name, w.Addr)
 		}
 		if w.Secret == "" {
 			continue
@@ -454,17 +463,17 @@ func bringUp(ctx context.Context, cfg *Config, st *State) ([]Device, Plan, error
 		key, _ := parseSecret(w.Secret)
 		c, err := dialSecure(w.Addr, key)
 		if err != nil {
-			return nil, Plan{}, fmt.Errorf("worker %q at %s: %w", w.Name, w.Addr, err)
+			return fmt.Errorf("worker %q at %s: %w", w.Name, w.Addr, err)
 		}
 		c.Close()
 		// llama.cpp cannot encrypt, so it talks to a local process that does.
 		self, err := os.Executable()
 		if err != nil {
-			return nil, Plan{}, fmt.Errorf("worker %q: %w", w.Name, err)
+			return fmt.Errorf("worker %q: %w", w.Name, err)
 		}
 		port, err := freePort()
 		if err != nil {
-			return nil, Plan{}, fmt.Errorf("worker %q: %w", w.Name, err)
+			return fmt.Errorf("worker %q: %w", w.Name, err)
 		}
 		via := net.JoinHostPort("127.0.0.1", port)
 		if cfg.Supervise {
@@ -475,20 +484,20 @@ func bringUp(ctx context.Context, cfg *Config, st *State) ([]Device, Plan, error
 		}
 		env, args := tunnelArgs(w, via)
 		if ctx.Err() != nil {
-			return nil, Plan{}, ctx.Err()
+			return ctx.Err()
 		}
 		if err := st.spawn("tunnel-"+w.Name, env, self, args...); err != nil {
-			return nil, Plan{}, fmt.Errorf("worker %q: %w", w.Name, err)
+			return fmt.Errorf("worker %q: %w", w.Name, err)
 		}
 		if err := waitPort(ctx, via, 20*time.Second); err != nil {
 			if ctx.Err() != nil {
-				return nil, Plan{}, err
+				return err
 			}
-			return nil, Plan{}, fmt.Errorf("the encrypted link to worker %q did not start; see %s", w.Name, filepath.Join(stateDir(), "tunnel-"+w.Name+".log"))
+			return fmt.Errorf("the encrypted link to worker %q did not start; see %s", w.Name, filepath.Join(stateDir(), "tunnel-"+w.Name+".log"))
 		}
 		cfg.Workers[i].via = via
 	}
-	return planPool(ctx, cfg)
+	return nil
 }
 
 // planPool asks every device how much memory it has and works out the split.

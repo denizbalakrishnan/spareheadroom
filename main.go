@@ -36,6 +36,8 @@ On each helper machine (a worker):
                                            starts, before anyone logs in, and print the commands to install and remove it
 
 On the machine you use (the host):
+  llmpool model  [-dir FOLDER] [NAME]      list the model files llmpool can download, with their sizes and licences;
+                                           with NAME, download that one, continue it if it was cut off, and check it
   llmpool init   [-config llmpool.json] [-yes] MODEL.gguf
                                            write a settings file for this model, asking which workers found on the network to add;
                                            -yes adds them all without asking, trusting every machine that answers
@@ -93,6 +95,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 				answers = bufio.NewReader(os.Stdin)
 			}
 			return cmdInit(*path, fs.Arg(0), lanWorkers, *yes, answers)
+		}
+	case "model":
+		dir := fs.String("dir", ".", "folder to download the model file into")
+		path := fs.String("config", "llmpool.json", "settings file of the pool to compare the files with, if it exists")
+		do = func() error {
+			if fs.NArg() > 1 {
+				return errors.New("usage: llmpool model [-dir FOLDER] [NAME]; options go before NAME")
+			}
+			return cmdModel(fs.Arg(0), *dir, *path, stdout)
 		}
 	case "find":
 		do = cmdFind
@@ -224,7 +235,7 @@ func workerFlags(fs *flag.FlagSet) func() error {
 // strayArgs refuses words after a command that takes none, before anything
 // runs: `llmpool start my.json` would otherwise quietly use llmpool.json.
 func strayArgs(cmd string, fs *flag.FlagSet) error {
-	if cmd == "init" || fs.NArg() == 0 {
+	if cmd == "init" || cmd == "model" || fs.NArg() == 0 {
 		return nil
 	}
 	err := fmt.Errorf("unexpected argument %q", fs.Arg(0))

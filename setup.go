@@ -4,10 +4,12 @@ import (
 	"archive/tar"
 	"archive/zip"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"net/http"
 	"os"
@@ -15,7 +17,9 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
+	"time"
 )
 
 // Every machine in a pool must run the same llama.cpp build: a host and a
@@ -178,7 +182,7 @@ func installLlama(baseURL string, assets []asset, dir, label string, force bool)
 
 	for _, a := range assets {
 		archive := filepath.Join(stage, a.name)
-		if err := download(baseURL+"/"+a.name, archive, a.sha256); err != nil {
+		if err := download(context.Background(), os.Stdout, baseURL+"/"+a.name, archive, a.sha256, -1); err != nil {
 			return false, err
 		}
 		if err := extract(archive, stage); err != nil {
@@ -207,42 +211,177 @@ func installLlama(baseURL string, assets []asset, dir, label string, force bool)
 	return true, nil
 }
 
-func download(url, path, wantSHA string) error {
-	resp, err := http.Get(url)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("%s: %s", url, resp.Status)
-	}
-	f, err := os.Create(path)
+var (
+	// retryWait is the pause after a lost connection, and busyWait the pause
+	// after a 429 that names none. Tests shorten them.
+	retryWait = 5 * time.Second
+	busyWait  = time.Minute
+)
+
+// download fetches url into path, through path+".part", and checks it against
+// wantSHA. A .part left by an earlier try is continued with an HTTP range
+// request, so a cut connection or Ctrl+C loses nothing; size, when known (-1
+// when not), tells a finished .part from one to continue. A file that does not
+// match is deleted: keeping a damaged copy of many GB on a small disk helps no one.
+func download(ctx context.Context, out io.Writer, url, path, wantSHA string, size int64) error {
+	name := filepath.Base(path)
+	part := path + ".part"
+	f, err := os.OpenFile(part, os.O_RDWR|os.O_CREATE, 0o644)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-
-	name := filepath.Base(path)
-	fmt.Printf("Downloading %s (%d MB)\n", name, resp.ContentLength>>20)
 	sum := sha256.New()
-	if _, err := io.Copy(io.MultiWriter(f, sum, &progress{total: resp.ContentLength}), resp.Body); err != nil {
-		return fmt.Errorf("%s: %w", name, err)
+	have, err := io.Copy(sum, f)
+	if err != nil {
+		return err
+	}
+	restart := func() error {
+		have = 0
+		sum.Reset()
+		if err := f.Truncate(0); err != nil {
+			return err
+		}
+		_, err := f.Seek(0, io.SeekStart)
+		return err
+	}
+	if size >= 0 && have > size {
+		if err := restart(); err != nil {
+			return err
+		}
+	}
+	kept := func(err error) error {
+		if have == 0 {
+			f.Close()
+			os.Remove(part)
+			return err
+		}
+		return fmt.Errorf("%w. The %d MB downloaded so far are kept in %s, and the same command continues from there", err, have>>20, part)
+	}
+
+	for tries := 0; size < 0 || have < size; {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+		if err != nil {
+			return err
+		}
+		if have > 0 {
+			req.Header.Set("Range", fmt.Sprintf("bytes=%d-", have))
+		}
+		before := have
+		resp, err := http.DefaultClient.Do(req)
+		wait := retryWait
+		if err == nil {
+			switch resp.StatusCode {
+			case http.StatusOK, http.StatusPartialContent:
+				err = receive(out, resp, f, sum, &have, restart)
+			case http.StatusTooManyRequests:
+				wait = retryAfter(resp.Header.Get("Retry-After"))
+				err = fmt.Errorf("%s: %s", url, resp.Status)
+				fmt.Fprintf(out, "The server answered %s and asks for a pause; waiting %s before asking again.\n", resp.Status, wait)
+			case http.StatusRequestedRangeNotSatisfiable:
+				// The .part cannot be the start of this file.
+				if err = restart(); err == nil {
+					err = fmt.Errorf("%s: %s", url, resp.Status)
+				}
+			default:
+				resp.Body.Close()
+				return kept(fmt.Errorf("%s: %s", url, resp.Status))
+			}
+			resp.Body.Close()
+		}
+		if err == nil {
+			break
+		}
+		if ctx.Err() != nil {
+			return kept(errors.New("interrupted"))
+		}
+		if have > before {
+			tries = 0
+		}
+		if tries++; tries == 10 {
+			return kept(fmt.Errorf("%s: %w; tried 10 times", name, err))
+		}
+		select {
+		case <-ctx.Done():
+			return kept(errors.New("interrupted"))
+		case <-time.After(wait):
+		}
 	}
 	if got := hex.EncodeToString(sum.Sum(nil)); got != wantSHA {
-		return fmt.Errorf("%s does not match its published checksum; the download is damaged or was altered", name)
+		f.Close()
+		os.Remove(part)
+		return fmt.Errorf("%s does not match its published checksum, so it was deleted; the download was damaged or the file was altered", name)
 	}
-	return f.Close()
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(part, path)
+}
+
+// receive writes one response's body to f after the have bytes already there.
+// A server that sends the whole file instead starts the file over.
+func receive(out io.Writer, resp *http.Response, f *os.File, sum hash.Hash, have *int64, restart func() error) error {
+	name := strings.TrimSuffix(filepath.Base(f.Name()), ".part")
+	if *have > 0 && resp.StatusCode == http.StatusOK {
+		fmt.Fprintf(out, "The server cannot continue %s part-way, so it is downloaded again from the start.\n", name)
+		if err := restart(); err != nil {
+			return err
+		}
+	}
+	if resp.StatusCode == http.StatusPartialContent {
+		var from int64 = -1
+		fmt.Sscanf(resp.Header.Get("Content-Range"), "bytes %d-", &from)
+		if from != *have {
+			if err := restart(); err != nil {
+				return err
+			}
+			return fmt.Errorf("%s: the server sent another part than the one asked for", name)
+		}
+	}
+	total := int64(-1)
+	if resp.ContentLength >= 0 {
+		total = *have + resp.ContentLength
+	}
+	if *have > 0 {
+		fmt.Fprintf(out, "Continuing %s from %d MB of %d MB\n", name, *have>>20, total>>20)
+	} else {
+		fmt.Fprintf(out, "Downloading %s (%d MB)\n", name, total>>20)
+	}
+	p := &progress{out: out, total: total, done: *have}
+	if total > 0 {
+		p.shown = *have * 10 / total
+	}
+	n, err := io.Copy(io.MultiWriter(f, sum, p), resp.Body)
+	*have += n
+	if err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	return nil
+}
+
+// retryAfter reads a Retry-After header, in seconds or as a date.
+func retryAfter(v string) time.Duration {
+	if s, err := strconv.Atoi(strings.TrimSpace(v)); err == nil && s >= 0 {
+		return time.Duration(s) * time.Second
+	}
+	if t, err := http.ParseTime(v); err == nil {
+		return max(time.Until(t).Round(time.Second), 0)
+	}
+	return busyWait
 }
 
 // progress prints a line at each tenth of a download.
-type progress struct{ total, done, shown int64 }
+type progress struct {
+	out                io.Writer
+	total, done, shown int64
+}
 
 func (p *progress) Write(b []byte) (int, error) {
 	p.done += int64(len(b))
 	if p.total > 0 {
 		if tenth := p.done * 10 / p.total; tenth > p.shown {
 			p.shown = tenth
-			fmt.Printf("  %d%%\n", tenth*10)
+			fmt.Fprintf(p.out, "  %d%%\n", tenth*10)
 		}
 	}
 	return len(b), nil

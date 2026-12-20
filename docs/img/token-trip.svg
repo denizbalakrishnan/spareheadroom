@@ -93,9 +93,9 @@
 <circle class="ah" cx="22" cy="508" r="3"/>
 <text class="t" x="32" y="512" font-size="12.5">A faster 5 GHz link sped up reading the prompt but not generating: there the Mac's memory was the limit.</text>
 <circle class="ah" cx="22" cy="530" r="3"/>
-<text class="t" x="32" y="534" font-size="12.5">The model itself crosses only at load: 25 minutes for the Mac's 10 GB share over slow Wi-Fi; under a minute later with -cache.</text>
+<text class="t" x="32" y="534" font-size="12.5">The model itself crosses only at load: 25 min 25 s for the Mac's 10 GB share over 2.4 GHz Wi-Fi; under a minute later with -cache.</text>
 <circle class="ah" cx="22" cy="552" r="3"/>
 <text class="t" x="32" y="556" font-size="12.5">A model that reads little per token can lose: a mixture-of-experts model made 10.54 tokens/s pooled, 16.68 on the PC alone.</text>
-<text class="s" x="16" y="586" font-size="12">Measured on one Windows PC and one MacBook. The two lanes above: 2026-11-21, seeded test, Q4_0 file. Link figures: 2026-11-19.</text>
+<text class="s" x="16" y="586" font-size="12">Measured on one Windows PC and one MacBook. The two lanes above: 2026-11-20 and 21, seeded test, Q4_0 file. Link figures: 2026-11-19.</text>
 <text class="s" x="16" y="604" font-size="12">Mixture-of-experts figures: 2026-11-30. All from BASELINES.md and README.md.</text>
 </svg>

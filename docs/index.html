@@ -435,7 +435,7 @@ WITH DRAFTING
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>untested on any system. I don't know whether a worker started this way can use the graphics card.</p></div></div>
 
 <div class="r"><dl class="m"><dt>sphr find <span class="where">&nbsp; host</span></dt><dd>Lists the workers on your network, as lines ready for <code>sphr.json</code>.
-<dl class="k"><dt>network</dt><dd>One broadcast question on UDP port 50051, then 2 seconds waiting for answers.</dd>
+<dl class="k"><dt>network</dt><dd>Two broadcast questions on UDP port 50051, the second a third of the way into the 2 seconds it waits for answers.</dd>
 <dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
 <dt>writes</dt><dd>nothing; prints one settings line per worker, with the address its answer came from (an answer naming another address is described, not given a line), then a caution that any machine on the network can answer, under any name</dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>sees only the same local network, and firewalls can hide machines.</p><p class="n"><span aria-hidden="true"># </span>a worker with a secret says it needs one, but never sends it.</p><p class="n"><span aria-hidden="true"># </span>a worker on another llama.cpp build is named with both builds. sphr setup -force on that machine replaces it.</p><p class="n"><span aria-hidden="true"># </span>add a line only if its address is one of your machines.</p></div></div>
@@ -640,7 +640,7 @@ WITH DRAFTING
 <h2 id="h-examples">EXAMPLES</h2>
 <div class="sb">
 
-<p>A first run on a Windows PC and a Mac. This is the way round I've tested: the Windows PC with an NVIDIA card is the host, and an Apple Silicon Mac is the worker. I haven't tested a Mac as the host yet. Make the host the machine with the graphics card and the most RAM: it holds the model file, and layers that fit on no graphics device run from its RAM. <span class="acc">PS&gt;</span> is PowerShell on the PC; <span class="acc">%</span> is Terminal on the Mac.</p>
+<p>A first run on a Windows PC and a Mac. This is the way round I've tested: the Windows PC with an NVIDIA card is the host, and an Apple Silicon Mac is the worker. I haven't tested a Mac as the host with other machines as workers yet. Make the host the machine with the graphics card and the most RAM: it holds the model file, and layers that fit on no graphics device run from its RAM. <span class="acc">PS&gt;</span> is PowerShell on the PC; <span class="acc">%</span> is Terminal on the Mac.</p>
 
 <h3>1. Put spareheadroom on both machines</h3>
 <p>On the PC, in PowerShell (not as administrator):</p>

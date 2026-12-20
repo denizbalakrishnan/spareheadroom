@@ -2,7 +2,7 @@
 
 This page is for a person installing spareheadroom, and for an AI assistant doing it on that person's behalf. The last section is addressed to assistants.
 
-Two words first. The **host** is the computer you sit at and type into; it holds the model file, runs the model and serves the chat page. Make it the computer with the graphics card and the most RAM: in the tested pair, a Windows PC with an NVIDIA card (a Mac as the host is not tested yet). A **worker** is a computer that lends its memory to the host. Every computer in the pool needs spareheadroom, installed the same way.
+Two words first. The **host** is the computer you sit at and type into; it holds the model file, runs the model and serves the chat page. Make it the computer with the graphics card and the most RAM: in the tested pair, a Windows PC with an NVIDIA card (a Mac as the host with other machines as workers is not tested yet). A **worker** is a computer that lends its memory to the host. Every computer in the pool needs spareheadroom, installed the same way.
 
 A **terminal** is the window where you type commands: **PowerShell** on Windows (search the Start menu for "PowerShell"), **Terminal** on a Mac (in Applications, Utilities), and the terminal of your choice on Linux.
 
@@ -11,7 +11,7 @@ A **terminal** is the window where you type commands: **PowerShell** on Windows 
 | Computer | Release file | Status |
 |---|---|---|
 | Windows, 64-bit, Intel or AMD processor | `sphr-windows-amd64.exe` | Tested as host; as a worker, only for a host on the same PC |
-| Mac with Apple Silicon (M1 or later) | `sphr-macos-arm64` | Tested as a worker and on its own; as the host, not yet |
+| Mac with Apple Silicon (M1 or later) | `sphr-macos-arm64` | Tested as a worker and on its own; as the host of a pool, not yet |
 | Linux, 64-bit Intel or AMD processor | `sphr-linux-amd64` | Built, not tested yet |
 
 Intel Macs, Windows on ARM, 32-bit systems and Linux on ARM have no release file. On those, [build from source](README.md#build-from-source).
@@ -165,7 +165,7 @@ You are helping a person install and start spareheadroom. Follow these steps in 
 
    If Windows or macOS asks whether to allow the program on the network, that question is for the person to answer: tell them to allow it on a private network only. The worker takes the host's connection on TCP port 50052 by default, the port in `-listen`, and answers the host's search on UDP port 50051.
 6. **Get a model.** The host needs a model as a `.gguf` file. `sphr model` lists seven that spareheadroom can download, with their sizes and licences and whether they were run on the two test machines; `sphr model NAME` downloads one into the current folder, checks it against its SHA-256, continues a download that was cut off, and needs the file's size plus 1 GB free on the disk. One download with it has run to its end on the test machines, of the 1.06 GB file (2026-12-20). Any other `.gguf` file, such as one from [Hugging Face](https://huggingface.co/models?library=gguf), works too. Which model to use is the person's choice; tell them its file size and licence before they download it. For size, the README reports what was measured, and nothing more is known:
-   - The tested pool was a Windows PC with 16 GB of RAM and a 4 GB NVIDIA card plus a MacBook with 16 GB: a 16.1 GB file (Qwen3.8-27B Q4_0) that neither could hold alone ran at 5.35 to 7.49 tokens per second pooled over the PC's 5 GHz Wi-Fi hotspot, from 2026-11-21 to 2026-12-01; 7.25 and 7.49 with the current settings.
+   - The tested pool was a Windows PC with 16 GB of RAM and a 4 GB NVIDIA card plus a MacBook with 16 GB: a 16.1 GB file (Qwen3.8-27B Q4_0) that neither could hold alone ran at 5.35 to 7.49 tokens per second pooled over the PC's 5 GHz Wi-Fi hotspot, from 2026-11-21 to 2026-12-01; 6.15 to 7.49 with the current settings.
    - A model that fits on one device is never spread across the network. Layers that fit on no graphics device run from the host's RAM, which is the slow part; a smaller file moves them onto faster devices.
    - On a Mac, spareheadroom leaves about 2 GB of memory free for the Mac itself.
    - So the file should be smaller than the memory of the whole pool: the graphics memory of every machine plus the host's free RAM. On the tested pair, a 13.1 GB file of the same model (Qwen3.8-27B UD-Q3_K_XL) also ran from 2026-11-21, and faster than the 16.1 GB one. Suggest only what fits that rule, and say which files were tested.

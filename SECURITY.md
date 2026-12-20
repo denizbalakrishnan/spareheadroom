@@ -62,7 +62,7 @@ What the key leaves open:
 - **The traffic.** The API is plain HTTP, so anyone who can see the traffic can read the key and every prompt and answer.
 - **Turning it off.** `"api_key": false` in `sphr.json` serves the pool with no key to anyone who can reach it. A key of your own in `server_args` (`--api-key` or `--api-key-file`) replaces spareheadroom's, and `sphr bench` then sends no key.
 - **No rotation command.** To get a new key, stop the pool, delete the `api-key` file, and start it again; every client then needs the new key.
-- **Not yet run where other machines can reach it.** It was run on one PC, reachable from that PC only (2026-12-16).
+- **Not yet run where other machines can reach it.** It was run on one PC (2026-12-16) and on the two test machines (2026-12-20), both times reachable from the host only.
 
 ### Downloads
 

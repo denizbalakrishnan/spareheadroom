@@ -16,18 +16,12 @@ jobs:
       - uses: actions/checkout@v7
       # The notes are written by hand in CHANGELOG.md; --generate-notes gives
       # empty notes without pull requests. Checked first, so a missing section
-      # stops the release before anything is built.
+      # stops the release before anything is built. The notes and build steps
+      # are in release-build.sh, which ci.yml's release dry run runs too.
       - name: Release notes
         run: |
           notes="$RUNNER_TEMP/notes.md"
-          awk -v v="$GITHUB_REF_NAME" '
-            /^## / { if (found) exit; split($0, w, " "); if (w[2] == v) { found = 1; next } }
-            found { print }
-          ' CHANGELOG.md > "$notes"
-          if ! grep -q '[^[:space:]]' "$notes"; then
-            echo "::error::CHANGELOG.md has no section for $GITHUB_REF_NAME"
-            exit 1
-          fi
+          bash .github/release-build.sh notes "$GITHUB_REF_NAME" "$notes"
           if grep -q "^## $GITHUB_REF_NAME .*unreleased" CHANGELOG.md; then
             echo "::warning::the CHANGELOG.md heading for $GITHUB_REF_NAME still says unreleased"
           fi
@@ -38,22 +32,7 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
       - name: Build
-        env:
-          CGO_ENABLED: "0"
-        run: |
-          mkdir dist
-          build() {
-            GOOS=$1 GOARCH=$2 go build -trimpath \
-              -ldflags "-s -w -X main.version=$GITHUB_REF_NAME" -o "dist/$3" .
-          }
-          build windows amd64 sphr-windows-amd64.exe
-          build darwin arm64 sphr-macos-arm64
-          build linux amd64 sphr-linux-amd64
-          # The installers ride with the binaries, so .../latest/download/install.sh
-          # always installs files from the same release. The licences go with
-          # the binaries they cover.
-          cp install.sh install.ps1 LICENSE THIRD_PARTY_NOTICES dist/
-          cd dist && sha256sum sphr-* install.sh install.ps1 LICENSE THIRD_PARTY_NOTICES > SHA256SUMS
+        run: bash .github/release-build.sh build "$GITHUB_REF_NAME" dist
       # Attestations are available to public repositories on every plan, but
       # to private ones only on GitHub Enterprise Cloud.
       - name: Attest the binaries

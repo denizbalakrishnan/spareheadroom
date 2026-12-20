@@ -43,6 +43,47 @@ jobs:
           go-version-file: go.mod
       - run: go test -race ./...
 
+  # Runs release.yml's notes and build steps, from the same script, for the
+  # version at the top of CHANGELOG.md, and checks what they make. Nothing is
+  # published.
+  release-dry-run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build the release files
+        run: |
+          version="$(awk '/^## / { print $2; exit }' CHANGELOG.md)"
+          echo "version at the top of CHANGELOG.md: $version"
+          bash .github/release-build.sh notes "$version" "$RUNNER_TEMP/notes.md"
+          bash .github/release-build.sh build "$version" dist
+      - name: Check the release files
+        run: |
+          set -eu
+          version="$(awk '/^## / { print $2; exit }' CHANGELOG.md)"
+          test -s "$RUNNER_TEMP/notes.md"
+          cd dist
+          expected="LICENSE SHA256SUMS THIRD_PARTY_NOTICES install.ps1 install.sh sphr-linux-amd64 sphr-macos-arm64 sphr-windows-amd64.exe"
+          for f in $expected; do
+            test -s "$f" || { echo "::error::dist/$f is missing or empty"; exit 1; }
+          done
+          got="$(LC_ALL=C ls | tr '\n' ' ' | sed 's/ $//')"
+          if [ "$got" != "$expected" ]; then
+            echo "::error::dist holds $got, expected $expected"
+            exit 1
+          fi
+          sha256sum -c SHA256SUMS
+          test "$(wc -l < SHA256SUMS)" = 7
+          out="$(./sphr-linux-amd64 version)"
+          echo "$out"
+          case "$out" in
+          # The version given to the build shows, so its -X flag took effect.
+          "sphr $version "*) ;;
+          *) echo "::error::sphr-linux-amd64 version printed: $out"; exit 1 ;;
+          esac
+
   # Runs the installers against binaries built here, served from a local
   # folder, and checks that a tampered file is refused.
   install:

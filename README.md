@@ -14,7 +14,7 @@
 
 spareheadroom lets ordinary computers, such as a Windows PC and a Mac, share the work of one AI language model that none of them has the memory to run alone, using [llama.cpp](https://github.com/ggml-org/llama.cpp) to run it.
 
-**Alone, two 16 GB computers ran Qwen3.8-27B at 0.13 and 0.07 tokens per second. Pooled with spareheadroom, they ran it at 5.35 to 7.49.** A token is a piece of a word. Alone, each machine ran out of memory and kept reading the model back from disk (2026-11-19, the 16.8 GB file). Pooled over the PC's 5 GHz Wi-Fi hotspot, a 16.1 GB file of the same model made 7.25 with the current settings and 5.40 with the earlier ones, back to back on 2026-11-30, and 7.49 on 2026-12-01 with the current settings and the split held at what `sphr plan` gave; the earlier settings made 5.35 to 6.19 in seven benchmark sets from 2026-11-21 to 2026-11-30. That is one pair of machines on one link, and "alone" means a machine without the memory for this model.
+**Alone, two 16 GB computers ran Qwen3.8-27B at 0.13 and 0.07 tokens per second. Pooled with spareheadroom, they ran it at 5.35 to 7.49 from 2026-11-21 to 2026-12-01.** A token is a piece of a word. Alone, each machine ran out of memory and kept reading the model back from disk (2026-11-19, the 16.8 GB file). Pooled over the PC's 5 GHz Wi-Fi hotspot, a 16.1 GB file of the same model made 7.25 with the current settings and 5.40 with the earlier ones, back to back on 2026-11-30, and 7.49 on 2026-12-01 with the current settings and the split held at what `sphr plan` gave; the earlier settings made 5.35 to 6.19 in seven benchmark sets from 2026-11-21 to 2026-11-30. That is one pair of machines on one link, and "alone" means a machine without the memory for this model.
 
 ![Bar charts of tokens per second: each machine alone against the pool, and the pool before and after the drafting settings of 2026-11-30](docs/img/results.svg)
 
@@ -233,9 +233,9 @@ One setting is left to you because it depends on how the pool is used. llama-ser
 |---|---|---|
 | Windows PC alone (Ryzen 5 5600X, 16 GB RAM, GTX 1650 4 GB) | 0.13 tokens per second | 51 s |
 | MacBook Pro alone (M5, 16 GB) | 0.07 tokens per second | 44 s |
-| **Both, pooled with spareheadroom over Wi-Fi** | **5.35 to 7.25 tokens per second** | **5.3 to 6.0 s** |
+| **Both, pooled with spareheadroom over Wi-Fi, to 2026-11-30** | **5.35 to 7.25 tokens per second** | **5.3 to 6.0 s** |
 
-The single-machine rows are from 2026-11-19, with the 16.8 GB Q4_K_M file of Qwen3.8-27B. The pooled row covers eight benchmark sets from 2026-11-21 to 2026-11-30, each the median of five runs, with the 16.1 GB Q4_0 file; the first-word wait was recorded for six. One pair of machines, short tests, other programs open on both. Every figure, the method and the things that went wrong are in [BASELINES.md](BASELINES.md).
+The single-machine rows are from 2026-11-19, with the 16.8 GB Q4_K_M file of Qwen3.8-27B. The pooled row covers eight benchmark sets from 2026-11-21 to 2026-11-30, each the median of five runs, with the 16.1 GB Q4_0 file; the first-word wait was recorded for six. One more set on 2026-12-01, with the split held at what `sphr plan` gave, made 7.49. One pair of machines, short tests, other programs open on both. Every figure, the method and the things that went wrong are in [BASELINES.md](BASELINES.md).
 
 On 2026-12-12 (the Q4_0 file; 3 loads with spareheadroom, 3 by hand and 2 of stock llama.cpp, one session, one pair), spareheadroom's defaults tied with the same llama.cpp arguments typed by hand while generating, and took 10 to 18 s longer to start. Against stock llama.cpp RPC at the same layer split, spareheadroom's settings were 1.63 to 1.85 times faster on the `sphr bench` prompt, 2.4 to 2.7 times on code and 12 to 33% on prose; stock read a 1,030-token prompt 38% faster by medians.
 

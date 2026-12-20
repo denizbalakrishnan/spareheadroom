@@ -241,7 +241,7 @@ On 2026-12-12 (the Q4_0 file; 3 loads with spareheadroom, 3 by hand and 2 of sto
 
 ## Status
 
-Early. The runs listed here and in [BASELINES.md](BASELINES.md) were made before the rename, when the program was called llmpool. The rename changed names and nothing else; under the new names only the unit tests and CI have run.
+Early. The runs listed here and in [BASELINES.md](BASELINES.md) were made before the rename, when the program was called llmpool. The rename also changed the questions the machines send each other to find one another and the label each side uses to prove it knows a worker's secret, so a machine running sphr and one running llmpool do not find each other, and an encrypted link between them fails as a wrong secret would: every machine in a pool must run sphr. Under the new names only the unit tests and CI have run.
 
 As of 2026-12-19:
 

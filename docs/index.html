@@ -718,7 +718,7 @@ Wrote sphr.json for model.gguf.</pre>
 <h2 id="h-results">MEASUREMENTS</h2>
 <div class="sb">
 
-<p>Tokens per second; higher is better. The machines are my Windows PC (Ryzen 5 5600X, 16 GB RAM, GTX 1650 4 GB) and my MacBook Pro (M5, 16 GB). Every number here is copied from BASELINES.md, with its date. These runs were made before the rename, when the program was called llmpool. The rename changed names and nothing else; under the new names only the unit tests and CI have run.</p>
+<p>Tokens per second; higher is better. The machines are my Windows PC (Ryzen 5 5600X, 16 GB RAM, GTX 1650 4 GB) and my MacBook Pro (M5, 16 GB). Every number here is copied from BASELINES.md, with its date. These runs were made before the rename, when the program was called llmpool. The rename also changed the questions the machines send each other to find one another and the label each side uses to prove it knows a worker's secret, so a machine running sphr and one running llmpool don't find each other, and an encrypted link between them fails as a wrong secret would: every machine in a pool must run sphr. Under the new names only the unit tests and CI have run.</p>
 
 <figure class="fig">
 <pre class="w" role="img" aria-label="The split behind the pooled rows, one character per layer: layers 1 to 7 on the host's graphics card, 8 to 53 on the Mac, 54 to 66 on the host's processor. 7, 46 and 13 layers.">1      8                                             54         66

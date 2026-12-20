@@ -4,7 +4,7 @@ Each release's notes are the section below with its version. The release workflo
 
 ## v0.1.1 (unreleased)
 
-The project is renamed from llmpool to spareheadroom: the program is `sphr`, the settings file `sphr.json` and the folder `spareheadroom`. Nothing is carried over from the old names: a machine that ran llmpool is set up afresh.
+The project is renamed from llmpool to spareheadroom: the program is `sphr`, the settings file `sphr.json` and the folder `spareheadroom`. Nothing is carried over from the old names: a machine that ran llmpool is set up afresh. The questions the machines send each other to find one another, and the label of the encrypted link's proofs, changed too, so an sphr machine and an llmpool machine do not find each other and cannot make an encrypted link: every machine in a pool must run sphr.
 
 ### Installing
 

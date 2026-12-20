@@ -203,6 +203,7 @@ td.num,th.num{text-align:right;padding-right:0;font-variant-numeric:tabular-nums
 <p><b>llmpool worker</b> [<b>-listen</b> ADDRESS:PORT] [<b>-cache</b>] [<b>-secret</b> [<b>-show-secret</b>] | <b>-new-secret</b>] [<b>-allow</b> ADDRESS] [<b>-devices</b> A,B] [<b>-threads</b> N] [<b>-close</b> NAMES]</p>
 <p><b>llmpool dedicate</b> [worker options]</p>
 <p><b>llmpool find</b></p>
+<p><b>llmpool model</b> [<b>-dir</b> FOLDER] [<b>-config</b> FILE] [NAME]</p>
 <p><b>llmpool init</b> [<b>-config</b> FILE] [<b>-yes</b>] MODEL.gguf</p>
 <p><b>llmpool plan</b> [<b>-config</b> FILE]</p>
 <p><b>llmpool start</b> [<b>-config</b> FILE]</p>
@@ -439,6 +440,13 @@ WITH DRAFTING
 <dt>writes</dt><dd>nothing; prints one settings line per worker, with the address its answer came from (an answer naming another address is described, not given a line), then a caution that any machine on the network can answer, under any name</dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>sees only the same local network, and firewalls can hide machines.</p><p class="n"><span aria-hidden="true"># </span>a worker with a secret says it needs one, but never sends it.</p><p class="n"><span aria-hidden="true"># </span>a worker on another llama.cpp build is named with both builds. llmpool setup -force on that machine replaces it.</p><p class="n"><span aria-hidden="true"># </span>add a line only if its address is one of your machines.</p></div></div>
 
+<div class="r"><dl class="m"><dt>llmpool model [NAME] <span class="where">&nbsp; host</span></dt><dd>Without NAME, lists the seven model files llmpool can download: for each, its size, its licence, and whether I ran it on my two machines. With NAME, downloads that file into the current folder, after showing its size, licence and address.
+<dl class="k"><dt>network</dt><dd>Without NAME, nothing, unless <code>llmpool.json</code> is in the folder: then it asks the pool's devices for their free memory, as <code>plan</code> does, and marks each file as larger or smaller than that. With NAME, one download from Hugging Face, at the address fixed in llmpool. When the site answers 429 (too many requests), it waits as long as the site asks and says so.</dd>
+<dt>starts</dt><dd>nothing, except the workers and links <code>plan</code> starts when it compares, and only while it compares</dd><dt>listens</dt><dd>nothing</dd>
+<dt>writes</dt><dd>the model file, with <code>.part</code> after its name until it is complete and matches its SHA-256. A cut connection or Ctrl+C keeps the <code>.part</code>, and the same command continues from there. A file that does not match is deleted.</dd>
+<dt>options</dt><dd><a href="#o-dir">-dir</a>, <a href="#o-config">-config</a></dd></dl></dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>refuses to start when the disk has less free than the file plus 1 GB. On systems other than Windows, macOS and Linux it cannot tell, and says so.</p><p class="n"><span aria-hidden="true"># </span>tested against a local test server only. No real model has been downloaded with it.</p></div></div>
+
 <div class="r"><dl class="m"><dt>llmpool init MODEL.gguf <span class="where">&nbsp; host</span></dt><dd>Writes a starting <code>llmpool.json</code> for the model. Lists each machine that answered on the network, with its name, address and devices, then asks about each worker without a secret: <code>Add NAME at ADDRESS (DEVICES)? [y/N]</code>. Anything but y or yes is no. With no terminal to ask on, it adds none.
 <dl class="k"><dt>network</dt><dd>The same search as <code>find</code>.</dd>
 <dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
@@ -524,7 +532,10 @@ WITH DRAFTING
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>a program that doesn't close is left running.</p></div></div>
 
 <h3>init, plan, start</h3>
-<div class="r"><dl class="m"><dt id="o-config">-config FILE</dt><dd>Uses another settings file instead of <code>llmpool.json</code>: <code>init</code> writes it, <code>plan</code> and <code>start</code> read it. It is in the folder you run llmpool in, unless you give a path.</dd></dl>
+<div class="r"><dl class="m"><dt id="o-dir">-dir FOLDER</dt><dd><code>model</code> only. Downloads into FOLDER instead of the current folder, and makes it if it is missing.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>give the same folder again to continue a download that was cut off there.</p></div></div>
+
+<div class="r"><dl class="m"><dt id="o-config">-config FILE</dt><dd>Uses another settings file instead of <code>llmpool.json</code>: <code>init</code> writes it, <code>plan</code>, <code>start</code> and <code>model</code> read it. It is in the folder you run llmpool in, unless you give a path.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>handy for one file per model, or a copy with no workers to try the host alone.</p></div></div>
 <div class="r"><dl class="m"><dt id="o-yes">-yes</dt><dd><code>init</code> only. Adds every worker without a secret that answers on the network, without asking. This trusts every answer. A name that answered from more than one address is skipped: add the right one by hand.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>any machine can claim to be a worker, and would get part of the model and of every prompt.</p></div></div>
@@ -657,8 +668,13 @@ WITH DRAFTING
 
 <h3>4. Write the settings file on the PC</h3>
 <div class="r">
-<p>You need a model as a <code>.gguf</code> file, smaller than the memory of the whole pool: the graphics memory of both machines plus the PC's free RAM. My two 16 GB machines ran a 16.1 GB and a 13.1 GB file of Qwen3.8-27B from <span class="nb">2026-11-21</span>, the smaller one faster. In the folder where you want <code>llmpool.json</code>:</p>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>.gguf: the file format llama.cpp reads. See GLOSSARY.</p><p class="n"><span aria-hidden="true"># </span>the less of it falls to the PC's RAM, the faster it runs. Step 5 shows that before loading.</p></div>
+<p>You need a model as a <code>.gguf</code> file. <code>llmpool model</code> lists seven that llmpool can download, with their sizes and licences and whether I ran them on my two machines. In the folder where you want <code>llmpool.json</code>:</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>.gguf: the file format llama.cpp reads. See GLOSSARY.</p></div>
+</div>
+<div class="cmd"><pre><span class="pr">PS&gt; </span><code>llmpool model qwen3.8-27b-q4</code></pre><button type="button" class="copy" data-copy="llmpool model qwen3.8-27b-q4" aria-label="Copy the command: llmpool model qwen3.8-27b-q4">[copy]</button></div>
+<div class="r">
+<p>That downloads the 16.1 GB file the pooled speeds on this page are from, checks it against its SHA-256 and prints the <code>init</code> command to type next. If the download is cut off, the same command continues it. Pick a file smaller than the memory of the whole pool: the graphics memory of both machines plus the PC's free RAM. Any other <code>.gguf</code> file works too. Then write the settings for the file:</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>the less of it falls to the PC's RAM, the faster it runs. Step 5 shows that before loading.</p></div>
 </div>
 <div class="cmd"><pre><span class="pr">PS&gt; </span><code>llmpool init path/to/model.gguf</code></pre><button type="button" class="copy" data-copy="llmpool init path/to/model.gguf" aria-label="Copy the command: llmpool init path/to/model.gguf">[copy]</button></div>
 <p>It lists the machines that answered and writes the file:</p>

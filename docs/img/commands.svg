@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 746" width="960" height="746" role="img" aria-labelledby="title desc">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1108" width="960" height="1108" role="img" aria-labelledby="title desc">
 <title id="title">What each spareheadroom command does on your computer</title>
-<desc id="desc">A table. setup downloads llama.cpp b12774 and writes it to spareheadroom's folder; it starts nothing. worker starts llama.cpp's rpc-server, listens on the -listen TCP port such as 50052 and on UDP 50051 to be found, and can write worker-secret and a model cache. find and init search the network on UDP 50051; init writes sphr.json. plan reaches each worker and runs llama.cpp's fitter briefly. start sends each worker its share of the model, starts llama-server listening on 127.0.0.1:9931 and writes state.json and host.log. status and bench only ask the running server. stop ends what start started and deletes state.json, keeping logs, llama.cpp and sphr.json. A worker has no password unless started with -secret or -allow.</desc>
+<desc id="desc">A table. setup downloads llama.cpp b12774 and writes it to spareheadroom's folder; it starts nothing. worker starts llama.cpp's rpc-server, listens on the -listen TCP port such as 50052 and on UDP 50051 to be found, tells a host in -allow which programs hold its memory, and can write worker-secret and a model cache. dedicate writes a definition that would start the worker when the machine starts, and installs nothing. model downloads a model file from Hugging Face and checks its SHA-256; with sphr.json it asks the pool's devices for their free memory. find and init search the network on UDP 50051; init writes sphr.json. plan reaches each worker and runs llama.cpp's fitter briefly. start sends each worker its share of the model, starts llama-server listening on 127.0.0.1:9931, and writes state.json, a log per program and, when other machines can reach the pool, api-key. status and bench only ask the running server. doctor connects to each worker and listens on nothing. stop ends what start started and deletes state.json, keeping logs, llama.cpp and sphr.json. version and help touch nothing. A worker has no password unless started with -secret or -allow.</desc>
 
 <style>
   .bg{fill:#fcfcfb;stroke:rgba(11,11,11,.12)}
@@ -19,9 +19,9 @@
     .warn{fill:#f08a8a}
   }
 </style>
-<rect class="bg" x="0.5" y="0.5" width="959" height="745" rx="12"/>
+<rect class="bg" x="0.5" y="0.5" width="959" height="1107" rx="12"/>
 <text class="t" x="16" y="38" font-size="20" font-weight="700">What each command does on your computer</text>
-<text class="s" x="16" y="60" font-size="13">What crosses the network, which programs start, which ports open, which files are written: nine commands as in v0.1.0, renamed.</text>
+<text class="s" x="16" y="60" font-size="13">What crosses the network, which programs start, which ports open, which files are written: every command.</text>
 <text class="t" x="16" y="92" font-size="13" font-weight="700">Command</text>
 <text class="t" x="138" y="92" font-size="13" font-weight="700">Talks to the network</text>
 <text class="t" x="366" y="92" font-size="13" font-weight="700">Starts</text>
@@ -43,9 +43,10 @@
 <rect class="soft" x="12" y="206" width="936" height="26" rx="6"/>
 <text class="s" x="22" y="224" font-size="12.5" font-weight="600">On each helper machine</text>
 <text class="t m" x="16" y="254" font-size="14" font-weight="700">worker</text>
-<text class="t" x="138" y="254" font-size="12.5">waits for the host; answers</text>
-<text class="t" x="138" y="270" font-size="12.5">a search, and on a Mac says</text>
-<text class="t" x="138" y="286" font-size="12.5">how much memory is free</text>
+<text class="t" x="138" y="254" font-size="12.5">waits for the host; answers a</text>
+<text class="t" x="138" y="270" font-size="12.5">search; on a Mac says how much</text>
+<text class="t" x="138" y="286" font-size="12.5">memory is free; tells a host in</text>
+<text class="t" x="138" y="302" font-size="12.5">-allow which programs hold it</text>
 <text class="t" x="366" y="254" font-size="12.5">llama.cpp's rpc-server,</text>
 <text class="t" x="366" y="270" font-size="12.5">in this window; Ctrl+C</text>
 <text class="t" x="366" y="286" font-size="12.5">stops it</text>
@@ -55,70 +56,117 @@
 <text class="t" x="752" y="254" font-size="12.5">worker-secret, with -secret;</text>
 <text class="t" x="752" y="270" font-size="12.5">its share of the model,</text>
 <text class="t" x="752" y="286" font-size="12.5">with -cache (2)</text>
-<path class="grid" d="M16,296 L944,296"/>
-<rect class="soft" x="12" y="302" width="936" height="26" rx="6"/>
-<text class="s" x="22" y="320" font-size="12.5" font-weight="600">On the host, the machine you sit at</text>
-<text class="t m" x="16" y="350" font-size="14" font-weight="700">find</text>
-<text class="t" x="138" y="350" font-size="12.5">asks the network who runs</text>
-<text class="t" x="138" y="366" font-size="12.5">a worker (UDP 50051, 2 s)</text>
-<text class="s" x="366" y="350" font-size="12.5">nothing</text>
-<text class="s" x="566" y="350" font-size="12.5">nothing</text>
-<text class="t" x="752" y="350" font-size="12.5">nothing: prints a line</text>
-<text class="t" x="752" y="366" font-size="12.5">per worker</text>
-<path class="grid" d="M16,376 L944,376"/>
-<text class="t m" x="16" y="396" font-size="14" font-weight="700">init</text>
-<text class="t" x="138" y="396" font-size="12.5">the same search</text>
-<text class="s" x="366" y="396" font-size="12.5">nothing</text>
-<text class="s" x="566" y="396" font-size="12.5">nothing</text>
-<text class="t" x="752" y="396" font-size="12.5">sphr.json in the folder</text>
-<text class="t" x="752" y="412" font-size="12.5">you run it from</text>
-<path class="grid" d="M16,422 L944,422"/>
-<text class="t m" x="16" y="442" font-size="14" font-weight="700">plan</text>
-<text class="t" x="138" y="442" font-size="12.5">reaches each worker; asks</text>
-<text class="t" x="138" y="458" font-size="12.5">a Mac its real free memory</text>
-<text class="t" x="366" y="442" font-size="12.5">llama.cpp's fitter, briefly</text>
-<text class="s" x="566" y="442" font-size="12.5">nothing</text>
-<text class="t" x="752" y="442" font-size="12.5">nothing it keeps; prints</text>
-<text class="t" x="752" y="458" font-size="12.5">the split</text>
-<path class="grid" d="M16,468 L944,468"/>
-<text class="t m" x="16" y="488" font-size="14" font-weight="700">start</text>
-<text class="t" x="138" y="488" font-size="12.5">the same as plan, then sends</text>
-<text class="t" x="138" y="504" font-size="12.5">each worker its share of the</text>
-<text class="t" x="138" y="520" font-size="12.5">model (slow the first time)</text>
-<text class="t" x="366" y="488" font-size="12.5">llama-server in the</text>
-<text class="t" x="366" y="504" font-size="12.5">background, and a local</text>
-<text class="t" x="366" y="520" font-size="12.5">encrypted link per -secret worker</text>
-<text class="t" x="566" y="488" font-size="12.5">127.0.0.1:9931 by default:</text>
-<text class="t" x="566" y="504" font-size="12.5">this machine only</text>
-<text class="t" x="566" y="520" font-size="12.5">("listen" changes it)</text>
-<text class="t" x="752" y="488" font-size="12.5">state.json, host.log and a</text>
-<text class="t" x="752" y="504" font-size="12.5">log per link, in its</text>
-<text class="t" x="752" y="520" font-size="12.5">folder (1)</text>
-<path class="grid" d="M16,530 L944,530"/>
-<text class="t m" x="16" y="550" font-size="14" font-weight="700">status</text>
-<text class="t" x="138" y="550" font-size="12.5">asks the server if it is up</text>
-<text class="s" x="366" y="550" font-size="12.5">nothing</text>
-<text class="s" x="566" y="550" font-size="12.5">nothing</text>
-<text class="s" x="752" y="550" font-size="12.5">nothing</text>
-<path class="grid" d="M16,560 L944,560"/>
-<text class="t m" x="16" y="580" font-size="14" font-weight="700">bench</text>
-<text class="t" x="138" y="580" font-size="12.5">sends test prompts to</text>
-<text class="t" x="138" y="596" font-size="12.5">the running pool</text>
-<text class="s" x="366" y="580" font-size="12.5">nothing</text>
-<text class="s" x="566" y="580" font-size="12.5">nothing</text>
-<text class="t" x="752" y="580" font-size="12.5">nothing: prints speed</text>
-<text class="t" x="752" y="596" font-size="12.5">and memory</text>
-<path class="grid" d="M16,606 L944,606"/>
-<text class="t m" x="16" y="626" font-size="14" font-weight="700">stop</text>
-<text class="s" x="138" y="626" font-size="12.5">nothing</text>
-<text class="t" x="366" y="626" font-size="12.5">ends what start started:</text>
-<text class="t" x="366" y="642" font-size="12.5">llama-server and the links</text>
-<text class="t" x="566" y="626" font-size="12.5">closes those ports</text>
-<text class="t" x="752" y="626" font-size="12.5">deletes state.json; keeps</text>
-<text class="t" x="752" y="642" font-size="12.5">the logs, llama/ and</text>
-<text class="t" x="752" y="658" font-size="12.5">sphr.json</text>
-<path class="grid" d="M16,668 L944,668"/>
-<text class="warn" x="16" y="688" font-size="12.5" font-weight="600">Watch out: a worker has no password unless it is started with -secret (encrypts the link) or -allow HOST_ADDRESS.</text>
-<text class="s" x="16" y="710" font-size="12">(1) spareheadroom's folder: %LOCALAPPDATA%\spareheadroom on Windows, ~/Library/Caches/spareheadroom on a Mac, ~/.cache/spareheadroom on Linux.</text>
-<text class="s" x="16" y="728" font-size="12">(2) kept by llama.cpp in its own cache folder. Removing spareheadroom means stop, then delete these folders, sphr.json and the sphr file.</text>
+<path class="grid" d="M16,312 L944,312"/>
+<text class="t m" x="16" y="332" font-size="14" font-weight="700">dedicate</text>
+<text class="s" x="138" y="332" font-size="12.5">nothing</text>
+<text class="t" x="366" y="332" font-size="12.5">nothing; prints the commands</text>
+<text class="t" x="366" y="348" font-size="12.5">to install it yourself</text>
+<text class="s" x="566" y="332" font-size="12.5">nothing</text>
+<text class="t" x="752" y="332" font-size="12.5">a definition that starts the</text>
+<text class="t" x="752" y="348" font-size="12.5">worker at boot, in its folder (1):</text>
+<text class="t" x="752" y="364" font-size="12.5">a task, launchd or systemd file</text>
+<path class="grid" d="M16,374 L944,374"/>
+<rect class="soft" x="12" y="380" width="936" height="26" rx="6"/>
+<text class="s" x="22" y="398" font-size="12.5" font-weight="600">On the host, the machine you sit at</text>
+<text class="t m" x="16" y="428" font-size="14" font-weight="700">model</text>
+<text class="t" x="138" y="428" font-size="12.5">with NAME, downloads that file</text>
+<text class="t" x="138" y="444" font-size="12.5">from Hugging Face and checks</text>
+<text class="t" x="138" y="460" font-size="12.5">its SHA-256; with sphr.json,</text>
+<text class="t" x="138" y="476" font-size="12.5">asks the pool's free memory</text>
+<text class="t" x="366" y="428" font-size="12.5">nothing; with sphr.json,</text>
+<text class="t" x="366" y="444" font-size="12.5">llama-server and the links,</text>
+<text class="t" x="366" y="460" font-size="12.5">briefly</text>
+<text class="s" x="566" y="428" font-size="12.5">nothing</text>
+<text class="t" x="752" y="428" font-size="12.5">the model file, in this folder</text>
+<text class="t" x="752" y="444" font-size="12.5">or -dir, through a .part that</text>
+<text class="t" x="752" y="460" font-size="12.5">the same command continues</text>
+<path class="grid" d="M16,486 L944,486"/>
+<text class="t m" x="16" y="506" font-size="14" font-weight="700">find</text>
+<text class="t" x="138" y="506" font-size="12.5">asks the network who runs</text>
+<text class="t" x="138" y="522" font-size="12.5">a worker (UDP 50051, 2 s)</text>
+<text class="s" x="366" y="506" font-size="12.5">nothing</text>
+<text class="s" x="566" y="506" font-size="12.5">nothing</text>
+<text class="t" x="752" y="506" font-size="12.5">nothing: prints a line</text>
+<text class="t" x="752" y="522" font-size="12.5">per worker</text>
+<path class="grid" d="M16,532 L944,532"/>
+<text class="t m" x="16" y="552" font-size="14" font-weight="700">init</text>
+<text class="t" x="138" y="552" font-size="12.5">the same search</text>
+<text class="s" x="366" y="552" font-size="12.5">nothing</text>
+<text class="s" x="566" y="552" font-size="12.5">nothing</text>
+<text class="t" x="752" y="552" font-size="12.5">sphr.json in the folder</text>
+<text class="t" x="752" y="568" font-size="12.5">you run it from</text>
+<path class="grid" d="M16,578 L944,578"/>
+<text class="t m" x="16" y="598" font-size="14" font-weight="700">plan</text>
+<text class="t" x="138" y="598" font-size="12.5">reaches each worker; asks</text>
+<text class="t" x="138" y="614" font-size="12.5">a Mac its real free memory</text>
+<text class="t" x="138" y="630" font-size="12.5">and, if layers are left over,</text>
+<text class="t" x="138" y="646" font-size="12.5">what holds a worker's memory</text>
+<text class="t" x="366" y="598" font-size="12.5">llama.cpp's fitter and the</text>
+<text class="t" x="366" y="614" font-size="12.5">links, briefly</text>
+<text class="s" x="566" y="598" font-size="12.5">nothing</text>
+<text class="t" x="752" y="598" font-size="12.5">a log per link (1); prints</text>
+<text class="t" x="752" y="614" font-size="12.5">the split</text>
+<path class="grid" d="M16,656 L944,656"/>
+<text class="t m" x="16" y="676" font-size="14" font-weight="700">start</text>
+<text class="t" x="138" y="676" font-size="12.5">the same as plan, then sends</text>
+<text class="t" x="138" y="692" font-size="12.5">each worker its share of the</text>
+<text class="t" x="138" y="708" font-size="12.5">model (slow the first time)</text>
+<text class="t" x="366" y="676" font-size="12.5">llama-server in the</text>
+<text class="t" x="366" y="692" font-size="12.5">background; a local encrypted</text>
+<text class="t" x="366" y="708" font-size="12.5">link per -secret worker;</text>
+<text class="t" x="366" y="724" font-size="12.5">the relay, if "relay" is true</text>
+<text class="t" x="566" y="676" font-size="12.5">127.0.0.1:9931 by default:</text>
+<text class="t" x="566" y="692" font-size="12.5">this machine only</text>
+<text class="t" x="566" y="708" font-size="12.5">("listen" changes it)</text>
+<text class="t" x="752" y="676" font-size="12.5">state.json and a log per</text>
+<text class="t" x="752" y="692" font-size="12.5">program, in its folder (1);</text>
+<text class="t" x="752" y="708" font-size="12.5">api-key there when other</text>
+<text class="t" x="752" y="724" font-size="12.5">machines can reach the pool</text>
+<path class="grid" d="M16,734 L944,734"/>
+<text class="t m" x="16" y="754" font-size="14" font-weight="700">status</text>
+<text class="t" x="138" y="754" font-size="12.5">asks the server if it is up</text>
+<text class="s" x="366" y="754" font-size="12.5">nothing</text>
+<text class="s" x="566" y="754" font-size="12.5">nothing</text>
+<text class="s" x="752" y="754" font-size="12.5">nothing</text>
+<path class="grid" d="M16,764 L944,764"/>
+<text class="t m" x="16" y="784" font-size="14" font-weight="700">doctor</text>
+<text class="t" x="138" y="784" font-size="12.5">asks each worker on UDP 50051,</text>
+<text class="t" x="138" y="800" font-size="12.5">connects to its TCP port, tries</text>
+<text class="t" x="138" y="816" font-size="12.5">the handshake if it has a secret;</text>
+<text class="t" x="138" y="832" font-size="12.5">-host: this machine's worker</text>
+<text class="s" x="366" y="784" font-size="12.5">nothing</text>
+<text class="t" x="566" y="784" font-size="12.5">nothing: it only connects</text>
+<text class="t" x="752" y="784" font-size="12.5">nothing: prints a line</text>
+<text class="t" x="752" y="800" font-size="12.5">per check</text>
+<path class="grid" d="M16,842 L944,842"/>
+<text class="t m" x="16" y="862" font-size="14" font-weight="700">bench</text>
+<text class="t" x="138" y="862" font-size="12.5">sends test prompts to</text>
+<text class="t" x="138" y="878" font-size="12.5">the running pool</text>
+<text class="s" x="366" y="862" font-size="12.5">nothing</text>
+<text class="s" x="566" y="862" font-size="12.5">nothing</text>
+<text class="t" x="752" y="862" font-size="12.5">nothing: prints speed</text>
+<text class="t" x="752" y="878" font-size="12.5">and memory</text>
+<path class="grid" d="M16,888 L944,888"/>
+<text class="t m" x="16" y="908" font-size="14" font-weight="700">stop</text>
+<text class="s" x="138" y="908" font-size="12.5">nothing</text>
+<text class="t" x="366" y="908" font-size="12.5">ends what start started:</text>
+<text class="t" x="366" y="924" font-size="12.5">llama-server, the links</text>
+<text class="t" x="366" y="940" font-size="12.5">and the relay</text>
+<text class="t" x="566" y="908" font-size="12.5">closes those ports</text>
+<text class="t" x="752" y="908" font-size="12.5">deletes state.json; keeps</text>
+<text class="t" x="752" y="924" font-size="12.5">the logs, llama/ and</text>
+<text class="t" x="752" y="940" font-size="12.5">sphr.json</text>
+<path class="grid" d="M16,950 L944,950"/>
+<rect class="soft" x="12" y="956" width="936" height="26" rx="6"/>
+<text class="s" x="22" y="974" font-size="12.5" font-weight="600">On any machine</text>
+<text class="t m" x="16" y="1004" font-size="14" font-weight="700">version</text>
+<text class="t m" x="16" y="1020" font-size="14" font-weight="700">help</text>
+<text class="s" x="138" y="1004" font-size="12.5">nothing</text>
+<text class="s" x="366" y="1004" font-size="12.5">nothing</text>
+<text class="s" x="566" y="1004" font-size="12.5">nothing</text>
+<text class="s" x="752" y="1004" font-size="12.5">nothing</text>
+<path class="grid" d="M16,1030 L944,1030"/>
+<text class="warn" x="16" y="1050" font-size="12.5" font-weight="600">Watch out: a worker has no password unless it is started with -secret (encrypts the link) or -allow HOST_ADDRESS.</text>
+<text class="s" x="16" y="1072" font-size="12">(1) spareheadroom's folder: %LOCALAPPDATA%\spareheadroom on Windows, ~/Library/Caches/spareheadroom on a Mac, ~/.cache/spareheadroom on Linux.</text>
+<text class="s" x="16" y="1090" font-size="12">(2) kept by llama.cpp in its own cache folder. Removing spareheadroom means stop, then delete these folders, sphr.json and the sphr file.</text>
 </svg>

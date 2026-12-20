@@ -1,6 +1,6 @@
 # Baselines
 
-The program was called llmpool until 2026-12-20, when commit 50e33fa renamed the project to spareheadroom: the program is `sphr`, its settings file `sphr.json`, its folder `spareheadroom` and its secret variable `SPHR_SECRET`. Every run below was made under the old names and keeps them, so `llmpool` in a command here is today's `sphr`, and `llmpool.json` is `sphr.json`. Nothing has been run on the pair under the new names yet.
+The program was called llmpool until 2026-12-20, when commit 50e33fa renamed the project to spareheadroom: the program is `sphr`, its settings file `sphr.json`, its folder `spareheadroom` and its secret variable `SPHR_SECRET`. Every run below was made under the old names and keeps them, so `llmpool` in a command here is today's `sphr`, and `llmpool.json` is `sphr.json`. The runs on the pair under the new names so far loaded no model: the entries of 2026-12-20 headed "The first run under the new names" and "The two installers on the pair".
 
 Model: Qwen3.8-27B, Q4_K_M, 16.8 GB (lmstudio-community build, checksum verified) unless a row names another file. 66 layers counting the output layer. Rows from 2026-11-21 use two files from `unsloth/Qwen3.8-27B-GGUF`, checksums verified: `Qwen3.8-27B-Q4_0.gguf` (16.1 GB) and `Qwen3.8-27B-UD-Q3_K_XL.gguf` (13.1 GB, a step below Q4 in quality).
 
@@ -672,6 +672,27 @@ On 2026-12-13 the same Claude Code task took 117.0 s through the test's own rela
 An earlier start in the same session ended 22 s into loading, and the fault was the test script's, not llmpool's. Its watcher stopped the pool when the PC read 13 MB available, 5.8 GB ten seconds before, under a rule of 300 MB that pooled loads of this file have run below. `start` then printed `llama-server exited while loading` with its hint about the draft layer, which was not the cause. Its plan had been 6 / 40 / 20. Whether that load would have gone on is not known. The rule now asks for under 100 MB in three readings running, and in the load above it had nothing to stop.
 
 Not tested: a second load, or any check more than once, so the bench has no median worth quoting. A wrong key, as opposed to none. Claude Code with its default tools through llmpool's relay, a task with more than one tool call, and a longer conversation. The same runs with the PC's usual programs open: with them it had 3.6 to 5.3 GB available before a load in that session.
+
+**The first run under the new names, no model loaded** (2026-12-20). spareheadroom 0ee40e7 on both machines, built from that commit, which was main's head when the run began; the two lines of `model.go` changed on main since are dates in the text `sphr model` prints. llama.cpp b12774, the pair over the PC's 5 GHz hotspot. Both machines had been set up afresh under the new names earlier that day with `sphr setup`, and the model files on the PC had been moved into the new folder by renaming, none copied or changed. The tests ran a build of their own, not the installed program, and started the Mac's worker with `-listen 0.0.0.0:50052 -allow` and the PC's address, without `-secret`. The Mac was on mains with 71% of its memory free; the PC had 6.7 GB available and 0.8 GB of its card in use. Nothing was loaded, and `start`, `status` with a pool, `bench`, the relay and the API key were not run.
+
+| Check | Result |
+|---|---|
+| The unit tests on the Mac, in a throwaway home | 176 passed, none failed; `TestStopHelper` skipped, as on every run |
+| `doctor` on the PC and `doctor -host` on the Mac, worker down | Both exit 1 and say why: no answer on UDP, and on the PC that the Mac was reached and nothing listens on the port |
+| The same with the worker up | Both exit 0, every line `ok`; the PC's names the Mac as on llama.cpp b12774 |
+| The worker checks: `find`, `init`, a worker on another llama.cpp build, `-secret`, `-new-secret` beside a running worker in five cases, the two refusals, Ctrl+C in `plan` on both machines, `-close` naming its own terminal, the mode of a log file | 39 of 39 in 140 s |
+| `plan` on the PC against the Mac's worker, the 16.1 GB Q4_0 file at `"ctx": 32768`, twice | 6 / 38 / 22 both times, with 3,296 MiB free on the card, 12,123 MiB on the Mac and 12.2 GB there really free |
+| After the stop | Port 50052 closed on the Mac on both loopback addresses and its hotspot address; no sphr or llama.cpp process left on either machine |
+
+*The plan is the one the old name made.* The load of the same day, as llmpool 776f628, chose 6 / 38 / 22 from the same 3,296 and 12,123 MiB with 12.0 GB really free on the Mac, and printed the same notes: a batch of 128 making room for two more layers, about 4.9 GB of the model on the processor, the same three programs holding graphics memory on the PC. The wording differs in the name alone. Neither listed a program holding memory on the Mac, so the renamed question for that list has had nothing to show on the pair.
+
+*The two names do not see each other.* The rename changed the question a host sends to find workers, so three of the worker checks now ask the opposite of what they asked before it, and that is what they found: a host built from b8d195f, from before the rename, did not list the new worker; a b8d195f worker was up, as its own host showed, and `sphr find` did not list it and `sphr doctor` said `no answer on UDP` for it. Every machine in a pool has to run the same side of the rename.
+
+*The Mac's own secret was left alone.* Every `-secret` and `-new-secret` in the checks ran in a throwaway home, and the hash of the secret file made when the Mac was set up that day read the same before and after.
+
+*Which folder the PC used.* From 2026-12-20 the program's folder on the PC is `%LOCALAPPDATA%\spareheadroom`, and this run read llama.cpp and the model file from it; earlier runs used the old name's folder. The one file the run left there is an empty `tunnel-mac.log`, from the checks that start an encrypted link.
+
+Not tested under the new names: a model loaded by any route, so `start`, `stop` with a pool, `status`, `bench`, the relay and the API key; `setup` and `model` by these tests; `dedicate`; the installers; the installed program itself, as the tests ran their own build of the same commit; a pool started from an ordinary terminal; the pair on a home network.
 
 **Mac alone, graphics memory + RAM, on battery** (2026-11-19). MacBook Pro, Apple M5, 16 GB, macOS 26.6.2, Low Power Mode off, battery 61% falling to 40%. Driven from the PC over SSH. Split chosen by llama.cpp's fitter: 43 layers on Metal, 23 in RAM. Metal reported 12.1 GB free before loading.
 

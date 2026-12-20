@@ -182,7 +182,7 @@ func installLlama(baseURL string, assets []asset, dir, label string, force bool)
 
 	for _, a := range assets {
 		archive := filepath.Join(stage, a.name)
-		if err := download(context.Background(), os.Stdout, baseURL+"/"+a.name, archive, a.sha256, -1); err != nil {
+		if err := download(context.Background(), os.Stdout, baseURL+"/"+a.name, archive, a.sha256, -1, mib); err != nil {
 			return false, err
 		}
 		if err := extract(archive, stage); err != nil {
@@ -218,12 +218,30 @@ var (
 	busyWait  = time.Minute
 )
 
+// The units of the MB that download prints. sphr setup counts in units of
+// 2^20, the unit of the sizes quoted for it (16 MB, 714 MB); sphr model counts
+// in units of 10^6, as its GB are.
+const (
+	mib       int64 = 1 << 20
+	decimalMB int64 = 1_000_000
+)
+
+// inMB gives n bytes in whole MB of mb bytes, rounded down. An unknown size,
+// -1, stays -1, as it always printed.
+func inMB(n, mb int64) int64 {
+	if n < 0 {
+		return -1
+	}
+	return n / mb
+}
+
 // download fetches url into path, through path+".part", and checks it against
 // wantSHA. A .part left by an earlier try is continued with an HTTP range
 // request, so a cut connection or Ctrl+C loses nothing; size, when known (-1
 // when not), tells a finished .part from one to continue. A file that does not
 // match is deleted: keeping a damaged copy of many GB on a small disk helps no one.
-func download(ctx context.Context, out io.Writer, url, path, wantSHA string, size int64) error {
+// mb is the number of bytes in the MB of the sizes it prints.
+func download(ctx context.Context, out io.Writer, url, path, wantSHA string, size, mb int64) error {
 	name := filepath.Base(path)
 	part := path + ".part"
 	f, err := os.OpenFile(part, os.O_RDWR|os.O_CREATE, 0o644)
@@ -256,7 +274,7 @@ func download(ctx context.Context, out io.Writer, url, path, wantSHA string, siz
 			os.Remove(part)
 			return err
 		}
-		return fmt.Errorf("%w. The %d MB downloaded so far are kept in %s, and the same command continues from there", err, have>>20, part)
+		return fmt.Errorf("%w. The %d MB downloaded so far are kept in %s, and the same command continues from there", err, inMB(have, mb), part)
 	}
 
 	for tries := 0; size < 0 || have < size; {
@@ -273,7 +291,7 @@ func download(ctx context.Context, out io.Writer, url, path, wantSHA string, siz
 		if err == nil {
 			switch resp.StatusCode {
 			case http.StatusOK, http.StatusPartialContent:
-				err = receive(out, resp, f, sum, &have, restart)
+				err = receive(out, resp, f, sum, &have, mb, restart)
 			case http.StatusTooManyRequests:
 				wait = retryAfter(resp.Header.Get("Retry-After"))
 				err = fmt.Errorf("%s: %s", url, resp.Status)
@@ -320,7 +338,7 @@ func download(ctx context.Context, out io.Writer, url, path, wantSHA string, siz
 
 // receive writes one response's body to f after the have bytes already there.
 // A server that sends the whole file instead starts the file over.
-func receive(out io.Writer, resp *http.Response, f *os.File, sum hash.Hash, have *int64, restart func() error) error {
+func receive(out io.Writer, resp *http.Response, f *os.File, sum hash.Hash, have *int64, mb int64, restart func() error) error {
 	name := strings.TrimSuffix(filepath.Base(f.Name()), ".part")
 	if *have > 0 && resp.StatusCode == http.StatusOK {
 		fmt.Fprintf(out, "The server cannot continue %s part-way, so it is downloaded again from the start.\n", name)
@@ -343,9 +361,9 @@ func receive(out io.Writer, resp *http.Response, f *os.File, sum hash.Hash, have
 		total = *have + resp.ContentLength
 	}
 	if *have > 0 {
-		fmt.Fprintf(out, "Continuing %s from %d MB of %d MB\n", name, *have>>20, total>>20)
+		fmt.Fprintf(out, "Continuing %s from %d MB of %d MB\n", name, inMB(*have, mb), inMB(total, mb))
 	} else {
-		fmt.Fprintf(out, "Downloading %s (%d MB)\n", name, total>>20)
+		fmt.Fprintf(out, "Downloading %s (%d MB)\n", name, inMB(total, mb))
 	}
 	p := &progress{out: out, total: total, done: *have}
 	if total > 0 {

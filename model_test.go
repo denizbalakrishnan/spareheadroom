@@ -173,7 +173,7 @@ func TestDownloadResumesAfterCut(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "m.gguf")
 	var out bytes.Buffer
-	if err := download(context.Background(), &out, srv.URL+"/m.gguf", path, sum, int64(len(data))); err != nil {
+	if err := download(context.Background(), &out, srv.URL+"/m.gguf", path, sum, int64(len(data)), decimalMB); err != nil {
 		t.Fatalf("download: %v\n%s", err, out.String())
 	}
 	t.Logf("output:\n%s", out.String())
@@ -209,7 +209,7 @@ func TestDownloadContinuesPart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "m.gguf")
 	os.WriteFile(path+".part", data[:150_000], 0o644)
 	var out bytes.Buffer
-	if err := download(context.Background(), &out, srv.URL+"/m.gguf", path, sum, int64(len(data))); err != nil {
+	if err := download(context.Background(), &out, srv.URL+"/m.gguf", path, sum, int64(len(data)), decimalMB); err != nil {
 		t.Fatal(err)
 	}
 	if body, _ := os.ReadFile(path); !bytes.Equal(body, data) {
@@ -222,7 +222,7 @@ func TestDownloadContinuesPart(t *testing.T) {
 	// A .part that already holds the whole file needs no request at all.
 	os.Remove(path)
 	os.WriteFile(path+".part", data, 0o644)
-	if err := download(context.Background(), &out, srv.URL+"/m.gguf", path, sum, int64(len(data))); err != nil {
+	if err := download(context.Background(), &out, srv.URL+"/m.gguf", path, sum, int64(len(data)), decimalMB); err != nil {
 		t.Fatal(err)
 	}
 	if seen := got.list(); len(seen) != 1 {
@@ -240,7 +240,7 @@ func TestDownloadServerWithoutRanges(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "m.gguf")
 	os.WriteFile(path+".part", []byte("not the start of this file"), 0o644)
 	var out bytes.Buffer
-	if err := download(context.Background(), &out, srv.URL+"/m.gguf", path, sum, int64(len(data))); err != nil {
+	if err := download(context.Background(), &out, srv.URL+"/m.gguf", path, sum, int64(len(data)), decimalMB); err != nil {
 		t.Fatal(err)
 	}
 	if body, _ := os.ReadFile(path); !bytes.Equal(body, data) {
@@ -256,7 +256,7 @@ func TestDownloadWrongChecksum(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { serveContent(w, r, data) }))
 	defer srv.Close()
 	path := filepath.Join(t.TempDir(), "m.gguf")
-	err := download(context.Background(), &bytes.Buffer{}, srv.URL+"/m.gguf", path, strings.Repeat("0", 64), int64(len(data)))
+	err := download(context.Background(), &bytes.Buffer{}, srv.URL+"/m.gguf", path, strings.Repeat("0", 64), int64(len(data)), decimalMB)
 	if err == nil || !strings.Contains(err.Error(), "does not match its published checksum, so it was deleted") {
 		t.Errorf("want the checksum error, got %v", err)
 	}
@@ -283,7 +283,7 @@ func TestDownloadWaitsOn429(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "m.gguf")
 	var out bytes.Buffer
 	start := time.Now()
-	if err := download(context.Background(), &out, srv.URL+"/m.gguf", path, sum, int64(len(data))); err != nil {
+	if err := download(context.Background(), &out, srv.URL+"/m.gguf", path, sum, int64(len(data)), decimalMB); err != nil {
 		t.Fatal(err)
 	}
 	t.Logf("output:\n%s", out.String())
@@ -335,7 +335,7 @@ func TestDownloadInterruptedThenContinued(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	out := &cancelAt{line: "50%", cancel: cancel}
-	err := download(ctx, out, srv.URL+"/m.gguf", path, sum, int64(len(data)))
+	err := download(ctx, out, srv.URL+"/m.gguf", path, sum, int64(len(data)), decimalMB)
 	t.Logf("interrupted run: %v\n%s", err, out.String())
 	if err == nil || !strings.HasPrefix(err.Error(), "interrupted. The 0 MB downloaded so far are kept in ") || !strings.HasSuffix(err.Error(), "m.gguf.part, and the same command continues from there") {
 		t.Fatalf("want the interrupted error naming the .part, got %v", err)
@@ -345,7 +345,7 @@ func TestDownloadInterruptedThenContinued(t *testing.T) {
 	}
 
 	var again bytes.Buffer
-	if err := download(context.Background(), &again, srv.URL+"/m.gguf", path, sum, int64(len(data))); err != nil {
+	if err := download(context.Background(), &again, srv.URL+"/m.gguf", path, sum, int64(len(data)), decimalMB); err != nil {
 		t.Fatal(err)
 	}
 	if body, _ := os.ReadFile(path); !bytes.Equal(body, data) {
@@ -353,6 +353,50 @@ func TestDownloadInterruptedThenContinued(t *testing.T) {
 	}
 	if seen := got.list(); len(seen) != 2 || seen[1] != "bytes=200000-" {
 		t.Errorf("Range headers = %q; want none, then bytes=200000-", seen)
+	}
+}
+
+// sphr model's download line counts in the 10^6 bytes of its GB; sphr setup's
+// keeps the 2^20 of its quoted sizes. 1056782912 bytes is the 1.1 GB file
+// sphr model lists, which setup's unit printed as 1007 MB.
+func TestInMB(t *testing.T) {
+	for _, c := range []struct{ n, mb, want int64 }{
+		{1056782912, decimalMB, 1056},
+		{1056782912, mib, 1007},
+		{16<<20 + 1, mib, 16},
+		{999_999, decimalMB, 0},
+		{-1, mib, -1},
+		{-1, decimalMB, -1},
+	} {
+		if got := inMB(c.n, c.mb); got != c.want {
+			t.Errorf("inMB(%d, %d) = %d; want %d", c.n, c.mb, got, c.want)
+		}
+	}
+}
+
+// The download line uses the unit it is given: 3,000,000 bytes are 3 MB of
+// 10^6 and 2 MB of 2^20.
+func TestDownloadSizeUnit(t *testing.T) {
+	data, sum := testFile(3_000_000)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		serveContent(w, r, data)
+	}))
+	defer srv.Close()
+	for _, c := range []struct {
+		mb   int64
+		want string
+	}{
+		{decimalMB, "Downloading m.gguf (3 MB)\n"},
+		{mib, "Downloading m.gguf (2 MB)\n"},
+	} {
+		path := filepath.Join(t.TempDir(), "m.gguf")
+		var out bytes.Buffer
+		if err := download(context.Background(), &out, srv.URL+"/m.gguf", path, sum, int64(len(data)), c.mb); err != nil {
+			t.Fatalf("download: %v\n%s", err, out.String())
+		}
+		if !strings.HasPrefix(out.String(), c.want) {
+			t.Errorf("with %d bytes to the MB, the output starts %q; want %q", c.mb, out.String(), c.want)
+		}
 	}
 }
 

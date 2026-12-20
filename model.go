@@ -253,7 +253,7 @@ func getModel(ctx context.Context, out io.Writer, site string, m catalogued, dir
 	} else {
 		fmt.Fprintf(out, "  disk     %.1f GB free; this needs %.1f GB, keeping 1 GB spare\n", gb(int64(avail)), gb(need))
 	}
-	if err := download(ctx, out, url, path, m.SHA256, m.Size); err != nil {
+	if err := download(ctx, out, url, path, m.SHA256, m.Size, decimalMB); err != nil {
 		return err
 	}
 	fmt.Fprintf(out, "%s matches its published checksum.\nNext: sphr init %s\n", m.File, next)

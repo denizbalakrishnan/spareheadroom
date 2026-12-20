@@ -61,7 +61,7 @@ The project is renamed from llmpool to spareheadroom: the program is `sphr`, the
 
 ### Documentation
 
-- The README leads with the measured result and how it was reached. `BASELINES.md` adds the measurements of 2026-12-01 and 2026-12-12.
+- The README leads with the measured result and how it was reached. `BASELINES.md` adds the measurements from 2026-12-01 to 2026-12-20.
 - A visual guide, `docs/index.html`: one file that makes no network requests, explaining every command and setting, with a first run on a Mac and a Windows PC.
 - `CONTRIBUTING.md` and two issue templates, for a failed run and for a measurement.
 

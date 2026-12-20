@@ -47,7 +47,7 @@ var catalogue = []catalogued{
 		SHA256:  "ede16c7b36e578ca87a8c70e011e4b4633a32c831c0ce76d0f474582384e671d",
 		Licence: "Apache-2.0", LicenceURL: "https://huggingface.co/Qwen/Qwen3.8-27B/blob/main/LICENSE",
 		About: "Dense, with a draft layer of its own. The README's pooled speeds are from this file.",
-		Run:   "on my two test machines, pooled: BASELINES.md, 2026-11-21 to 2026-12-14",
+		Run:   "on my two test machines, pooled: BASELINES.md, 2026-11-21 to 2026-12-20",
 	},
 	{
 		Name: "qwen3.8-27b-q3", Model: "Qwen3.8-27B", Quant: "UD-Q3_K_XL",
@@ -74,7 +74,7 @@ var catalogue = []catalogued{
 		SHA256:  "c876f159707a4e4f70e045106c69db15bfc935a4981706fd4f65c6e7ea1e81c5",
 		Licence: "Apache-2.0", LicenceURL: "https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE",
 		About: "A small model for checking that llama.cpp and spareheadroom work. Too small to need a pool.",
-		Run:   "on my PC alone, never pooled: BASELINES.md, 2026-11-29 to 2026-12-16",
+		Run:   "on my PC alone, never pooled across two machines: BASELINES.md, 2026-11-29 to 2026-12-16",
 	},
 	{
 		Name: "gemma-4-12b-q4", Model: "Gemma 4 12B it, QAT", Quant: "Q4_0",

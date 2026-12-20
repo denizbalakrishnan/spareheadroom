@@ -10,7 +10,7 @@ A **terminal** is the window where you type commands: **PowerShell** on Windows 
 
 | Computer | Release file | Status |
 |---|---|---|
-| Windows, 64-bit, Intel or AMD processor | `sphr-windows-amd64.exe` | Tested, as host and worker |
+| Windows, 64-bit, Intel or AMD processor | `sphr-windows-amd64.exe` | Tested as host; as a worker, only for a host on the same PC |
 | Mac with Apple Silicon (M1 or later) | `sphr-macos-arm64` | Tested as a worker and on its own; as the host, not yet |
 | Linux, 64-bit Intel or AMD processor | `sphr-linux-amd64` | Built, not tested yet |
 

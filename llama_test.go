@@ -97,7 +97,7 @@ func TestOrderDevicesMissingWorker(t *testing.T) {
 		t.Errorf("want the hint about -secret for a worker without a secret, got %v", err)
 	}
 	// Or one on another llama.cpp build, which llama.cpp drops just the same.
-	if err == nil || !strings.Contains(err.Error(), "compare `llmpool version` on both machines") {
+	if err == nil || !strings.Contains(err.Error(), "compare `sphr version` on both machines") {
 		t.Errorf("want the hint about the llama.cpp build, got %v", err)
 	}
 }
@@ -358,7 +358,7 @@ func decodeConfig(t *testing.T, path string) Config {
 
 func TestInit(t *testing.T) {
 	model := tinyGGUF(t)
-	path := filepath.Join(t.TempDir(), "llmpool.json")
+	path := filepath.Join(t.TempDir(), "sphr.json")
 	none := func() []Worker { return nil }
 	if err := cmdInit(path, model, none, false, nil); err != nil {
 		t.Fatal(err)
@@ -406,11 +406,11 @@ func TestInit(t *testing.T) {
 			t.Error(err)
 		}
 	})
-	if !strings.Contains(out, "runs llama.cpp b1, but this llmpool needs "+llamaBuild) {
+	if !strings.Contains(out, "runs llama.cpp b1, but this spareheadroom needs "+llamaBuild) {
 		t.Errorf("init said %q; want it to name the other build", out)
 	}
 	if data, _ := os.ReadFile(path); strings.Contains(string(data), "build") || strings.Contains(string(data), "\"b1\"") {
-		t.Errorf("init wrote %s; want no build in llmpool.json", data)
+		t.Errorf("init wrote %s; want no build in sphr.json", data)
 	}
 	old.build = ""
 	if cfg := decodeConfig(t, path); !reflect.DeepEqual(cfg.Workers, []Worker{old}) {
@@ -460,7 +460,7 @@ func TestInitClaimedAddress(t *testing.T) {
 	model := tinyGGUF(t)
 	claims := Worker{Name: "mac", Addr: "192.168.1.66:50052", Devices: []string{"MTL0"}, claimed: "192.168.1.20:50052"}
 	for _, trustAll := range []bool{true, false} {
-		path := filepath.Join(t.TempDir(), "llmpool.json")
+		path := filepath.Join(t.TempDir(), "sphr.json")
 		out := supervisorSays(t, func() {
 			if err := cmdInit(path, model, func() []Worker { return []Worker{claims} }, trustAll, bufio.NewReader(strings.NewReader("y\n"))); err != nil {
 				t.Error(err)
@@ -479,7 +479,7 @@ func TestInitWarnsSameName(t *testing.T) {
 	model := tinyGGUF(t)
 	mac := Worker{Name: "mac", Addr: "192.168.1.20:50052", Devices: []string{"MTL0"}}
 	posing := Worker{Name: "Mac", Addr: "192.168.1.66:50052", Devices: []string{"MTL0"}}
-	path := filepath.Join(t.TempDir(), "llmpool.json")
+	path := filepath.Join(t.TempDir(), "sphr.json")
 	out := supervisorSays(t, func() {
 		if err := cmdInit(path, model, func() []Worker { return []Worker{mac, posing} }, false, nil); err != nil {
 			t.Error(err)
@@ -522,39 +522,39 @@ func TestInitWarnsSameName(t *testing.T) {
 func TestCheckWorkers(t *testing.T) {
 	const secret = "00112233445566778899aabbccddeeff"
 	ok := Worker{Name: "mac", Addr: "192.168.1.20:50052", Devices: []string{"MTL0"}, Secret: secret}
-	if err := checkWorkers("llmpool.json", []Worker{ok}); err != nil {
+	if err := checkWorkers("sphr.json", []Worker{ok}); err != nil {
 		t.Errorf("a worker with a valid secret was refused: %v", err)
 	}
 	twin := ok
 	twin.Name, twin.Addr = "Mac", "192.168.1.66:50052"
-	if err := checkWorkers("llmpool.json", []Worker{ok, twin}); err == nil || !strings.Contains(err.Error(), `named "Mac"`) || !strings.Contains(err.Error(), "Rename") {
+	if err := checkWorkers("sphr.json", []Worker{ok, twin}); err == nil || !strings.Contains(err.Error(), `named "Mac"`) || !strings.Contains(err.Error(), "Rename") {
 		t.Errorf("workers named mac and Mac: got %v; want an error naming Mac and asking to rename one", err)
 	}
 	// A hand-edited or old file is held to what discovery accepts.
 	for _, name := range []string{"x\r\x1b[2Kmac", "my mac", "mäc", strings.Repeat("a", 64)} {
 		w := ok
 		w.Name = name
-		if err := checkWorkers("llmpool.json", []Worker{w}); err == nil || !strings.Contains(err.Error(), "letters, digits") {
+		if err := checkWorkers("sphr.json", []Worker{w}); err == nil || !strings.Contains(err.Error(), "letters, digits") {
 			t.Errorf("name %q: got %v; want it refused", name, err)
 		}
 	}
 	// Names llama.cpp gives devices on each backend pass; anything else is refused.
 	real := ok
 	real.Devices = []string{"CUDA0", "CUDA1", "MTL0", "Vulkan0", "Vulkan1", "ROCm0", "SYCL0", "CANN0", "OpenCL0", "BLAS", "CPU"}
-	if err := checkWorkers("llmpool.json", []Worker{real}); err != nil {
+	if err := checkWorkers("sphr.json", []Worker{real}); err != nil {
 		t.Errorf("real device names were refused: %v", err)
 	}
 	for _, devs := range [][]string{{"CUDA0\x1b[2K"}, {"CUDA 0"}, {""}, {strings.Repeat("A", 33)}, slices.Repeat([]string{"CPU"}, 17)} {
 		w := ok
 		w.Devices = devs
-		if err := checkWorkers("llmpool.json", []Worker{w}); err == nil || !strings.Contains(err.Error(), `worker "mac"`) {
+		if err := checkWorkers("sphr.json", []Worker{w}); err == nil || !strings.Contains(err.Error(), `worker "mac"`) {
 			t.Errorf("devices %q: got %v; want an error naming the worker", devs, err)
 		}
 	}
 	for _, addr := range []string{"192.168.1.20:0", "192.168.1.20:99999", "192.168.1.20:http", "192.168.1.20:+80"} {
 		w := ok
 		w.Addr = addr
-		if err := checkWorkers("llmpool.json", []Worker{w}); err == nil || !strings.Contains(err.Error(), "1 to 65535") {
+		if err := checkWorkers("sphr.json", []Worker{w}); err == nil || !strings.Contains(err.Error(), "1 to 65535") {
 			t.Errorf("addr %q: got %v; want it refused", addr, err)
 		}
 	}
@@ -562,7 +562,7 @@ func TestCheckWorkers(t *testing.T) {
 	bad.Secret = "abc"
 	local.Local, local.Addr = true, "127.0.0.1:50052"
 	for name, w := range map[string]Worker{"bad secret": bad, "local with a secret": local} {
-		if err := checkWorkers("llmpool.json", []Worker{w}); err == nil || !strings.Contains(err.Error(), `worker "mac"`) {
+		if err := checkWorkers("sphr.json", []Worker{w}); err == nil || !strings.Contains(err.Error(), `worker "mac"`) {
 			t.Errorf("%s: got %v; want an error naming the worker", name, err)
 		}
 	}
@@ -570,25 +570,25 @@ func TestCheckWorkers(t *testing.T) {
 	for addr, want := range map[string]bool{"127.0.0.1:50053": true, "localhost:50053": true, "[::1]:50053": true,
 		"0.0.0.0:50053": false, ":50053": false, "192.168.1.20:50053": false} {
 		w := Worker{Name: "pc", Addr: addr, Devices: []string{"CPU"}, Local: true}
-		err := checkWorkers("llmpool.json", []Worker{w})
+		err := checkWorkers("sphr.json", []Worker{w})
 		if want && err != nil {
 			t.Errorf("local worker at %s was refused: %v", addr, err)
 		}
-		if !want && (err == nil || !strings.Contains(err.Error(), "llmpool.json: ") || !strings.Contains(err.Error(), `worker "pc"`) || !strings.Contains(err.Error(), "127.0.0.1:PORT")) {
+		if !want && (err == nil || !strings.Contains(err.Error(), "sphr.json: ") || !strings.Contains(err.Error(), `worker "pc"`) || !strings.Contains(err.Error(), "127.0.0.1:PORT")) {
 			t.Errorf("local worker at %s: got %v; want it refused, naming the file, the worker and 127.0.0.1:PORT", addr, err)
 		}
 	}
 	// localhost and 127.0.0.1 reach the same rpc-server.
 	one := Worker{Name: "one", Addr: "LocalHost:50052", Devices: []string{"CPU"}}
 	two := Worker{Name: "two", Addr: "127.0.0.1:50052", Devices: []string{"CPU"}}
-	if err := checkWorkers("llmpool.json", []Worker{one, two}); err == nil || !strings.Contains(err.Error(), "share the address") {
+	if err := checkWorkers("sphr.json", []Worker{one, two}); err == nil || !strings.Contains(err.Error(), "share the address") {
 		t.Errorf("workers on LocalHost and 127.0.0.1: got %v; want them refused as one address", err)
 	}
 	// Every error names the file.
 	nameless, badAddr := ok, ok
 	nameless.Name, badAddr.Addr = "", "192.168.1.20"
 	for name, ws := range map[string][]Worker{"no name": {nameless}, "no port": {badAddr}, "same address": {ok, ok}, "local with a secret": {local}} {
-		if err := checkWorkers("llmpool.json", ws); err == nil || !strings.HasPrefix(err.Error(), "llmpool.json: ") {
+		if err := checkWorkers("sphr.json", ws); err == nil || !strings.HasPrefix(err.Error(), "sphr.json: ") {
 			t.Errorf("%s: got %v; want an error starting with the file's name", name, err)
 		}
 	}
@@ -638,7 +638,7 @@ func TestLostWorker(t *testing.T) {
 		want bool
 	}{"worker gone": {crashed, true}, "other end": {quit, false}, "only far back": {old, false}, "no log": {filepath.Join(dir, "none.log"), false}} {
 		st := &State{Procs: []Proc{{Name: "llama-server", PID: gone, Log: c.log}}}
-		if got := st.lostWorker(); (got != "") != c.want || (c.want && !strings.Contains(got, "llmpool worker")) {
+		if got := st.lostWorker(); (got != "") != c.want || (c.want && !strings.Contains(got, "sphr worker")) {
 			t.Errorf("%s: lostWorker = %q; want a message: %v", name, got, c.want)
 		}
 	}
@@ -646,8 +646,8 @@ func TestLostWorker(t *testing.T) {
 
 func TestConfigErrorsSayWhatToDo(t *testing.T) {
 	dir := t.TempDir()
-	if _, err := loadConfig(filepath.Join(dir, "missing.json")); err == nil || !strings.Contains(err.Error(), "llmpool init") {
-		t.Errorf("missing file: got %v; want a pointer to `llmpool init`", err)
+	if _, err := loadConfig(filepath.Join(dir, "missing.json")); err == nil || !strings.Contains(err.Error(), "sphr init") {
+		t.Errorf("missing file: got %v; want a pointer to `sphr init`", err)
 	}
 	pasted := filepath.Join(dir, "pasted.json")
 	os.WriteFile(pasted, []byte(`{"model": "C:\Users\me\model.gguf"}`), 0o644)
@@ -657,7 +657,7 @@ func TestConfigErrorsSayWhatToDo(t *testing.T) {
 }
 
 func TestExampleConfig(t *testing.T) {
-	if cfg := decodeConfig(t, "llmpool.example.json"); cfg.Model == "" || len(cfg.Workers) == 0 {
+	if cfg := decodeConfig(t, "sphr.example.json"); cfg.Model == "" || len(cfg.Workers) == 0 {
 		t.Errorf("the example should show a model and a worker, got %+v", cfg)
 	}
 }
@@ -683,7 +683,7 @@ func TestCheckServerArgs(t *testing.T) {
 		args []string
 		want string // "" for no error
 	}{
-		{[]string{"-c", "4096"}, `which llmpool sets from "ctx"`},
+		{[]string{"-c", "4096"}, `which spareheadroom sets from "ctx"`},
 		{[]string{"--parallel", "2"}, `"parallel"`},
 		{[]string{"--ctx-size=4096"}, `"ctx"`},
 		{[]string{"-ctk=q8_0"}, `write -ctk=q8_0 as two items in server_args, e.g. ["-ctk", "q8_0"]`},
@@ -692,7 +692,7 @@ func TestCheckServerArgs(t *testing.T) {
 		{[]string{"--chat-template-kwargs", `{"enable_thinking":false}`, "--api-key", "a=b"}, ""},
 		{nil, ""},
 	} {
-		err := checkServerArgs("llmpool.json", c.args)
+		err := checkServerArgs("sphr.json", c.args)
 		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
 			t.Errorf("checkServerArgs(%q) = %v; want %q", c.args, err, c.want)
 		}

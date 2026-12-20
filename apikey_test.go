@@ -144,7 +144,7 @@ func TestKeyLines(t *testing.T) {
 // The key is made once, as one line of 64 hex characters only its owner can
 // read, and kept after that.
 func TestMakeKey(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "llmpool", "api-key")
+	path := filepath.Join(t.TempDir(), "spareheadroom", "api-key")
 	if err := makeKey(path); err != nil {
 		t.Fatal(err)
 	}
@@ -274,10 +274,10 @@ func TestRequestsSendKey(t *testing.T) {
 		t.Errorf("%d health checks without a key and %d chat requests with it; want 3 and 2 at least: %q", health, keyed, *seen)
 	}
 
-	// A key set in server_args, unknown to llmpool, does not stop status.
+	// A key set in server_args, unknown to spareheadroom, does not stop status.
 	writeState(t, State{URL: url, Model: "m.gguf", Procs: []Proc{host}})
 	if out = supervisorSays(t, func() { err = cmdStatus(false) }); err != nil || !strings.Contains(out, "is ready") {
-		t.Errorf("status against a key llmpool does not know: %v\n%s", err, out)
+		t.Errorf("status against a key spareheadroom does not know: %v\n%s", err, out)
 	}
 	writeState(t, State{URL: url, Model: "m.gguf", KeyFile: filepath.Join(stateDir(), "gone"), Procs: []Proc{host}})
 	if err := cmdBench(1, 80, true, benchOptions{}); err == nil || !strings.Contains(err.Error(), "that file is gone") {
@@ -296,8 +296,8 @@ func TestRequestsSendKey(t *testing.T) {
 		st.URL, st.Model, st.KeyFile = url, "m.gguf", keyPath()
 		writeState(t, st)
 		before := len(*seen)
-		if err := cmdBench(1, 80, true, benchOptions{}); err == nil || !strings.Contains(err.Error(), "llmpool status") || len(*seen) != before {
-			t.Errorf("%s: bench %v after %d requests; want an error naming `llmpool status` and none sent", name, err, len(*seen)-before)
+		if err := cmdBench(1, 80, true, benchOptions{}); err == nil || !strings.Contains(err.Error(), "sphr status") || len(*seen) != before {
+			t.Errorf("%s: bench %v after %d requests; want an error naming `sphr status` and none sent", name, err, len(*seen)-before)
 		}
 	}
 }

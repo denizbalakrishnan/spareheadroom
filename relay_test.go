@@ -408,7 +408,7 @@ func TestStatusServerDown(t *testing.T) {
 	} {
 		writeState(t, st)
 		out := supervisorSays(t, func() { err = cmdStatus(false) })
-		if err != nil || strings.Contains(out, "still loading") || !strings.Contains(out, "is not answering: llama-server is not running. Run `llmpool stop`, then `llmpool start`.") {
+		if err != nil || strings.Contains(out, "still loading") || !strings.Contains(out, "is not answering: llama-server is not running. Run `sphr stop`, then `sphr start`.") {
 			t.Errorf("%s: %v\n%s", name, err, out)
 		}
 	}

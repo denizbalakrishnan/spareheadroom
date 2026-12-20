@@ -98,7 +98,7 @@ func listDevices(ctx context.Context, cfg *Config) ([]Device, error) {
 		return nil, ctx.Err()
 	}
 	if err != nil && wait.Err() != nil {
-		return nil, fmt.Errorf("llama-server --list-devices had no answer after %s: a worker is taking connections without answering. Start `llmpool worker` again on each helper machine, then try again", cfg.deviceWait)
+		return nil, fmt.Errorf("llama-server --list-devices had no answer after %s: a worker is taking connections without answering. Start `sphr worker` again on each helper machine, then try again", cfg.deviceWait)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("llama-server --list-devices: %w\n%s", err, out)
@@ -130,10 +130,10 @@ func orderDevices(cfg *Config, found []Device) ([]Device, error) {
 			// llama.cpp then just drops it.
 			hint := ""
 			if n == 0 && w.Secret == "" {
-				hint = `. If it was started with -secret, paste the line it printed, with its "secret", into llmpool.json`
+				hint = `. If it was started with -secret, paste the line it printed, with its "secret", into sphr.json`
 			}
 			if n == 0 {
-				hint += ". If it runs a different llama.cpp build, the host cannot use it: compare `llmpool version` on both machines"
+				hint += ". If it runs a different llama.cpp build, the host cannot use it: compare `sphr version` on both machines"
 			}
 			return nil, fmt.Errorf("worker %q at %s offers %d devices but the config lists %d (%s)%s",
 				w.Name, w.Addr, n, len(w.Devices), strings.Join(w.Devices, ","), hint)

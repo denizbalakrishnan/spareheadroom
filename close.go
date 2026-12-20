@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// `llmpool worker -close NAMES` asks the programs named to close before the
+// `sphr worker -close NAMES` asks the programs named to close before the
 // worker lends, so the host's plan counts the memory they give back. It only
 // asks: nothing is forced, and nothing that was not named is touched.
 
@@ -39,9 +39,9 @@ func closeNames(list string, mac bool) (names, refused []string) {
 		case strings.ContainsAny(name, `*?"\/:<>|`) || strings.HasPrefix(name, "-") || cleanName(name) != name:
 			refused = append(refused, fmt.Sprintf("Not asked: %q is not one program's name. Name each program as Task Manager or Activity Monitor shows it, without a folder.", name))
 		case parts[key]:
-			refused = append(refused, fmt.Sprintf("Not asked: %s is part of %s, and llmpool leaves %s alone.", name, system, system))
+			refused = append(refused, fmt.Sprintf("Not asked: %s is part of %s, and spareheadroom leaves %s alone.", name, system, system))
 		case ownProgram(key):
-			refused = append(refused, fmt.Sprintf("Not asked: %s is llmpool's own or llama.cpp's. `llmpool stop` stops a pool.", name))
+			refused = append(refused, fmt.Sprintf("Not asked: %s is spareheadroom's own or llama.cpp's. `sphr stop` stops a pool.", name))
 		case runsThis(key):
 			refused = append(refused, fmt.Sprintf("Not asked: this worker runs inside %s, and closing it would end the worker too.", name))
 		default:
@@ -56,7 +56,7 @@ func closeNames(list string, mac bool) (names, refused []string) {
 // name is one closeNames accepts as it stands.
 func closeRefused(name string, mac bool) error {
 	if names, refused := closeNames(name, mac); len(refused) > 0 || len(names) != 1 || names[0] != name {
-		return errors.New("not a name llmpool asks to close")
+		return errors.New("not a name spareheadroom asks to close")
 	}
 	return nil
 }
@@ -82,7 +82,7 @@ func closeAsked(names []string, before []Held, mac bool) (lines []string, closed
 	}
 	now := up()
 	if len(now) == 0 {
-		return []string{"llmpool could not list the programs running here, so it asked none to close."}, 0
+		return []string{"spareheadroom could not list the programs running here, so it asked none to close."}, 0
 	}
 	var asked []string
 	for _, name := range names {
@@ -107,7 +107,7 @@ func closeAsked(names []string, before []Held, mac bool) (lines []string, closed
 	}
 	for _, name := range asked {
 		if now[programKey(name)] {
-			lines = append(lines, name+" is still running and was left so. Either it is asking whether to save your work, or it keeps running in the background. llmpool forces nothing: close it yourself if you want its memory.")
+			lines = append(lines, name+" is still running and was left so. Either it is asking whether to save your work, or it keeps running in the background. spareheadroom forces nothing: close it yourself if you want its memory.")
 			continue
 		}
 		closed++

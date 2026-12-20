@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -11,13 +12,13 @@ import (
 )
 
 // TestMain lets the test program stand in for a llama.cpp program that never
-// answers: run with LLMPOOL_TEST_HANG set, it only waits until it is ended.
-// With LLMPOOL_TEST_SERVER set it is fakeServer.
+// answers: run with SPHR_TEST_HANG set, it only waits until it is ended.
+// With SPHR_TEST_SERVER set it is fakeServer.
 func TestMain(m *testing.M) {
-	if says := os.Getenv("LLMPOOL_TEST_SERVER"); says != "" {
+	if says := os.Getenv("SPHR_TEST_SERVER"); says != "" {
 		os.Exit(fakeServer(says, os.Args[1:]))
 	}
-	if os.Getenv("LLMPOOL_TEST_HANG") != "" {
+	if os.Getenv("SPHR_TEST_HANG") != "" {
 		time.Sleep(time.Hour)
 		os.Exit(1)
 	}
@@ -30,16 +31,16 @@ func TestRun(t *testing.T) {
 		code        int
 		stdout, err string // text each must contain
 	}{
-		{[]string{"help"}, 0, "llmpool setup", ""},
+		{[]string{"help"}, 0, "sphr setup", ""},
 		{[]string{"--help"}, 0, "Each command shows its options with -h.", ""},
-		{[]string{"status", "-h"}, 0, "Usage of llmpool status", ""},
+		{[]string{"status", "-h"}, 0, "Usage of sphr status", ""},
 		{[]string{"worker", "-h"}, 0, "none is forced. A program that does not close is reported and left running", ""},
 		{[]string{"help"}, 0, "a program that does not close is reported and left running", ""},
-		{nil, 2, "", "llmpool setup"},
+		{nil, 2, "", "sphr setup"},
 		{[]string{"nope"}, 2, "", `unknown command "nope"`},
 		{[]string{"bench", "-x"}, 2, "", "flag provided but not defined: -x"},
 		// Refused before the settings are read, so nothing starts.
-		{[]string{"start", "my.json"}, 1, "", "to use that settings file, run llmpool start -config my.json"},
+		{[]string{"start", "my.json"}, 1, "", "to use that settings file, run sphr start -config my.json"},
 		{[]string{"status", "extra"}, 1, "", `unexpected argument "extra"`},
 		{[]string{"--version"}, 0, "(llama.cpp " + llamaBuild + ")", ""},
 	} {
@@ -51,8 +52,8 @@ func TestRun(t *testing.T) {
 		}
 	}
 	var stdout, stderr bytes.Buffer
-	if code := run([]string{"version"}, &stdout, &stderr); code != 0 || !strings.HasPrefix(stdout.String(), "llmpool ") {
-		t.Errorf("version = %d, %q; want 0 and a line starting \"llmpool \"", code, stdout.String())
+	if code := run([]string{"version"}, &stdout, &stderr); code != 0 || !strings.HasPrefix(stdout.String(), "sphr ") {
+		t.Errorf("version = %d, %q; want 0 and a line starting \"sphr \"", code, stdout.String())
 	}
 }
 
@@ -102,11 +103,11 @@ func TestRunWithoutHome(t *testing.T) {
 		}
 	}
 	var stdout, stderr bytes.Buffer
-	if code := run([]string{"version"}, &stdout, &stderr); code != 0 || !strings.HasPrefix(stdout.String(), "llmpool ") || !strings.Contains(stdout.String(), "llmpool's folder could not be found") {
+	if code := run([]string{"version"}, &stdout, &stderr); code != 0 || !strings.HasPrefix(stdout.String(), "sphr ") || !strings.Contains(stdout.String(), "spareheadroom's folder could not be found") {
 		t.Errorf("version with no home = %d, %q; want 0, the version and a word on the folder", code, stdout.String())
 	}
 	stdout.Reset()
-	if code := run([]string{"help"}, &stdout, &stderr); code != 0 || !strings.Contains(stdout.String(), "llmpool setup") {
+	if code := run([]string{"help"}, &stdout, &stderr); code != 0 || !strings.Contains(stdout.String(), "sphr setup") {
 		t.Errorf("help with no home = %d, %q; want 0 and the usage", code, stdout.String())
 	}
 }
@@ -134,7 +135,32 @@ func TestWorkerShowSecretNeedsSecret(t *testing.T) {
 	}
 	var stdout, stderr bytes.Buffer
 	run([]string{"worker", "-show-secret", "-listen", "0.0.0.0:50052", "-llama", llama}, &stdout, &stderr)
-	if want := "\n  llmpool " + quoteArgs([]string{"worker", "-listen=0.0.0.0:50052", "-llama=" + llama, "-secret", "-show-secret"}) + "\n"; !strings.HasSuffix(stderr.String(), want) {
+	if want := "\n  sphr " + quoteArgs([]string{"worker", "-listen=0.0.0.0:50052", "-llama=" + llama, "-secret", "-show-secret"}) + "\n"; !strings.HasSuffix(stderr.String(), want) {
 		t.Errorf("refusal = %q; want it to end with %q", stderr.String(), want)
+	}
+}
+
+// The project's old name must not come back into what people see or type.
+func TestNoOldName(t *testing.T) {
+	var help bytes.Buffer
+	if code := run([]string{"init", "-h"}, &help, &help); code != 0 || !strings.Contains(help.String(), `"sphr.json"`) {
+		t.Errorf("init -h = %d, %q; want 0 and the default sphr.json", code, help.String())
+	}
+	if got := filepath.Base(stateDir()); got != "spareheadroom" {
+		t.Errorf("state folder = %q; want spareheadroom", got)
+	}
+	env, _ := tunnelArgs(Worker{Secret: "x"}, "127.0.0.1:1")
+	if len(env) != 1 || !strings.HasPrefix(env[0], "SPHR_SECRET=") {
+		t.Errorf("tunnel environment = %q; want SPHR_SECRET", env)
+	}
+	for what, text := range map[string]string{
+		"usage text":          usage,
+		"init's default file": help.String(),
+		"state folder":        filepath.Base(stateDir()),
+		"secret's variable":   strings.Join(env, " "),
+	} {
+		if strings.Contains(strings.ToLower(text), "llmpool") {
+			t.Errorf("%s holds the old name: %q", what, text)
+		}
 	}
 }

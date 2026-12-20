@@ -17,25 +17,25 @@ import (
 	"unicode/utf16"
 )
 
-// A logged-in desktop holds part of a small graphics card. `llmpool dedicate`
+// A logged-in desktop holds part of a small graphics card. `sphr dedicate`
 // writes a definition that would start the worker when the machine starts,
 // before anyone logs in, and prints how to install it. It installs nothing:
 // creating a boot-time task needs administrator rights, and that step stays
 // with the person at the machine.
 
 const (
-	taskName     = "llmpool worker"
-	launchdLabel = "com.llmpool.worker"
-	systemdName  = "llmpool-worker.service"
+	taskName     = "sphr worker"
+	launchdLabel = "com.spareheadroom.worker"
+	systemdName  = "sphr-worker.service"
 )
 
 // dedication is what the written definition starts.
 type dedication struct {
-	Program string   // llmpool itself
+	Program string   // spareheadroom itself
 	Args    []string // "worker" and the options given
 	User    string   // the account it runs as, by name
 	SID     string   // Windows only: the same account as Task Scheduler stores it
-	Home    string   // the account's home folder, where its llmpool folder is found
+	Home    string   // the account's home folder, where its spareheadroom folder is found
 }
 
 // The definition is written out because schtasks' own options leave four
@@ -46,7 +46,7 @@ type dedication struct {
 const taskTemplate = `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>Lends this PC to an llmpool host from the moment it starts. Written by llmpool dedicate.</Description>
+    <Description>Lends this PC to a spareheadroom host from the moment it starts. Written by sphr dedicate.</Description>
   </RegistrationInfo>
   <Triggers>
     <BootTrigger>
@@ -88,7 +88,7 @@ func taskDefinition(d dedication) string {
 }
 
 // launchdPlist is a LaunchDaemon: a LaunchAgent would wait for a login.
-// launchd gives a daemon no HOME, and the worker finds its llmpool folder
+// launchd gives a daemon no HOME, and the worker finds its spareheadroom folder
 // through it.
 func launchdPlist(d dedication) string {
 	var args strings.Builder
@@ -124,7 +124,7 @@ func systemdUnit(d dedication) string {
 		quoted = append(quoted, systemdArg(a))
 	}
 	return `[Unit]
-Description=llmpool worker, lending this machine to an llmpool host
+Description=sphr worker, lending this machine to a spareheadroom host
 Wants=network-online.target
 After=network-online.target
 
@@ -220,24 +220,24 @@ func workerArgs(fs *flag.FlagSet) []string {
 }
 
 // dedicateRefused checks the worker options for a start with nobody there.
-// dir is llmpool's data folder.
+// dir is spareheadroom's data folder.
 func dedicateRefused(fs *flag.FlagSet, dir string) error {
 	value := func(name string) string { return fs.Lookup(name).Value.String() }
 	if value("close") != "" {
 		return errors.New("-close asks windows on a desktop to close, and at startup there is no desktop. Leave it out")
 	}
 	if value("new-secret") == "true" {
-		return errors.New("-new-secret would make a new secret at every start, refusing every host each time, and print it where nobody reads it. Run `llmpool worker -new-secret` once in a terminal, then dedicate with -secret")
+		return errors.New("-new-secret would make a new secret at every start, refusing every host each time, and print it where nobody reads it. Run `sphr worker -new-secret` once in a terminal, then dedicate with -secret")
 	}
 	if value("show-secret") == "true" {
-		return errors.New("-show-secret prints the secret, and a worker started this way would print it where nobody reads it. Run `llmpool worker -secret -show-secret` in a terminal to see it")
+		return errors.New("-show-secret prints the secret, and a worker started this way would print it where nobody reads it. Run `sphr worker -secret -show-secret` in a terminal to see it")
 	}
 	host, _, err := net.SplitHostPort(value("listen"))
 	if err != nil {
 		return fmt.Errorf("-listen: %w", err)
 	}
 	if ip := net.ParseIP(host); host == "localhost" || ip != nil && ip.IsLoopback() {
-		return fmt.Errorf("a worker on %s accepts this machine only, so it would lend to nobody. Pass -listen as for `llmpool worker`, for example -listen 0.0.0.0:50052", value("listen"))
+		return fmt.Errorf("a worker on %s accepts this machine only, so it would lend to nobody. Pass -listen as for `sphr worker`, for example -listen 0.0.0.0:50052", value("listen"))
 	}
 	if _, err := parseAllow(value("allow")); err != nil {
 		return err
@@ -245,7 +245,7 @@ func dedicateRefused(fs *flag.FlagSet, dir string) error {
 	// A worker that makes its secret prints it once, and this one would print it to nobody.
 	if value("secret") == "true" {
 		if _, err := os.Stat(filepath.Join(dir, "worker-secret")); err != nil {
-			return errors.New("this machine has no worker secret yet. Run `llmpool worker -secret` once in a terminal: it makes the secret and prints the line for the host's llmpool.json")
+			return errors.New("this machine has no worker secret yet. Run `sphr worker -secret` once in a terminal: it makes the secret and prints the line for the host's sphr.json")
 		}
 	}
 	return nil
@@ -255,7 +255,7 @@ func dedicateRefused(fs *flag.FlagSet, dir string) error {
 func dedicationFile(goos string) string {
 	switch goos {
 	case "windows":
-		return "llmpool-worker.xml"
+		return "sphr-worker.xml"
 	case "darwin":
 		return launchdLabel + ".plist"
 	}
@@ -273,7 +273,7 @@ func dedicationBytes(d dedication, goos string) []byte {
 	return []byte(systemdUnit(d))
 }
 
-// dedicationText is what `llmpool dedicate` prints after writing path.
+// dedicationText is what `sphr dedicate` prints after writing path.
 func dedicationText(d dedication, goos, path string) []string {
 	machine := "machine"
 	var lines []string
@@ -283,7 +283,7 @@ func dedicationText(d dedication, goos, path string) []string {
 		lines = []string{
 			"Wrote a Task Scheduler definition to " + path,
 			"",
-			"llmpool has not created the task, and has changed nothing else.",
+			"spareheadroom has not created the task, and has changed nothing else.",
 			"To create it, run this yourself in an administrator terminal:",
 			fmt.Sprintf(`  schtasks /Create /TN "%s" /XML "%s"`, taskName, path),
 			"To remove it later (the first line stops a worker it started):",
@@ -301,7 +301,7 @@ func dedicationText(d dedication, goos, path string) []string {
 			"",
 			strings.TrimRight(launchdPlist(d), "\n"),
 			"",
-			"llmpool has not installed it, and has changed nothing else.",
+			"spareheadroom has not installed it, and has changed nothing else.",
 			"To install it, run this yourself:",
 			"  sudo install -m 644 -o root -g wheel " + shQuote(path) + " " + dest,
 			"  sudo launchctl bootstrap system " + dest,
@@ -318,7 +318,7 @@ func dedicationText(d dedication, goos, path string) []string {
 			"",
 			strings.TrimRight(systemdUnit(d), "\n"),
 			"",
-			"llmpool has not installed it, and has changed nothing else.",
+			"spareheadroom has not installed it, and has changed nothing else.",
 			"To install it, run this yourself:",
 			"  sudo install -m 644 " + shQuote(path) + " " + dest,
 			"  sudo systemctl daemon-reload",
@@ -337,8 +337,8 @@ func dedicationText(d dedication, goos, path string) []string {
 		}
 	}
 	return append(lines,
-		"Untested: whether a worker started with no one logged in can use the graphics card. After the "+machine+" restarts, run `llmpool find` or `llmpool plan` on the host and check that this worker offers its card.",
-		"If this "+machine+" has never run `llmpool worker` with these options, run it once in a terminal first: that is where the line for the host's llmpool.json is printed.",
+		"Untested: whether a worker started with no one logged in can use the graphics card. After the "+machine+" restarts, run `sphr find` or `sphr plan` on the host and check that this worker offers its card.",
+		"If this "+machine+" has never run `sphr worker` with these options, run it once in a terminal first: that is where the line for the host's sphr.json is printed.",
 	)
 }
 

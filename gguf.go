@@ -255,7 +255,7 @@ func skipGGUFValue(r *bufio.Reader, typ uint32) error {
 		// Arrays within arrays would each be one more call deep, as deep as a
 		// file asks.
 		if elem == ggufArray {
-			return errors.New("a GGUF array of arrays, which llmpool does not read")
+			return errors.New("a GGUF array of arrays, which spareheadroom does not read")
 		}
 		if size, ok := ggufScalarSize[uint32(elem)]; ok {
 			if count > maxSkip/uint64(size) {

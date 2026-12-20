@@ -14,7 +14,7 @@ import (
 // Windows keeps graphics memory per process and per adapter as performance
 // counters, the figures Task Manager shows. They are read through pdh.dll,
 // loaded by its full path in Windows' own folder, never from the folder
-// llmpool runs in.
+// spareheadroom runs in.
 var (
 	pdhOnce                                                             sync.Once
 	pdhReady                                                            bool

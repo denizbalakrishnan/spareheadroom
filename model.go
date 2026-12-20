@@ -21,11 +21,11 @@ const catalogueRead = "2026-12-19"
 // spareDisk is what a model download leaves free on the disk.
 const spareDisk = 1 << 30
 
-// catalogued is one model file `llmpool model` can download. The address
+// catalogued is one model file `sphr model` can download. The address
 // names the repository's commit, so it cannot quietly point at another file,
 // and the file is checked against SHA256 all the same.
 type catalogued struct {
-	Name       string // typed after `llmpool model`
+	Name       string // typed after `sphr model`
 	Model      string
 	Quant      string
 	Repo       string
@@ -73,7 +73,7 @@ var catalogue = []catalogued{
 		File: "Qwen3-1.7B-Q4_0.gguf", Size: 1056782912,
 		SHA256:  "c876f159707a4e4f70e045106c69db15bfc935a4981706fd4f65c6e7ea1e81c5",
 		Licence: "Apache-2.0", LicenceURL: "https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE",
-		About: "A small model for checking that llama.cpp and llmpool work. Too small to need a pool.",
+		About: "A small model for checking that llama.cpp and spareheadroom work. Too small to need a pool.",
 		Run:   "on my PC alone, never pooled: BASELINES.md, 2026-11-29 to 2026-12-16",
 	},
 	{
@@ -103,12 +103,13 @@ var catalogue = []catalogued{
 }
 
 // fitRule is said in place of a comparison when there is no pool to ask.
-const fitRule = `Which file fits: llmpool puts as much of a model as fits into the free
-graphics memory of the host and its workers, and runs the rest from the
-host's RAM, more slowly. On my pair, a 4 GB graphics card and a 16 GB Mac,
-the 13.1 GB file left 0 to 8 of its 66 layers on the PC's processor and the
-16.1 GB file 9 to 21 (BASELINES.md, 2026-11-20 to 2026-12-14). Run this
-where your llmpool.json is to compare each file with your pool's free memory.`
+const fitRule = `Which file fits: spareheadroom puts as much of a model as fits into the
+free graphics memory of the host and its workers, and runs the rest from
+the host's RAM, more slowly. On my pair, a 4 GB graphics card and a 16 GB
+Mac, the 13.1 GB file left 0 to 8 of its 66 layers on the PC's processor
+and the 16.1 GB file 9 to 21 (BASELINES.md, 2026-11-20 to 2026-12-14). Run
+this where your sphr.json is to compare each file with your pool's free
+memory.`
 
 func gb(bytes int64) float64 { return float64(bytes) / 1e9 }
 
@@ -129,11 +130,11 @@ func cmdModel(name, dir, configPath string, out io.Writer) error {
 			return getModel(ctx, out, modelSite, m, dir, freeSpace)
 		}
 	}
-	return fmt.Errorf("no model file is called %q; `llmpool model` lists their names", name)
+	return fmt.Errorf("no model file is called %q; `sphr model` lists their names", name)
 }
 
 // poolRoom is the graphics memory the pool's devices have free, less what
-// llmpool keeps spare on each, read as `plan` reads it, with nothing loaded.
+// spareheadroom keeps spare on each, read as `plan` reads it, with nothing loaded.
 // It is -1 when there is no pool to ask, with a note saying why if the
 // settings file exists.
 func poolRoom(ctx context.Context, path string, out io.Writer) (int64, string, error) {
@@ -145,7 +146,7 @@ func poolRoom(ctx context.Context, path string, out io.Writer) (int64, string, e
 		return -1, fmt.Sprintf("The files are not compared with the pool: %v.", err), nil
 	}
 	if refuseIfRunning() != nil {
-		return -1, "The files are not compared with the pool: it is running, and its model holds the memory. Run `llmpool stop` first to compare them.", nil
+		return -1, "The files are not compared with the pool: it is running, and its model holds the memory. Run `sphr stop` first to compare them.", nil
 	}
 	fmt.Fprintf(out, "Asking the devices in %s how much memory they have free. Nothing is loaded.\n\n", path)
 	st := &State{}
@@ -178,7 +179,7 @@ func deviceRoom(cfg *Config, devs []Device) int64 {
 // listModels prints the catalogue, each entry compared with room bytes of
 // free graphics memory, or with none when room is below 0.
 func listModels(out io.Writer, room int64, note string) {
-	fmt.Fprintf(out, "Model files that `llmpool model NAME` downloads. Each is fixed in this llmpool\nby its address, size and SHA-256, as Hugging Face showed them on %s.\n\n", catalogueRead)
+	fmt.Fprintf(out, "Model files that `sphr model NAME` downloads. Each is fixed in this\nspareheadroom by its address, size and SHA-256, as Hugging Face showed them\non %s.\n\n", catalogueRead)
 	for _, m := range catalogue {
 		fmt.Fprintf(out, "%-20s %s, %s, %.1f GB, licence %s\n", m.Name, m.Model, m.Quant, gb(m.Size), m.Licence)
 		fmt.Fprintf(out, "    %s\n", m.About)
@@ -197,14 +198,14 @@ func listModels(out io.Writer, room int64, note string) {
 		fmt.Fprintln(out)
 	}
 	if room >= 0 {
-		fmt.Fprintf(out, "The pool has %.1f GB of graphics memory free after what llmpool keeps spare.\nThis compares file sizes only: the model needs working memory on top, and\n`llmpool plan` gives the real split once a file is here.\n", gb(room))
+		fmt.Fprintf(out, "The pool has %.1f GB of graphics memory free after what spareheadroom\nkeeps spare. This compares file sizes only: the model needs working memory\non top, and `sphr plan` gives the real split once a file is here.\n", gb(room))
 	} else {
 		if note != "" {
 			fmt.Fprintln(out, note)
 		}
 		fmt.Fprintln(out, fitRule)
 	}
-	fmt.Fprintln(out, "\nTo download one into this folder: llmpool model NAME. Into another: llmpool model -dir FOLDER NAME.")
+	fmt.Fprintln(out, "\nTo download one into this folder: sphr model NAME. Into another: sphr model -dir FOLDER NAME.")
 }
 
 // getModel downloads m from site into dir, after checking that the disk has
@@ -236,7 +237,7 @@ func getModel(ctx context.Context, out io.Writer, site string, m catalogued, dir
 		if info.Size() != m.Size {
 			return fmt.Errorf("%s already holds another file called %s; move or rename it first", where, m.File)
 		}
-		fmt.Fprintf(out, "%s is already there, so nothing was downloaded.\nNext: llmpool init %s\n", m.File, next)
+		fmt.Fprintf(out, "%s is already there, so nothing was downloaded.\nNext: sphr init %s\n", m.File, next)
 		return nil
 	}
 
@@ -246,7 +247,7 @@ func getModel(ctx context.Context, out io.Writer, site string, m catalogued, dir
 	}
 	need := m.Size - part + spareDisk
 	if avail, ok := free(dir); !ok {
-		fmt.Fprintln(out, "  disk     not checked: llmpool cannot read the free space on this system")
+		fmt.Fprintln(out, "  disk     not checked: spareheadroom cannot read the free space on this system")
 	} else if uint64(need) > avail {
 		return fmt.Errorf("%s has %.1f GB free, and this download needs %.1f GB, keeping 1 GB spare. Make room, or choose another folder with -dir", where, gb(int64(avail)), gb(need))
 	} else {
@@ -255,6 +256,6 @@ func getModel(ctx context.Context, out io.Writer, site string, m catalogued, dir
 	if err := download(ctx, out, url, path, m.SHA256, m.Size); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "%s matches its published checksum.\nNext: llmpool init %s\n", m.File, next)
+	fmt.Fprintf(out, "%s matches its published checksum.\nNext: sphr init %s\n", m.File, next)
 	return nil
 }

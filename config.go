@@ -37,7 +37,7 @@ func (w Worker) rpcAddr() string {
 }
 
 type Config struct {
-	LlamaDir   string         `json:"llama_dir"`   // folder holding llama.cpp; default is where `llmpool setup` puts it
+	LlamaDir   string         `json:"llama_dir"`   // folder holding llama.cpp; default is where `sphr setup` puts it
 	Model      string         `json:"model"`       // path to a .gguf file
 	Listen     string         `json:"listen"`      // where the OpenAI-style API is served
 	Ctx        int            `json:"ctx"`         // context size in tokens
@@ -46,7 +46,7 @@ type Config struct {
 	Parallel   int            `json:"parallel"`    // requests answered at the same time; more than 1 turns drafting off
 	ServerArgs []string       `json:"server_args"` // extra llama-server arguments, passed through
 	Supervise  bool           `json:"supervise"`   // true: start llama-server again by itself once a lost worker answers
-	Relay      bool           `json:"relay"`       // true: serve through `llmpool relay`, which moves late system messages up
+	Relay      bool           `json:"relay"`       // true: serve through `sphr relay`, which moves late system messages up
 	APIKey     *bool          `json:"api_key"`     // absent: ask for a key when other machines can reach "listen"; true: always; false: never
 
 	path       string        // absolute path of this file, for the supervisor
@@ -67,7 +67,7 @@ const (
 func loadConfig(path string) (*Config, error) {
 	f, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("%s was not found. Run `llmpool init MODEL.gguf` to create it, or pass -config FILE", path)
+		return nil, fmt.Errorf("%s was not found. Run `sphr init MODEL.gguf` to create it, or pass -config FILE", path)
 	}
 	if err != nil {
 		return nil, err
@@ -114,7 +114,7 @@ func loadConfig(path string) (*Config, error) {
 	return cfg, nil
 }
 
-// ownedArgs are llama-server arguments llmpool sets from llmpool.json or from
+// ownedArgs are llama-server arguments spareheadroom sets from sphr.json or from
 // its plan. Given again in server_args they reach llama-server after the
 // plan's own, so the model would load with settings the split was not planned for.
 var ownedArgs = map[string]string{
@@ -134,11 +134,11 @@ func checkServerArgs(path string, args []string) error {
 		name, value, joined := strings.Cut(a, "=")
 		switch owner, owned := ownedArgs[name]; {
 		case owned && owner == "the plan":
-			return fmt.Errorf("%s: server_args sets %s, which llmpool sets from the plan; to pin a split, put -ngl and -ts in server_args", path, name)
+			return fmt.Errorf("%s: server_args sets %s, which spareheadroom sets from the plan; to pin a split, put -ngl and -ts in server_args", path, name)
 		case owned:
-			return fmt.Errorf("%s: server_args sets %s, which llmpool sets from %s; set it there instead, so the split is planned for it", path, name, owner)
+			return fmt.Errorf("%s: server_args sets %s, which spareheadroom sets from %s; set it there instead, so the split is planned for it", path, name, owner)
 		case joined && memoryFlags[name]:
-			return fmt.Errorf("%s: write %s as two items in server_args, e.g. [%q, %q], so llmpool can read it", path, a, name, value)
+			return fmt.Errorf("%s: write %s as two items in server_args, e.g. [%q, %q], so spareheadroom can read it", path, a, name, value)
 		}
 	}
 	return nil
@@ -275,13 +275,13 @@ func cmdInit(path, model string, find func() []Worker, trustAll bool, answers *b
 	fmt.Printf("Wrote %s for %s.\n", path, filepath.Base(model))
 	switch {
 	case len(found) == 0:
-		fmt.Println("No workers answered on this network. Start `llmpool worker` on each helper machine and run `llmpool find`, or paste the line each worker prints between the [ ] of \"workers\". Then run `llmpool start`.")
+		fmt.Println("No workers answered on this network. Start `sphr worker` on each helper machine and run `sphr find`, or paste the line each worker prints between the [ ] of \"workers\". Then run `sphr start`.")
 	case open > 0 && !trustAll && answers == nil:
-		fmt.Printf("None of them was added: standard input is not a terminal (Git Bash on Windows is not one), so nobody could be asked. Delete %s and run `llmpool init` again from PowerShell or Terminal, which asks about each one. Or paste the line `llmpool find` prints for each machine you know between the [ ] of \"workers\". Last, `llmpool init -yes` adds every machine that answered without asking; it trusts every answer, and any machine on the network can claim to be a worker.\n", path)
+		fmt.Printf("None of them was added: standard input is not a terminal (Git Bash on Windows is not one), so nobody could be asked. Delete %s and run `sphr init` again from PowerShell or Terminal, which asks about each one. Or paste the line `sphr find` prints for each machine you know between the [ ] of \"workers\". Last, `sphr init -yes` adds every machine that answered without asking; it trusts every answer, and any machine on the network can claim to be a worker.\n", path)
 	case len(workers) > 0:
-		fmt.Printf("Added %d of them. They are used in the order listed, so put the fastest first in the file, then run `llmpool start`.\n", len(workers))
+		fmt.Printf("Added %d of them. They are used in the order listed, so put the fastest first in the file, then run `sphr start`.\n", len(workers))
 	case open > 0:
-		fmt.Println("None of them was added. To add one later, paste the line `llmpool find` prints for it between the [ ] of \"workers\".")
+		fmt.Println("None of them was added. To add one later, paste the line `sphr find` prints for it between the [ ] of \"workers\".")
 	}
 	return nil
 }

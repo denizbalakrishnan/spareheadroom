@@ -24,7 +24,7 @@ func TestLlamaStatus(t *testing.T) {
 	if _, ok := installedBuild(dir); ok {
 		t.Error("an empty folder has no recorded build")
 	}
-	if got := llamaStatus(dir); !strings.HasSuffix(got, "not installed; run `llmpool setup`") {
+	if got := llamaStatus(dir); !strings.HasSuffix(got, "not installed; run `sphr setup`") {
 		t.Errorf("empty folder: %q", got)
 	}
 	os.WriteFile(filepath.Join(dir, exeName("llama-server")), nil, 0o755)

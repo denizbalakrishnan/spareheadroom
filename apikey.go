@@ -41,7 +41,7 @@ func ownKey(args []string) bool {
 	})
 }
 
-// needsKey reports whether start gives llama-server llmpool's key file:
+// needsKey reports whether start gives llama-server spareheadroom's key file:
 // "api_key" true or false decides; absent, a reachable "listen" does. With
 // the relay, "listen" is the relay's address, and llama-server behind it
 // still checks the key the relay passes on.
@@ -71,7 +71,7 @@ func keyLines(cfg *Config) []string {
 	if !reachable(cfg.Listen) {
 		why = "\"api_key\" is true, so the pool asks for an API key."
 	}
-	return []string{why, fmt.Sprintf("The key is in %s; `llmpool status -show-key` prints it.", keyPath())}
+	return []string{why, fmt.Sprintf("The key is in %s; `sphr status -show-key` prints it.", keyPath())}
 }
 
 // makeKey makes the key file the first time and keeps it after that, so
@@ -98,20 +98,20 @@ func readKey(path string) (string, error) {
 	}
 	key := strings.TrimSpace(string(data))
 	if b, err := hex.DecodeString(key); err != nil || len(b) != keyLen {
-		return "", fmt.Errorf("%s does not hold an API key made by llmpool. Delete it and `llmpool start` makes a new one; every client then needs the new key", path)
+		return "", fmt.Errorf("%s does not hold an API key made by spareheadroom. Delete it and `sphr start` makes a new one; every client then needs the new key", path)
 	}
 	return key, nil
 }
 
 // apiKey is the key bench sends to the pool and status -show-key prints, or
-// "" when llmpool gave the pool none.
+// "" when spareheadroom gave the pool none.
 func (s *State) apiKey() (string, error) {
 	if s.KeyFile == "" {
 		return "", nil
 	}
 	key, err := readKey(s.KeyFile)
 	if errors.Is(err, os.ErrNotExist) {
-		return "", fmt.Errorf("the pool asks for the API key in %s, and that file is gone. Run `llmpool stop` and `llmpool start` to make a new one; every client then needs the new key", s.KeyFile)
+		return "", fmt.Errorf("the pool asks for the API key in %s, and that file is gone. Run `sphr stop` and `sphr start` to make a new one; every client then needs the new key", s.KeyFile)
 	}
 	return key, err
 }

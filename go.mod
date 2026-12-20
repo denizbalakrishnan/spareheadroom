@@ -1,3 +1,3 @@
-module github.com/denizbalakrishnan/llmpool
+module github.com/denizbalakrishnan/spareheadroom
 
 go 1.27

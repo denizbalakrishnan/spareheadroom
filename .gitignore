@@ -1,10 +1,11 @@
 # Built programs
 *.exe
-/llmpool
-/llmpool-*
+/sphr
+/spareheadroom
+/sphr-*
 /dist/
 
 # Your own settings and model files
-/llmpool.json
+/sphr.json
 *.gguf
 demo/

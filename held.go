@@ -30,7 +30,7 @@ type Held struct {
 }
 
 const (
-	heldProbe = "llmpool held?"
+	heldProbe = "sphr held?"
 	// Less than this is not worth closing a program for: a layer of the 16 GB
 	// test model is about 240 MiB. Every program on a Mac holds some RAM, so
 	// the bar is higher there.
@@ -117,7 +117,7 @@ func parsePS(out string) map[int]procNode {
 }
 
 // windowsParts are programs that are Windows itself. What they hold is shown
-// as one line, and llmpool never asks one of them to close.
+// as one line, and spareheadroom never asks one of them to close.
 var windowsParts = map[string]bool{
 	"dwm": true, "explorer": true, "csrss": true, "winlogon": true, "services": true,
 	"lsass": true, "svchost": true, "system": true, "smss": true, "wininit": true,
@@ -143,9 +143,9 @@ func programKey(name string) string {
 	return strings.TrimSuffix(key, ".app")
 }
 
-// ownProgram reports whether key is llmpool or one of llama.cpp's programs.
+// ownProgram reports whether key is spareheadroom or one of llama.cpp's programs.
 func ownProgram(key string) bool {
-	return key == "llmpool" || strings.HasPrefix(key, "llmpool-") || strings.HasPrefix(key, "llama-") ||
+	return key == "sphr" || strings.HasPrefix(key, "sphr-") || strings.HasPrefix(key, "llama-") ||
 		key == "ggml-rpc-server" || key == "rpc-server"
 }
 
@@ -355,7 +355,7 @@ func sortHeld(held []Held) {
 }
 
 // shownHeld keeps what is worth a person's attention: the few programs
-// holding the most, without llmpool's own and llama.cpp's, and with the parts
+// holding the most, without spareheadroom's own and llama.cpp's, and with the parts
 // of Windows as one entry.
 func shownHeld(all []Held, mac bool) []Held {
 	worth := cardWorthMiB
@@ -381,7 +381,7 @@ func shownHeld(all []Held, mac bool) []Held {
 }
 
 // machineHeld is every program on this machine with the fast memory it holds,
-// and on a PC the graphics adapter that was read. ok is false where llmpool
+// and on a PC the graphics adapter that was read. ok is false where spareheadroom
 // cannot tell: on Linux, and on a Windows without the counters.
 func machineHeld(mac bool) (held []Held, adapter string, ok bool) {
 	if mac {
@@ -460,7 +460,7 @@ func readHeld(workerAddr string) ([]Held, bool) {
 	return askHeld(net.JoinHostPort(host, strconv.Itoa(discoveryPort)), heldWait)
 }
 
-// askHeld asks the llmpool worker answering at addr what holds its memory. ok
+// askHeld asks the spareheadroom worker answering at addr what holds its memory. ok
 // is false if nothing usable answers: an older worker, one without -allow for
 // this machine, a firewall, or a machine that cannot tell.
 func askHeld(addr string, wait time.Duration) ([]Held, bool) {
@@ -550,7 +550,7 @@ func heldNote(card bool) string {
 
 // replanNote follows figures in layers: the fitter counts freed memory only
 // when it plans again.
-const replanNote = "After closing programs, run `llmpool plan` again: memory they free counts only in a new plan."
+const replanNote = "After closing programs, run `sphr plan` again: memory they free counts only in a new plan."
 
 // closable reports whether any of held is a program a person could close.
 func closable(held []Held) bool {
@@ -613,7 +613,7 @@ func heldAdvice(cfg *Config, devs []Device, p Plan, read func(workerAddr string)
 		lines = append(lines, replanNote)
 	}
 	if lent {
-		lines = append(lines, "On a helper machine, `llmpool worker -close NAMES` asks the programs named to close before it lends. It forces none.")
+		lines = append(lines, "On a helper machine, `sphr worker -close NAMES` asks the programs named to close before it lends. It forces none.")
 	}
 	return lines
 }
@@ -671,7 +671,7 @@ func printHeld(cfg *Config, devs []Device, p Plan) {
 	}
 }
 
-// workerHeld is what `llmpool worker` says when it starts about the programs
+// workerHeld is what `sphr worker` says when it starts about the programs
 // holding this machine's memory. hint adds how to ask them to close. A worker
 // does not know the model, so it says nothing of layers.
 func workerHeld(held []Held, mac, hint bool) []string {

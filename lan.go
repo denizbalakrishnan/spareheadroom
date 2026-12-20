@@ -18,7 +18,7 @@ import (
 // them without anyone typing an address.
 const (
 	discoveryPort = 50051
-	probeText     = "llmpool?"
+	probeText     = "sphr?"
 )
 
 // Each encrypted handshake can take up to its deadline, so without a limit
@@ -105,7 +105,7 @@ func answerProbes(conn net.PacketConn, entry string, allowed []net.IP, mem func(
 	}
 }
 
-// findWorkers asks dests which machines are running `llmpool worker` and
+// findWorkers asks dests which machines are running `sphr worker` and
 // collects the answers for the length of wait. ignored counts the machines
 // whose answers were unusable. It asks twice: Wi-Fi drops a broadcast now and
 // then, and a worker that has only just started is not listening yet.
@@ -150,7 +150,7 @@ func findWorkers(conn *net.UDPConn, dests []*net.UDPAddr, wait time.Duration) (f
 
 // readAnswer turns an answer from the network into a Worker, or reports that
 // it is unusable. Everything in it ends up on the terminal and in
-// llmpool.json, so a name, device, port or build that could hold control
+// sphr.json, so a name, device, port or build that could hold control
 // characters or anything else unexpected is refused rather than cleaned up.
 func readAnswer(data []byte, from *net.UDPAddr) (Worker, bool) {
 	var a struct {
@@ -236,13 +236,13 @@ func validBuild(s string) bool {
 	return true
 }
 
-// buildNote says that w runs another llama.cpp build than this llmpool needs,
+// buildNote says that w runs another llama.cpp build than this spareheadroom needs,
 // or is "" when it runs the same one or did not say.
 func buildNote(w Worker) string {
 	if w.build == "" || w.build == llamaBuild {
 		return ""
 	}
-	return fmt.Sprintf("runs llama.cpp %s, but this llmpool needs %s, and machines on different builds refuse each other. `llmpool setup -force` on that machine replaces it", w.build, llamaBuild)
+	return fmt.Sprintf("runs llama.cpp %s, but this spareheadroom needs %s, and machines on different builds refuse each other. `sphr setup -force` on that machine replaces it", w.build, llamaBuild)
 }
 
 func isAlnum(r rune) bool {
@@ -296,10 +296,10 @@ func lanWorkers() []Worker {
 func cmdFind() error {
 	found := lanWorkers()
 	if len(found) == 0 {
-		fmt.Println("No workers answered. Start `llmpool worker -listen 0.0.0.0:50052` on each helper machine, on the same network as this one. A firewall on either machine can also hide them.")
+		fmt.Println("No workers answered. Start `sphr worker -listen 0.0.0.0:50052` on each helper machine, on the same network as this one. A firewall on either machine can also hide them.")
 		return nil
 	}
-	fmt.Println("Workers on this network, as lines for \"workers\" in llmpool.json:")
+	fmt.Println("Workers on this network, as lines for \"workers\" in sphr.json:")
 	for _, w := range found {
 		if w.claimed != "" {
 			fmt.Printf("  %s\n", claimedLine(w))

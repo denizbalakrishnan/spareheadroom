@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-// finding is one line of `llmpool doctor`: "ok", "not ok" or "skipped", and what was found.
+// finding is one line of `sphr doctor`: "ok", "not ok" or "skipped", and what was found.
 type finding struct{ status, text string }
 
 func pass(format string, a ...any) finding { return finding{"ok", fmt.Sprintf(format, a...)} }
@@ -85,7 +85,7 @@ func hostSide(path string, p probe) []finding {
 	return found
 }
 
-// readSettings reads llmpool.json as loadConfig does, but leaves the model
+// readSettings reads sphr.json as loadConfig does, but leaves the model
 // and llama.cpp to checks of their own, so that one missing file does not
 // hide what else is wrong.
 func readSettings(path string) (*Config, error) {
@@ -128,15 +128,15 @@ func readSettings(path string) (*Config, error) {
 func checkPrograms(dir string, programs []string, otherwise string) finding {
 	for _, p := range programs {
 		if checkLlama(dir, p, "") != nil {
-			return fail("llama.cpp: %s is not in %s. Run `llmpool setup`, or %s", exeName(p), dir, otherwise)
+			return fail("llama.cpp: %s is not in %s. Run `sphr setup`, or %s", exeName(p), dir, otherwise)
 		}
 	}
 	label, ok := installedBuild(dir)
 	switch {
 	case !ok:
-		return skip("llama.cpp in %s: all there, but its build was not recorded, so whether it is %s was not checked. `llmpool setup -force` reinstalls %s and records it", dir, llamaBuild, llamaBuild)
+		return skip("llama.cpp in %s: all there, but its build was not recorded, so whether it is %s was not checked. `sphr setup -force` reinstalls %s and records it", dir, llamaBuild, llamaBuild)
 	case !strings.HasPrefix(label, llamaBuild+" "):
-		return fail("llama.cpp in %s is %s, but this llmpool needs %s, and machines on different builds refuse each other. `llmpool setup -force` replaces it", dir, label, llamaBuild)
+		return fail("llama.cpp in %s is %s, but this spareheadroom needs %s, and machines on different builds refuse each other. `sphr setup -force` replaces it", dir, label, llamaBuild)
 	}
 	return pass("llama.cpp: %s in %s", label, dir)
 }
@@ -148,7 +148,7 @@ func checkModel(path string) finding {
 		if inner := errors.Unwrap(err); inner != nil {
 			err = inner
 		}
-		return fail("model: %s cannot be opened (%v). That usually means \"model\" in llmpool.json has a typo, or the file was moved", path, err)
+		return fail("model: %s cannot be opened (%v). That usually means \"model\" in sphr.json has a typo, or the file was moved", path, err)
 	}
 	f.Close()
 	if _, err := blockCount(path); err != nil {
@@ -184,7 +184,7 @@ func poolHolder(st *State, url string) (holder, broken string) {
 	}
 	holder = fmt.Sprintf("this pool's relay (pid %d)", st.Procs[r].PID)
 	if !server {
-		return holder, fmt.Sprintf("llama-server behind it on %s is not running. That usually means it ended, or the supervisor is starting it again; `llmpool status` says which", st.Upstream)
+		return holder, fmt.Sprintf("llama-server behind it on %s is not running. That usually means it ended, or the supervisor is starting it again; `sphr status` says which", st.Upstream)
 	}
 	return holder + fmt.Sprintf(", in front of llama-server (pid %d) on %s", st.Procs[h].PID, st.Upstream), ""
 }
@@ -198,7 +198,7 @@ func checkListen(addr, holder, broken string, wait time.Duration) finding {
 	c.Close()
 	switch {
 	case holder == "":
-		return fail("port %s: another program listens there, so llama-server could not. Stop that program, or set \"listen\" in llmpool.json to another port", addr)
+		return fail("port %s: another program listens there, so llama-server could not. Stop that program, or set \"listen\" in sphr.json to another port", addr)
 	case broken != "":
 		return fail("port %s: held by %s, but %s", addr, holder, broken)
 	}
@@ -268,7 +268,7 @@ func askWorker(addr string, wait time.Duration) *Worker {
 
 func checkWorker(w Worker, p probe) []finding {
 	if w.Local {
-		return []finding{pass("%s: started on this machine by `llmpool start`; nothing to reach over the network", w.Name)}
+		return []finding{pass("%s: started on this machine by `sphr start`; nothing to reach over the network", w.Name)}
 	}
 	host, _, _ := net.SplitHostPort(w.Addr)
 	var answer *Worker
@@ -287,7 +287,7 @@ func checkWorker(w Worker, p probe) []finding {
 	if err := tryHandshake(w.Addr, key, p); err != nil {
 		return append(found, fail("%s: %v", w.Name, err))
 	}
-	return append(found, pass("%s: the encrypted handshake succeeded with the secret in llmpool.json", w.Name))
+	return append(found, pass("%s: the encrypted handshake succeeded with the secret in sphr.json", w.Name))
 }
 
 func udpFinding(w Worker, a *Worker, r reach, p probe) finding {
@@ -309,9 +309,9 @@ func udpFinding(w Worker, a *Worker, r reach, p probe) finding {
 	case got != want:
 		return fail("%s: answers as %q but says it listens on port %s, not %s. That usually means the worker was started with another -listen; use port %s in its \"addr\"", w.Name, a.Name, got, want, got)
 	case a.locked && w.Secret == "":
-		return fail("%s: answers as %q and asks for a secret, but llmpool.json has none for it. Paste the line the worker printed, with its \"secret\"", w.Name, a.Name)
+		return fail("%s: answers as %q and asks for a secret, but sphr.json has none for it. Paste the line the worker printed, with its \"secret\"", w.Name, a.Name)
 	case !a.locked && w.Secret != "":
-		return fail("%s: answers as %q without asking for a secret, but llmpool.json has one for it. That usually means the worker was started without -secret", w.Name, a.Name)
+		return fail("%s: answers as %q without asking for a secret, but sphr.json has one for it. That usually means the worker was started without -secret", w.Name, a.Name)
 	case buildNote(*a) != "":
 		return fail("%s: answers as %q and %s", w.Name, a.Name, buildNote(*a))
 	case a.build != "":
@@ -327,9 +327,9 @@ func tcpFinding(name, addr string, r reach, err error, p probe) finding {
 	case tcpClosed:
 		return fail("%s: TCP %s took the connection and closed it at once. That usually means the worker was started with -allow and this machine's address is not in it, or the rpc-server behind it has stopped; the worker's window says which", name, addr)
 	case tcpRefused:
-		return fail("%s: TCP %s refused the connection at once: the machine was reached, and nothing listens on that port. That usually means `llmpool worker` is not running there, or it listens on another port or on 127.0.0.1 only", name, addr)
+		return fail("%s: TCP %s refused the connection at once: the machine was reached, and nothing listens on that port. That usually means `sphr worker` is not running there, or it listens on another port or on 127.0.0.1 only", name, addr)
 	case tcpSilent:
-		return fail("%s: no answer on TCP %s within %s. That usually means a firewall on the worker drops the connection (allow llmpool through it on that machine), the network keeps the machines apart (a guest Wi-Fi), or the address is wrong or the machine is asleep", name, addr, p.tcpWait)
+		return fail("%s: no answer on TCP %s within %s. That usually means a firewall on the worker drops the connection (allow spareheadroom through it on that machine), the network keeps the machines apart (a guest Wi-Fi), or the address is wrong or the machine is asleep", name, addr, p.tcpWait)
 	}
 	return fail("%s: TCP %s could not be reached (%v). That usually means the address is wrong, or this machine is not on the worker's network", name, addr, err)
 }
@@ -357,12 +357,12 @@ func tryHandshake(addr string, key []byte, p probe) error {
 // that the worker on this machine answers, and the way to host. Whether the
 // host gets through this machine's firewall shows only from the host.
 func workerSide(host, llamaDir string, p probe) []finding {
-	found := []finding{checkPrograms(llamaDir, []string{"ggml-rpc-server", "llama-server"}, "start the worker with -llama DIR; this check looks only in llmpool's own folder")}
+	found := []finding{checkPrograms(llamaDir, []string{"ggml-rpc-server", "llama-server"}, "start the worker with -llama DIR; this check looks only in spareheadroom's own folder")}
 	const here = "worker on this machine"
 	a := askWorker(net.JoinHostPort("127.0.0.1", strconv.Itoa(p.udpPort)), p.udpWait)
 	if a == nil {
 		found = append(found,
-			fail("%s: no answer on UDP %d. That usually means `llmpool worker` is not running here, or it listens on 127.0.0.1 only, which no other machine can reach: start it with -listen 0.0.0.0:50052", here, p.udpPort),
+			fail("%s: no answer on UDP %d. That usually means `sphr worker` is not running here, or it listens on 127.0.0.1 only, which no other machine can reach: start it with -listen 0.0.0.0:50052", here, p.udpPort),
 			skip("%s: TCP port not checked, as no worker here said which one it listens on", here))
 	} else {
 		addr := a.Addr
@@ -391,7 +391,7 @@ func checkRoute(host string) finding {
 	addrs, _ := net.InterfaceAddrs()
 	for _, a := range addrs {
 		if n, ok := a.(*net.IPNet); ok && n.Contains(ip) {
-			return pass("host %s: on this machine's network. The host's llmpool.json should give this worker the address %s, and -allow, if used, should name %s", host, local, host)
+			return pass("host %s: on this machine's network. The host's sphr.json should give this worker the address %s, and -allow, if used, should name %s", host, local, host)
 		}
 	}
 	return fail("host %s: not on any network this machine is on (it would be reached from %s through a router). That usually means the address is wrong, or the machines are on different networks, such as a guest Wi-Fi or a VPN", host, local)

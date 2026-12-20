@@ -53,7 +53,7 @@ func defaultLlamaDir() string { return filepath.Join(stateDir(), "llama") }
 
 // buildFile records, in the llama.cpp folder, which build setup put there:
 // a worker on another build offers the host no devices, with no reason given.
-const buildFile = "llmpool-build.txt"
+const buildFile = "sphr-build.txt"
 
 // installedBuild returns the build and backend setup recorded in dir, such as "b12774 cuda".
 func installedBuild(dir string) (string, bool) {
@@ -76,12 +76,12 @@ func recordedBuild(dir string) string {
 // llamaStatus is the `version` line about the llama.cpp in dir.
 func llamaStatus(dir string) string {
 	if checkLlama(dir, "llama-server", "") != nil {
-		return fmt.Sprintf("llama.cpp in %s: not installed; run `llmpool setup`", dir)
+		return fmt.Sprintf("llama.cpp in %s: not installed; run `sphr setup`", dir)
 	}
 	if label, ok := installedBuild(dir); ok {
 		return fmt.Sprintf("llama.cpp in %s: %s", dir, label)
 	}
-	return fmt.Sprintf("llama.cpp in %s: build not recorded; `llmpool setup -force` reinstalls %s and records it", dir, llamaBuild)
+	return fmt.Sprintf("llama.cpp in %s: build not recorded; `sphr setup -force` reinstalls %s and records it", dir, llamaBuild)
 }
 
 func exeName(name string) string {
@@ -94,7 +94,7 @@ func exeName(name string) string {
 // checkLlama reports what to do when dir does not hold the given llama.cpp program.
 func checkLlama(dir, program, otherwise string) error {
 	if _, err := os.Stat(filepath.Join(dir, exeName(program))); err != nil {
-		return fmt.Errorf("llama.cpp was not found in %s. Run `llmpool setup`, or %s", dir, otherwise)
+		return fmt.Errorf("llama.cpp was not found in %s. Run `sphr setup`, or %s", dir, otherwise)
 	}
 	return nil
 }
@@ -143,17 +143,17 @@ func cmdSetup(dir, backend string, force bool) error {
 		label, recorded := installedBuild(dir)
 		switch {
 		case !recorded:
-			fmt.Printf("%s already holds llama.cpp (its build was not recorded). `llmpool setup -force` reinstalls %s and records it.\n", dir, llamaBuild)
+			fmt.Printf("%s already holds llama.cpp (its build was not recorded). `sphr setup -force` reinstalls %s and records it.\n", dir, llamaBuild)
 		case strings.HasPrefix(label, llamaBuild+" "):
-			fmt.Printf("%s already holds llama.cpp. Run `llmpool setup -force` to replace it.\n", dir)
+			fmt.Printf("%s already holds llama.cpp. Run `sphr setup -force` to replace it.\n", dir)
 		default:
-			fmt.Printf("%s holds llama.cpp %s, but this llmpool uses %s. Run `llmpool setup -force` to replace it.\n", dir, label, llamaBuild)
+			fmt.Printf("%s holds llama.cpp %s, but this spareheadroom uses %s. Run `sphr setup -force` to replace it.\n", dir, label, llamaBuild)
 		}
 		return nil
 	}
 	fmt.Printf("llama.cpp %s (%s) is ready in %s\n", llamaBuild, backend, dir)
 	if !chosen && backend == "cpu" {
-		fmt.Println("No NVIDIA card was found, so this is the processor-only build. For an AMD or Intel graphics card, try `llmpool setup -backend vulkan -force`.")
+		fmt.Println("No NVIDIA card was found, so this is the processor-only build. For an AMD or Intel graphics card, try `sphr setup -backend vulkan -force`.")
 	}
 	return nil
 }

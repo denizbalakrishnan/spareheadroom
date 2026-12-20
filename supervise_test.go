@@ -76,9 +76,9 @@ func TestLastNews(t *testing.T) {
 		"2026-11-30 23:10:02 llama-server stopped because a worker stopped answering\n" +
 		"2026-11-30 23:10:02 waiting for worker mac at 1.2.3.4:50052 since 23:10:02\n"
 	for text, want := range map[string]string{
-		log: "waiting for worker mac at 1.2.3.4:50052 since 23:10:02",
-		log + "llmpool: model file not found\r\n": "llmpool: model file not found",
-		"": "",
+		log:                                    "waiting for worker mac at 1.2.3.4:50052 since 23:10:02",
+		log + "sphr: model file not found\r\n": "sphr: model file not found",
+		"":                                     "",
 	} {
 		if got := lastNews(text); got != want {
 			t.Errorf("lastNews = %q, want %q", got, want)
@@ -86,14 +86,14 @@ func TestLastNews(t *testing.T) {
 	}
 }
 
-// The supervisor and every encrypted link are llmpool itself, so status names
+// The supervisor and every encrypted link are spareheadroom itself, so status names
 // them by role.
 func TestProcLabel(t *testing.T) {
 	procs := []Proc{
 		{Name: "ggml-rpc-server", Log: filepath.Join("x", "worker-pc.log")},
-		{Name: "llmpool", Log: filepath.Join("x", "tunnel-mac.log")},
+		{Name: "sphr", Log: filepath.Join("x", "tunnel-mac.log")},
 		{Name: "llama-server", Log: filepath.Join("x", "host.log")},
-		{Name: "llmpool", Log: filepath.Join("x", "supervise.log")},
+		{Name: "sphr", Log: filepath.Join("x", "supervise.log")},
 	}
 	want := []string{"ggml-rpc-server", "tunnel-mac", "llama-server", "supervise"}
 	for i, p := range procs {
@@ -274,8 +274,8 @@ func TestWaitingLine(t *testing.T) {
 		want  string
 	}{
 		{mac, false, "waiting for worker mac at 192.168.1.20:50052 since 01:15:23"},
-		{mac, true, "waiting for worker mac at 192.168.1.20:50052 since 01:15:23: it takes connections but does not answer. Start `llmpool worker` again on that machine."},
-		{pc, true, "waiting for worker pc at 127.0.0.1:50052 since 01:15:23: it takes connections but does not answer. Run `llmpool stop`, then `llmpool start`."},
+		{mac, true, "waiting for worker mac at 192.168.1.20:50052 since 01:15:23: it takes connections but does not answer. Start `sphr worker` again on that machine."},
+		{pc, true, "waiting for worker pc at 127.0.0.1:50052 since 01:15:23: it takes connections but does not answer. Run `sphr stop`, then `sphr start`."},
 	} {
 		if got := waitingLine(c.w, c.quiet, since); got != c.want {
 			t.Errorf("waitingLine(%s, %v) = %q\nwant %q", c.w.Name, c.quiet, got, c.want)
@@ -428,7 +428,7 @@ func TestLlamaInterrupted(t *testing.T) {
 			}
 		}
 	}
-	t.Setenv("LLMPOOL_TEST_HANG", "1")
+	t.Setenv("SPHR_TEST_HANG", "1")
 	cfg := &Config{LlamaDir: dir, Model: filepath.Join(dir, "m.gguf"), Ctx: 4096, Parallel: 1}
 	for name, run := range map[string]func(context.Context) error{
 		"--list-devices": func(ctx context.Context) error { _, err := listDevices(ctx, cfg); return err },
@@ -456,12 +456,12 @@ func TestLlamaInterrupted(t *testing.T) {
 // stopHelper stands in for a supervisor: run as a child of the test, it ends
 // by itself once the stop marker is there, or never when asked to ignore it.
 func TestStopHelper(t *testing.T) {
-	marker := os.Getenv("LLMPOOL_STOP_HELPER")
+	marker := os.Getenv("SPHR_STOP_HELPER")
 	if marker == "" {
 		t.Skip("run by TestStopSupervisor only")
 	}
 	for {
-		if _, err := os.Stat(marker); err == nil && os.Getenv("LLMPOOL_STOP_IGNORE") == "" {
+		if _, err := os.Stat(marker); err == nil && os.Getenv("SPHR_STOP_IGNORE") == "" {
 			os.Exit(0)
 		}
 		time.Sleep(50 * time.Millisecond)
@@ -478,9 +478,9 @@ func TestStopSupervisor(t *testing.T) {
 	for _, ignore := range []bool{false, true} {
 		os.Remove(stoppingPath())
 		cmd := exec.Command(os.Args[0], "-test.run=^TestStopHelper$")
-		cmd.Env = append(os.Environ(), "LLMPOOL_STOP_HELPER="+stoppingPath())
+		cmd.Env = append(os.Environ(), "SPHR_STOP_HELPER="+stoppingPath())
 		if ignore {
-			cmd.Env = append(cmd.Env, "LLMPOOL_STOP_IGNORE=1")
+			cmd.Env = append(cmd.Env, "SPHR_STOP_IGNORE=1")
 		}
 		if err := cmd.Start(); err != nil {
 			t.Fatal(err)
@@ -497,7 +497,7 @@ func TestStopSupervisor(t *testing.T) {
 	}
 }
 
-// A process id given to another program after llmpool's ended is not taken for
+// A process id given to another program after spareheadroom's ended is not taken for
 // it, though its path holds the name; a name cut short still is.
 func TestSameProgram(t *testing.T) {
 	for _, c := range []struct {
@@ -505,15 +505,15 @@ func TestSameProgram(t *testing.T) {
 		same       bool
 	}{
 		{"llama-server.exe", "llama-server", true},
-		{"/Users/someone/llmpool/bin/llama-server", "llama-server", true},
-		{"/Applications/Some App.app/Contents/MacOS/llmpool", "llmpool", true},
-		{"/Users/someone/llmpool/notes-app", "llmpool", false},
-		{"/Applications/llmpool helper.app/Contents/MacOS/helper", "llmpool", false},
-		{"llmpool-old.exe", "llmpool", false},
+		{"/Users/someone/spareheadroom/bin/llama-server", "llama-server", true},
+		{"/Applications/Some App.app/Contents/MacOS/sphr", "sphr", true},
+		{"/Users/someone/sphr/notes-app", "sphr", false},
+		{"/Applications/sphr helper.app/Contents/MacOS/helper", "sphr", false},
+		{"sphr-old.exe", "sphr", false},
 		{"ggml-rpc-server", "ggml-rpc-server", true},
 		{"a-long-program-", "a-long-program-name", true}, // Linux keeps 15 characters
 		{"a-long-program-name-that.e", "a-long-program-name-that", true},
-		{"llmpool.ex", "llmpool", false}, // too short to be a cut name
+		{"sphr.ex", "sphr", false}, // too short to be a cut name
 		{"another-long-program", "a-long-program-name", false},
 		{"llama", "llama-server", false},
 	} {

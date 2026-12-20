@@ -57,17 +57,17 @@ func (s *State) find(role string) int {
 	return slices.IndexFunc(s.Procs, func(p Proc) bool { return p.role() == role })
 }
 
-// stateDir is llmpool's folder. The temp folder stands in only on Windows,
+// stateDir is spareheadroom's folder. The temp folder stands in only on Windows,
 // where it is the account's own; elsewhere run refuses first.
 func stateDir() string {
 	base, err := os.UserCacheDir()
 	if err != nil {
 		base = os.TempDir()
 	}
-	return filepath.Join(base, "llmpool")
+	return filepath.Join(base, "spareheadroom")
 }
 
-// stateDirMissing says why llmpool's folder cannot be found on goos, given
+// stateDirMissing says why spareheadroom's folder cannot be found on goos, given
 // what os.UserCacheDir returned, or nil when it can.
 func stateDirMissing(goos string, cacheErr error) error {
 	if goos == "windows" || cacheErr == nil {
@@ -77,7 +77,7 @@ func stateDirMissing(goos string, cacheErr error) error {
 	if goos == "darwin" {
 		set = "HOME"
 	}
-	return fmt.Errorf("llmpool keeps its secret, API key and llama.cpp in a folder in this account's home folder, and found no home folder for this account (%v). It does not use the temp folder instead, as other accounts can see into it. Set %s to a folder this account owns, then run the command again", cacheErr, set)
+	return fmt.Errorf("spareheadroom keeps its secret, API key and llama.cpp in a folder in this account's home folder, and found no home folder for this account (%v). It does not use the temp folder instead, as other accounts can see into it. Set %s to a folder this account owns, then run the command again", cacheErr, set)
 }
 
 func stateDirErr() error {
@@ -149,7 +149,7 @@ func launch(logName string, env []string, prog string, args ...string) (*os.Proc
 	if err != nil {
 		return nil, Proc{}, err
 	}
-	logFile.Chmod(0o600) // a log an older llmpool left keeps its mode otherwise
+	logFile.Chmod(0o600) // a log an older spareheadroom left keeps its mode otherwise
 	defer logFile.Close()
 
 	cmd := exec.Command(prog, args...)
@@ -299,9 +299,9 @@ func waitHealthy(ctx context.Context, url string, host Proc, note func(time.Dura
 func loadingNote(waited time.Duration, workers bool) string {
 	s := fmt.Sprintf("  still loading after %s.", waited)
 	if workers {
-		s += " The first load sends each worker its share of the model, which can take many minutes over Wi-Fi; with `llmpool worker -cache`, later loads skip that."
+		s += " The first load sends each worker its share of the model, which can take many minutes over Wi-Fi; with `sphr worker -cache`, later loads skip that."
 	}
-	return s + " `llmpool status` shows what is running."
+	return s + " `sphr status` shows what is running."
 }
 
 // loadHint adds what to try when llama-server ended while loading with drafting
@@ -310,7 +310,7 @@ func loadHint(err error, drafting bool) error {
 	if err == nil || !drafting {
 		return err
 	}
-	return fmt.Errorf("%w\nThis model file's draft layer was switched on. If the lines above mention the draft, MTP or speculative decoding, add \"--spec-type\", \"none\" to \"server_args\" in llmpool.json and run `llmpool start` again.", err)
+	return fmt.Errorf("%w\nThis model file's draft layer was switched on. If the lines above mention the draft, MTP or speculative decoding, add \"--spec-type\", \"none\" to \"server_args\" in sphr.json and run `sphr start` again.", err)
 }
 
 // What llama.cpp b12774 prints when it cannot use a model's draft layer: it
@@ -360,7 +360,7 @@ func loadModel(ctx context.Context, cfg *Config, p Plan, st *State, args []strin
 	}
 
 	fmt.Printf("llama.cpp could not use this model's draft layer, so the model is loaded once more without drafting. It said:\n  %s\n", reason)
-	fmt.Println("To skip the failed try next time, add \"--spec-type\", \"none\" to \"server_args\" in llmpool.json.")
+	fmt.Println("To skip the failed try next time, add \"--spec-type\", \"none\" to \"server_args\" in sphr.json.")
 	if err := readyAgain(ctx, cfg, st, pooled); err != nil {
 		return err
 	}
@@ -376,9 +376,9 @@ func loadModel(ctx context.Context, cfg *Config, p Plan, st *State, args []strin
 	return waitHealthy(ctx, st.serverURL(), st.Procs[h], noting)
 }
 
-var errStopped = errors.New("the pool was stopped by `llmpool stop` before the second load")
+var errStopped = errors.New("the pool was stopped by `sphr stop` before the second load")
 
-// stopped reports whether `llmpool stop` ended this start from another window:
+// stopped reports whether `sphr stop` ended this start from another window:
 // it removes the state file, or a later start has written its own.
 func stopped(st *State) bool {
 	now, err := loadState()
@@ -416,7 +416,7 @@ func readyAgain(ctx context.Context, cfg *Config, st *State, pooled bool) error 
 			return ctx.Err()
 		}
 		if ask(w) != answered {
-			return fmt.Errorf("worker %q no longer answers after the failed load. Start `llmpool worker` again on that machine, then run `llmpool start`", w.Name)
+			return fmt.Errorf("worker %q no longer answers after the failed load. Start `sphr worker` again on that machine, then run `sphr start`", w.Name)
 		}
 	}
 	return nil
@@ -453,7 +453,7 @@ func reachWorkers(ctx context.Context, cfg *Config, st *State) error {
 			if w.Local {
 				return fmt.Errorf("worker %q did not come up; see %s", w.Name, filepath.Join(stateDir(), "worker-"+w.Name+".log"))
 			}
-			return fmt.Errorf("worker %q at %s is not reachable. Start it on that machine with `llmpool worker`", w.Name, w.Addr)
+			return fmt.Errorf("worker %q at %s is not reachable. Start it on that machine with `sphr worker`", w.Name, w.Addr)
 		}
 		if w.Secret == "" {
 			continue
@@ -529,7 +529,7 @@ func localWorkerArgs(w Worker) []string {
 // tunnelArgs is the environment and command line of the encrypted link to w.
 // The secret goes in the environment: a command line can be read by other users.
 func tunnelArgs(w Worker, via string) (env, args []string) {
-	return []string{"LLMPOOL_SECRET=" + w.Secret}, []string{"tunnel", "-listen", via, "-to", w.Addr}
+	return []string{"SPHR_SECRET=" + w.Secret}, []string{"tunnel", "-listen", via, "-to", w.Addr}
 }
 
 func printPlan(cfg *Config, devs []Device, p Plan) {
@@ -550,9 +550,9 @@ func printPlan(cfg *Config, devs []Device, p Plan) {
 		if spill, ok := spillBytes(cfg.Model, n, p.Total); ok && p.CPUExperts == 0 {
 			fmt.Println("  " + spillAdvice(spill))
 			if name, sure, ok := smallerSibling(cfg.Model); ok && sure {
-				fmt.Printf("  Faster choice: %s, in the same folder, is a smaller, more compressed copy of this model. It is likely to fit with fewer or no layers on the processor, and its answers can differ slightly. llmpool uses \"model\" in llmpool.json until you change it.\n", name)
+				fmt.Printf("  Faster choice: %s, in the same folder, is a smaller, more compressed copy of this model. It is likely to fit with fewer or no layers on the processor, and its answers can differ slightly. spareheadroom uses \"model\" in sphr.json until you change it.\n", name)
 			} else if ok {
-				fmt.Printf("  Possibly faster: %s, in the same folder, may be a smaller, more compressed copy of this model: its architecture, size label and layer count are the same, under another name. Check that it is the model you want before you switch. llmpool uses \"model\" in llmpool.json until you change it.\n", name)
+				fmt.Printf("  Possibly faster: %s, in the same folder, may be a smaller, more compressed copy of this model: its architecture, size label and layer count are the same, under another name. Check that it is the model you want before you switch. spareheadroom uses \"model\" in sphr.json until you change it.\n", name)
 			}
 		}
 	}
@@ -594,7 +594,7 @@ func spillBytes(path string, hostLayers, total int) (int64, bool) {
 // spillAdvice says how much of the model, spill bytes, fits on no device.
 func spillAdvice(spill int64) string {
 	gb := float64(spill) / 1e9
-	return fmt.Sprintf("About %.1f GB of the model fits on no device. A model file about that much smaller would leave nothing on the processor, and a smaller \"ctx\" makes some room too. `llmpool plan` shows the result of either without loading the model.", gb)
+	return fmt.Sprintf("About %.1f GB of the model fits on no device. A model file about that much smaller would leave nothing on the processor, and a smaller \"ctx\" makes some room too. `sphr plan` shows the result of either without loading the model.", gb)
 }
 
 // smallerSibling names another file in the model's folder that is the same
@@ -686,7 +686,7 @@ func moeAdvice(p Plan) string {
 	for i, d := range p.Devices {
 		// A worker's device can be in the plan with no layers on it.
 		if strings.Contains(d.Label, "/") && i < len(p.Layers) && p.Layers[i] > 0 {
-			return "A mixture-of-experts model can generate faster on this machine alone, where no token waits on the network, though it then reads prompts more slowly. A copy of llmpool.json with no workers tries that."
+			return "A mixture-of-experts model can generate faster on this machine alone, where no token waits on the network, though it then reads prompts more slowly. A copy of sphr.json with no workers tries that."
 		}
 	}
 	return ""
@@ -707,9 +707,9 @@ func refuseIfRunning() error {
 		return nil
 	}
 	if _, waiting := st.restarting(); waiting {
-		return errors.New("the pool's supervisor is waiting to start llama-server again (`llmpool status` says for what); run `llmpool stop` first")
+		return errors.New("the pool's supervisor is waiting to start llama-server again (`sphr status` says for what); run `sphr stop` first")
 	}
-	return errors.New("the pool is already running; run `llmpool stop` first")
+	return errors.New("the pool is already running; run `sphr stop` first")
 }
 
 // draftArgs switches on speculative decoding when the model file carries its
@@ -919,7 +919,7 @@ func cmdStart(cfg *Config) error {
 		}
 		if err := startRelay(cfg, st); err != nil {
 			stopAll(st)
-			return fmt.Errorf("the relay did not start: %w. Everything was stopped; run `llmpool start` again, or set \"relay\" to false", err)
+			return fmt.Errorf("the relay did not start: %w. Everything was stopped; run `sphr start` again, or set \"relay\" to false", err)
 		}
 	}
 	// The supervisor waits for lost workers; with none in use it has no job.
@@ -931,7 +931,7 @@ func cmdStart(cfg *Config) error {
 		}
 		if err := startSupervisor(cfg, st); err != nil {
 			stopAll(st)
-			return fmt.Errorf("the supervisor did not start: %w. Everything was stopped; run `llmpool start` again, or set \"supervise\" to false", err)
+			return fmt.Errorf("the supervisor did not start: %w. Everything was stopped; run `sphr start` again, or set \"supervise\" to false", err)
 		}
 	}
 	// A Ctrl+C during the last start is seen here. stop ends ctx too, so it
@@ -954,7 +954,7 @@ func cmdStart(cfg *Config) error {
 
 var errInterrupted = errors.New("interrupted; everything this start had begun is stopped again")
 
-// startSupervisor starts `llmpool supervise`, which outlives this command.
+// startSupervisor starts `sphr supervise`, which outlives this command.
 func startSupervisor(cfg *Config, st *State) error {
 	self, err := os.Executable()
 	if err != nil {
@@ -1032,7 +1032,7 @@ func stopSupervisor(st *State, sup Proc) (*State, error) {
 	}
 	for deadline := time.Now().Add(10 * time.Second); alive(sup); time.Sleep(200 * time.Millisecond) {
 		if time.Now().After(deadline) {
-			return nil, fmt.Errorf("the supervisor (pid %d) did not end. End that process yourself, then run `llmpool stop` again", sup.PID)
+			return nil, fmt.Errorf("the supervisor (pid %d) did not end. End that process yourself, then run `sphr stop` again", sup.PID)
 		}
 	}
 	if now, err := loadState(); err == nil && now != nil {
@@ -1081,13 +1081,13 @@ func cmdStatus(showKey bool) error {
 	case showKey && key != "":
 		fmt.Printf("  API key:   %s\n", key)
 	case showKey:
-		fmt.Println("  llmpool gave this pool no API key")
+		fmt.Println("  spareheadroom gave this pool no API key")
 	}
 	// Asked now, a relay still running in front would make it look as if loading.
 	if h := st.find("host"); h >= 0 && !alive(st.Procs[h]) {
 		line := fmt.Sprintf("  %s is not answering: llama-server is not running.", st.URL)
 		if !restarting && why == "" {
-			line += " Run `llmpool stop`, then `llmpool start`."
+			line += " Run `sphr stop`, then `sphr start`."
 		}
 		fmt.Println(line)
 		return nil
@@ -1111,7 +1111,7 @@ func cmdStatus(showKey bool) error {
 
 // procLabel names a process for status: by its program, or by its role when
 // another process runs the same program, as the supervisor and every
-// encrypted link are all llmpool itself.
+// encrypted link are all spareheadroom itself.
 func procLabel(p Proc, all []Proc) string {
 	for _, q := range all {
 		if q.Name == p.Name && q.Log != p.Log {
@@ -1133,7 +1133,7 @@ func (s *State) lostWorker() string {
 			continue
 		}
 		if logTailHas(p.Log, rpcGaveUp) {
-			return "llama-server stopped because a worker stopped answering. Start `llmpool worker` again on any helper machine where it is no longer running, then run `llmpool stop` and `llmpool start`."
+			return "llama-server stopped because a worker stopped answering. Start `sphr worker` again on any helper machine where it is no longer running, then run `sphr stop` and `sphr start`."
 		}
 	}
 	return ""
@@ -1188,7 +1188,7 @@ func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, ca
 		return err
 	}
 	if newSecret {
-		fmt.Println("This worker has a new secret: a host with the old one is refused until its llmpool.json has the line with the new one.")
+		fmt.Println("This worker has a new secret: a host with the old one is refused until its sphr.json has the line with the new one.")
 	}
 	// Before anything is lent, so the host's plan counts what closing gives back.
 	if closing != "" {
@@ -1213,7 +1213,7 @@ func cmdWorker(llamaDir, listen, devices, allow, closing string, threads int, ca
 	var open func(net.Conn) (net.Conn, error)
 	if allowed != nil || key != nil {
 		// rpc-server can neither refuse a caller nor encrypt, so it listens on
-		// this machine only and llmpool passes on the connections it accepts:
+		// this machine only and spareheadroom passes on the connections it accepts:
 		// those from -allow addresses, and with -secret only over the encrypted
 		// link and only from a host that knows the secret.
 		if key != nil {
@@ -1330,7 +1330,7 @@ func announce(llamaDir, listen, devices string, allowed []net.IP, secret string,
 	addrs := lanAddrs()
 	secretAlone := func() {
 		if secret != "" && showSecret {
-			fmt.Printf("This worker's secret, for its line in llmpool.json on the host: \"secret\":\"%s\"\n", secret)
+			fmt.Printf("This worker's secret, for its line in sphr.json on the host: \"secret\":\"%s\"\n", secret)
 		}
 	}
 	if !reachable(listen) {
@@ -1371,10 +1371,10 @@ func announce(llamaDir, listen, devices string, allowed []net.IP, secret string,
 		shown = net.JoinHostPort(addrs[0], port)
 	}
 	if secret != "" && !showSecret {
-		fmt.Printf("To add this worker by hand, put this in \"workers\" in llmpool.json, with the \"secret\" this worker printed when it first started:\n  %s\n", workerEntry(hostName(), shown, devs, "", false, ""))
+		fmt.Printf("To add this worker by hand, put this in \"workers\" in sphr.json, with the \"secret\" this worker printed when it first started:\n  %s\n", workerEntry(hostName(), shown, devs, "", false, ""))
 		fmt.Println("The secret is left out here so it does not land in logs. To print the line with it again, start the worker with -show-secret.")
 	} else {
-		fmt.Printf("`llmpool init` on the host looks for this worker on the network. To add it by hand, put this in \"workers\" in llmpool.json:\n  %s\n", workerEntry(hostName(), shown, devs, secret, false, ""))
+		fmt.Printf("`sphr init` on the host looks for this worker on the network. To add it by hand, put this in \"workers\" in sphr.json:\n  %s\n", workerEntry(hostName(), shown, devs, secret, false, ""))
 	}
 	if guessed && len(addrs) > 1 {
 		fmt.Printf("This machine has more than one address. If the host cannot connect, use %s in that line instead.\n", strings.Join(addrs[1:], " or "))
@@ -1388,7 +1388,7 @@ func openWarning(listen string) string {
 		" can use this machine. Only do this on a network you trust, or pass -secret to encrypt the link, or -allow with your host's address."
 }
 
-// workerEntry is the line for "workers" in llmpool.json. locked and build are
+// workerEntry is the line for "workers" in sphr.json. locked and build are
 // for the answer to a network search, which says a secret is needed but never
 // what it is, and which llama.cpp build the worker runs.
 func workerEntry(name, addr string, devices []string, secret string, locked bool, build string) string {

@@ -20,7 +20,7 @@ import (
 	"time"
 )
 
-// With "relay": true, llama-server listens on 127.0.0.1 only and `llmpool
+// With "relay": true, llama-server listens on 127.0.0.1 only and `sphr
 // relay` takes the pool's address in its place. It passes every request on
 // and changes one thing: a system or developer message that comes late in
 // "messages" is moved up to where the system prompt goes. Some chat templates refuse a late
@@ -42,7 +42,7 @@ const (
 // reads; tests shorten it.
 var relayBodyTime = 2 * time.Minute
 
-// startRelay starts `llmpool relay` on the pool's address, in front of
+// startRelay starts `sphr relay` on the pool's address, in front of
 // llama-server on st.Upstream, and waits until it takes connections.
 func startRelay(cfg *Config, st *State) error {
 	self, err := os.Executable()
@@ -220,7 +220,7 @@ func readBody(r io.Reader, size int64) ([]byte, error) {
 // error shape of the route's API, so a client shows the reason and not just a
 // status code.
 func downBody(path string) []byte {
-	const msg = "llama-server is not answering behind llmpool's relay; `llmpool status` on the host says why"
+	const msg = "llama-server is not answering behind spareheadroom's relay; `sphr status` on the host says why"
 	var body any = map[string]any{"error": map[string]string{"message": msg, "type": "server_error"}}
 	if path == "/v1/messages" {
 		body = map[string]any{"type": "error", "error": map[string]string{"type": "api_error", "message": msg}}

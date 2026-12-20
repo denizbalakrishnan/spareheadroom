@@ -16,7 +16,7 @@ import (
 
 func dedicateFlags(t *testing.T, args ...string) *flag.FlagSet {
 	t.Helper()
-	fs := flag.NewFlagSet("llmpool dedicate", flag.ContinueOnError)
+	fs := flag.NewFlagSet("sphr dedicate", flag.ContinueOnError)
 	workerFlags(fs)
 	if err := fs.Parse(args); err != nil {
 		t.Fatal(err)
@@ -25,7 +25,7 @@ func dedicateFlags(t *testing.T, args ...string) *flag.FlagSet {
 }
 
 var someone = dedication{
-	Program: `C:\Users\some one\AppData\Local\llmpool\bin\llmpool.exe`,
+	Program: `C:\Users\some one\AppData\Local\spareheadroom\bin\sphr.exe`,
 	Args:    []string{"worker", "-listen=0.0.0.0:50052", "-secret", `-llama=D:\tools <new> & co\llama dir\`},
 	User:    `EXAMPLE-PC\someone`,
 	SID:     "S-1-5-21-1111111111-2222222222-3333333333-1001",
@@ -184,7 +184,7 @@ func TestUTF16File(t *testing.T) {
 
 func TestLaunchdPlist(t *testing.T) {
 	d := dedication{
-		Program: "/Users/someone/.local/bin/llmpool",
+		Program: "/Users/someone/.local/bin/sphr",
 		Args:    []string{"worker", "-listen=0.0.0.0:50052", "-llama=/Users/someone/llama <a&b>"},
 		User:    "someone", Home: "/Users/someone",
 	}
@@ -204,14 +204,14 @@ func TestLaunchdPlist(t *testing.T) {
 
 func TestSystemdUnit(t *testing.T) {
 	d := dedication{
-		Program: "/home/someone/.local/bin/llmpool",
+		Program: "/home/someone/.local/bin/sphr",
 		Args:    []string{"worker", "-listen=0.0.0.0:50052", `-llama=/home/someone/my "llama" 100%`},
 		User:    "someone",
 	}
 	unit := systemdUnit(d)
 	for _, want := range []string{
 		"User=someone\n",
-		`ExecStart=/home/someone/.local/bin/llmpool worker -listen=0.0.0.0:50052 "-llama=/home/someone/my \"llama\" 100%%"` + "\n",
+		`ExecStart=/home/someone/.local/bin/sphr worker -listen=0.0.0.0:50052 "-llama=/home/someone/my \"llama\" 100%%"` + "\n",
 		"WantedBy=multi-user.target",
 	} {
 		if !strings.Contains(unit, want) {
@@ -226,27 +226,27 @@ func TestSystemdUnit(t *testing.T) {
 func TestDedicationText(t *testing.T) {
 	for goos, wants := range map[string][]string{
 		"windows": {
-			`schtasks /Create /TN "llmpool worker" /XML "C:\Users\someone\AppData\Local\llmpool\llmpool-worker.xml"`,
-			`schtasks /Delete /TN "llmpool worker" /F`,
-			"llmpool has not created the task, and has changed nothing else.",
-			`"C:\Users\some one\AppData\Local\llmpool\bin\llmpool.exe" worker -listen=0.0.0.0:50052 -secret`,
+			`schtasks /Create /TN "sphr worker" /XML "C:\Users\someone\AppData\Local\spareheadroom\sphr-worker.xml"`,
+			`schtasks /Delete /TN "sphr worker" /F`,
+			"spareheadroom has not created the task, and has changed nothing else.",
+			`"C:\Users\some one\AppData\Local\spareheadroom\bin\sphr.exe" worker -listen=0.0.0.0:50052 -secret`,
 			`as EXAMPLE-PC\someone with no password stored`,
 		},
 		"darwin": {
-			"sudo install -m 644 -o root -g wheel 'C:\\Users\\someone\\AppData\\Local\\llmpool\\llmpool-worker.xml' /Library/LaunchDaemons/com.llmpool.worker.plist",
-			"sudo launchctl bootstrap system /Library/LaunchDaemons/com.llmpool.worker.plist",
-			"sudo launchctl bootout system/com.llmpool.worker",
-			"llmpool has not installed it", "<key>ProgramArguments</key>", "never been tried on a Mac",
+			"sudo install -m 644 -o root -g wheel 'C:\\Users\\someone\\AppData\\Local\\spareheadroom\\sphr-worker.xml' /Library/LaunchDaemons/com.spareheadroom.worker.plist",
+			"sudo launchctl bootstrap system /Library/LaunchDaemons/com.spareheadroom.worker.plist",
+			"sudo launchctl bootout system/com.spareheadroom.worker",
+			"spareheadroom has not installed it", "<key>ProgramArguments</key>", "never been tried on a Mac",
 		},
 		"linux": {
-			"sudo systemctl enable llmpool-worker.service",
-			"sudo systemctl disable --now llmpool-worker.service",
-			"sudo rm /etc/systemd/system/llmpool-worker.service",
-			"llmpool has not installed it", "ExecStart=", "never been tried on Linux",
+			"sudo systemctl enable sphr-worker.service",
+			"sudo systemctl disable --now sphr-worker.service",
+			"sudo rm /etc/systemd/system/sphr-worker.service",
+			"spareheadroom has not installed it", "ExecStart=", "never been tried on Linux",
 		},
 	} {
-		text := strings.Join(dedicationText(someone, goos, `C:\Users\someone\AppData\Local\llmpool\llmpool-worker.xml`), "\n")
-		wants = append(wants, "Untested: whether a worker started with no one logged in can use the graphics card", "llmpool find", "the secret is not written into the definition")
+		text := strings.Join(dedicationText(someone, goos, `C:\Users\someone\AppData\Local\spareheadroom\sphr-worker.xml`), "\n")
+		wants = append(wants, "Untested: whether a worker started with no one logged in can use the graphics card", "sphr find", "the secret is not written into the definition")
 		for _, want := range wants {
 			if !strings.Contains(text, want) {
 				t.Errorf("%s: the text lacks %q:\n%s", goos, want, text)
@@ -256,8 +256,8 @@ func TestDedicationText(t *testing.T) {
 }
 
 func TestWriteDedication(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "llmpool")
-	for goos, name := range map[string]string{"windows": "llmpool-worker.xml", "darwin": "com.llmpool.worker.plist", "linux": "llmpool-worker.service"} {
+	dir := filepath.Join(t.TempDir(), "spareheadroom")
+	for goos, name := range map[string]string{"windows": "sphr-worker.xml", "darwin": "com.spareheadroom.worker.plist", "linux": "sphr-worker.service"} {
 		path, err := writeDedication(someone, goos, dir)
 		if err != nil || path != filepath.Join(dir, name) {
 			t.Fatalf("writeDedication(%s) = %s, %v", goos, path, err)

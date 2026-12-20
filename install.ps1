@@ -1,21 +1,21 @@
-# Installs llmpool for the current user on Windows (x86-64).
+# Installs spareheadroom for the current user on Windows (x86-64).
 #
-#   irm https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.ps1 | iex
+#   irm https://github.com/denizbalakrishnan/spareheadroom/releases/latest/download/install.ps1 | iex
 #
-# What it changes: it puts llmpool.exe in %LOCALAPPDATA%\llmpool\bin, inside
-# llmpool's own folder, adds that folder to your user PATH if it is not there,
-# and runs `llmpool setup`, which downloads llama.cpp into the same llmpool
-# folder. It never asks for administrator rights. Running it again upgrades
-# llmpool. INSTALL.md explains every step and how to undo them.
+# What it changes: it puts sphr.exe in %LOCALAPPDATA%\spareheadroom\bin,
+# inside spareheadroom's own folder, adds that folder to your user PATH if it is
+# not there, and runs `sphr setup`, which downloads llama.cpp into the same
+# spareheadroom folder. It never asks for administrator rights. Running it again
+# upgrades spareheadroom. INSTALL.md explains every step and how to undo them.
 #
 # Optional settings, given as environment variables before running it, for
-# example  $env:LLMPOOL_NO_SETUP = "1"
-#   LLMPOOL_VERSION=v0.1.0      install that release instead of the latest
-#   LLMPOOL_INSTALL_DIR=DIR     put the program in DIR instead
-#   LLMPOOL_NO_MODIFY_PATH=1    leave your user PATH alone
-#   LLMPOOL_NO_SETUP=1          skip `llmpool setup`
-#   LLMPOOL_DOWNLOAD_BASE=URL   take the release files from this web address
-#                               or local folder (for mirrors and tests)
+# example  $env:SPHR_NO_SETUP = "1"
+#   SPHR_VERSION=v0.1.0      install that release instead of the latest
+#   SPHR_INSTALL_DIR=DIR     put the program in DIR instead
+#   SPHR_NO_MODIFY_PATH=1    leave your user PATH alone
+#   SPHR_NO_SETUP=1          skip `sphr setup`
+#   SPHR_DOWNLOAD_BASE=URL   take the release files from this web address
+#                            or local folder (for mirrors and tests)
 
 # Everything runs inside this block: piped into iex, the settings below would
 # otherwise stay changed in your PowerShell window, and a download cut off
@@ -27,48 +27,48 @@
     # Windows PowerShell 5.1 may not offer TLS 1.2 by default, and GitHub requires it.
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-    $repo = 'https://github.com/denizbalakrishnan/llmpool'
-    $asset = 'llmpool-windows-amd64.exe'
+    $repo = 'https://github.com/denizbalakrishnan/spareheadroom'
+    $asset = 'sphr-windows-amd64.exe'
 
     function Say([string]$text) { Write-Host $text }
     # A thrown error stops the script without closing the window it was pasted into.
     function Fail([string]$text) {
         Write-Host ''
-        Write-Host "llmpool was not installed: $text" -ForegroundColor Red
-        throw 'llmpool install stopped.'
+        Write-Host "spareheadroom was not installed: $text" -ForegroundColor Red
+        throw 'spareheadroom install stopped.'
     }
 
-    if ($env:LLMPOOL_DOWNLOAD_BASE) {
-        $base = $env:LLMPOOL_DOWNLOAD_BASE.TrimEnd('/', '\')
-    } elseif ($env:LLMPOOL_VERSION) {
-        $v = $env:LLMPOOL_VERSION
+    if ($env:SPHR_DOWNLOAD_BASE) {
+        $base = $env:SPHR_DOWNLOAD_BASE.TrimEnd('/', '\')
+    } elseif ($env:SPHR_VERSION) {
+        $v = $env:SPHR_VERSION
         if (-not $v.StartsWith('v')) { $v = 'v' + $v }
         $base = "$repo/releases/download/$v"
     } else {
         $base = "$repo/releases/latest/download"
     }
-    if ($env:LLMPOOL_INSTALL_DIR) {
-        $dir = $env:LLMPOOL_INSTALL_DIR
+    if ($env:SPHR_INSTALL_DIR) {
+        $dir = $env:SPHR_INSTALL_DIR
     } else {
-        $dir = Join-Path $env:LOCALAPPDATA 'llmpool\bin'
+        $dir = Join-Path $env:LOCALAPPDATA 'spareheadroom\bin'
     }
-    $exe = Join-Path $dir 'llmpool.exe'
+    $exe = Join-Path $dir 'sphr.exe'
 
-    Say 'Installing llmpool for this user only. Nothing here needs administrator rights.'
+    Say 'Installing spareheadroom for this user only. Nothing here needs administrator rights.'
 
     # A 32-bit PowerShell on 64-bit Windows reports x86 in the first variable
     # and the real processor in the second.
     $arches = @($env:PROCESSOR_ARCHITECTURE, $env:PROCESSOR_ARCHITEW6432)
     try { $arches += [string][Runtime.InteropServices.RuntimeInformation]::OSArchitecture } catch { }
     if ($arches -contains 'ARM64') {
-        Fail "this PC has an ARM processor, and llmpool's Windows release is built for x86-64 (Intel and AMD) processors only. You can build it from source instead: see $repo#build-from-source"
+        Fail "this PC has an ARM processor, and spareheadroom's Windows release is built for x86-64 (Intel and AMD) processors only. You can build it from source instead: see $repo#build-from-source"
     }
     if (-not (($arches -contains 'AMD64') -or ($arches -contains 'X64'))) {
-        Fail "this is 32-bit Windows, and llmpool's Windows release is built for 64-bit Windows only. You can build it from source instead: see $repo#build-from-source"
+        Fail "this is 32-bit Windows, and spareheadroom's Windows release is built for 64-bit Windows only. You can build it from source instead: see $repo#build-from-source"
     }
     Say "1. This computer runs 64-bit Windows on an x86-64 processor, so the file to get is $asset."
 
-    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('llmpool-install-' + [Guid]::NewGuid().ToString('N'))
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('sphr-install-' + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $tmp | Out-Null
     try {
         Say "2. Downloading $asset and its checksum list, SHA256SUMS, from $base"
@@ -104,7 +104,7 @@
 
         Say "4. Putting the program at $exe"
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
-        # A running llmpool.exe cannot be overwritten, but it can be renamed:
+        # A running sphr.exe cannot be overwritten, but it can be renamed:
         # move it aside, put the new one in place, and tidy up when possible.
         $old = "$exe.old"
         if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue }
@@ -123,7 +123,7 @@
         Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
     }
 
-    Say '5. Making sure your terminal can find llmpool.'
+    Say '5. Making sure your terminal can find sphr.'
     $pathChanged = $false
     # The user PATH is read and written as stored, so entries such as
     # %USERPROFILE%\bin stay unexpanded.
@@ -132,52 +132,52 @@
     $entries = @($userPath -split ';' | Where-Object { $_ } | ForEach-Object { [Environment]::ExpandEnvironmentVariables($_).TrimEnd('\') })
     if ($entries -contains $dir.TrimEnd('\')) {
         Say "   $dir is already on your user PATH."
-    } elseif ($env:LLMPOOL_NO_MODIFY_PATH -eq '1') {
-        Say "   $dir is not on your PATH, and LLMPOOL_NO_MODIFY_PATH=1 says to leave it so."
-        Say "   Run llmpool as `"$exe`", or add that folder to your PATH yourself."
+    } elseif ($env:SPHR_NO_MODIFY_PATH -eq '1') {
+        Say "   $dir is not on your PATH, and SPHR_NO_MODIFY_PATH=1 says to leave it so."
+        Say "   Run sphr as `"$exe`", or add that folder to your PATH yourself."
     } else {
         $newPath = $userPath.TrimEnd(';')
         if ($newPath) { $newPath += ';' }
         $key.SetValue('Path', $newPath + $dir, [Microsoft.Win32.RegistryValueKind]::ExpandString)
         # Tell Windows the setting changed, so new terminals see it without signing out.
         try {
-            Add-Type -Namespace LlmpoolInstall -Name Win32 -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wParam, string lParam, uint flags, uint timeout, out UIntPtr result);'
+            Add-Type -Namespace SphrInstall -Name Win32 -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint msg, UIntPtr wParam, string lParam, uint flags, uint timeout, out UIntPtr result);'
             $r = [UIntPtr]::Zero
-            [LlmpoolInstall.Win32]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$r) | Out-Null
+            [SphrInstall.Win32]::SendMessageTimeout([IntPtr]0xffff, 0x1A, [UIntPtr]::Zero, 'Environment', 2, 5000, [ref]$r) | Out-Null
         } catch { }
         $env:Path = "$env:Path;$dir"
         $pathChanged = $true
-        Say "   Added $dir to the end of your user PATH (only for your account), so that new terminals find llmpool."
+        Say "   Added $dir to the end of your user PATH (only for your account), so that new terminals find sphr."
     }
     $key.Close()
 
-    if ($env:LLMPOOL_NO_SETUP -eq '1') {
-        Say '6. Skipping llmpool setup, because LLMPOOL_NO_SETUP=1. Run it yourself before using llmpool: llmpool setup'
+    if ($env:SPHR_NO_SETUP -eq '1') {
+        Say '6. Skipping sphr setup, because SPHR_NO_SETUP=1. Run it yourself before using spareheadroom: sphr setup'
     } else {
-        Say "6. Running llmpool setup. It downloads the llama.cpp build llmpool is tested with into llmpool's own"
+        Say "6. Running sphr setup. It downloads the llama.cpp build spareheadroom is tested with into spareheadroom's own"
         Say '   folder and checks it: about 24 MB, or about 714 MB on a PC with an NVIDIA graphics card.'
         & $exe setup
         if ($LASTEXITCODE -ne 0) {
-            Fail "llmpool itself is installed at $exe, but llmpool setup did not finish. Fix the problem it printed above, then run: llmpool setup"
+            Fail "spareheadroom itself is installed at $exe, but sphr setup did not finish. Fix the problem it printed above, then run: sphr setup"
         }
     }
 
     Say ''
-    Say 'llmpool is installed.'
+    Say 'spareheadroom is installed.'
     if ($pathChanged) {
-        Say 'This window can use llmpool now. Other terminal windows need to be closed and opened again first.'
+        Say 'This window can use spareheadroom now. Other terminal windows need to be closed and opened again first.'
     }
     Say @'
 
 Next, on each computer that helps (a worker), start it and leave it running:
-  llmpool worker -listen 0.0.0.0:50052 -cache -secret
+  sphr worker -listen 0.0.0.0:50052 -cache -secret
 -secret encrypts the link and lets in only a host that has this worker's
 secret. The first time, the worker prints a line that ends with the secret.
 Copy that line now: later starts print it without the secret.
 
 On the computer you sit at (the host), with a model file in .gguf format:
-  llmpool init path/to/model.gguf
-Paste each worker's line between the [ ] of "workers" in llmpool.json, then:
-  llmpool start
+  sphr init path/to/model.gguf
+Paste each worker's line between the [ ] of "workers" in sphr.json, then:
+  sphr start
 '@
 }

@@ -75,7 +75,7 @@ func servePool(t *testing.T, says string) (*Config, Plan, *State) {
 	}
 	ln := listenLocal(t)
 	fakeRPC(ln)
-	t.Setenv("LLMPOOL_TEST_SERVER", says)
+	t.Setenv("SPHR_TEST_SERVER", says)
 	cfg := &Config{LlamaDir: dir, Model: tinyGGUF(t), Listen: "127.0.0.1:" + port, Parallel: 1,
 		Workers: []Worker{{Name: "mac", Addr: ln.Addr().String(), Devices: []string{"MTL0"}}}}
 	plan := Plan{Devices: []Device{{ID: "RPC0", Label: "mac/MTL0"}}, Total: 29, Layers: []int{29}, Args: []string{"-dev", "RPC0", "-ngl", "29"}}
@@ -164,7 +164,7 @@ func TestLoadWorkerGone(t *testing.T) {
 	}
 }
 
-// Ctrl+C, or `llmpool stop` in another window, in the pause between the two
+// Ctrl+C, or `sphr stop` in another window, in the pause between the two
 // loads ends start, and nothing is started.
 func TestLoadEndedInPause(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
@@ -174,7 +174,7 @@ func TestLoadEndedInPause(t *testing.T) {
 		end  func()
 		want error
 	}{
-		{"llmpool stop", func() { os.Remove(statePath()) }, errStopped},
+		{"sphr stop", func() { os.Remove(statePath()) }, errStopped},
 		{"Ctrl+C", cancel, context.Canceled},
 	} {
 		t.Run(c.name, func(t *testing.T) {

@@ -9,7 +9,7 @@ import (
 )
 
 func TestCloseNames(t *testing.T) {
-	names, refused := closeNames(` editor.exe, browser ,BROWSER,, dwm, Explorer.EXE,svchost,System,csrss,winlogon,services,lsass, llama-server, llmpool.exe, ggml-rpc-server, *, note*, "quoted", C:\Windows\notes.exe, Notes++ , Game.net, -F, /T`, false)
+	names, refused := closeNames(` editor.exe, browser ,BROWSER,, dwm, Explorer.EXE,svchost,System,csrss,winlogon,services,lsass, llama-server, sphr.exe, ggml-rpc-server, *, note*, "quoted", C:\Windows\notes.exe, Notes++ , Game.net, -F, /T`, false)
 	if want := []string{"editor.exe", "browser", "Notes++", "Game.net"}; !reflect.DeepEqual(names, want) {
 		t.Errorf("closeNames asks %q; want %q", names, want)
 	}
@@ -19,7 +19,7 @@ func TestCloseNames(t *testing.T) {
 	text := strings.Join(refused, "\n")
 	for _, want := range []string{
 		"dwm is part of Windows", "Explorer.EXE is part of Windows", "System is part of Windows",
-		"llama-server is llmpool's own or llama.cpp's", "llmpool.exe is llmpool's own",
+		"llama-server is spareheadroom's own or llama.cpp's", "sphr.exe is spareheadroom's own",
 		`"*" is not one program's name`, `"note*" is not one program's name`, `notes.exe" is not one program's name`,
 		`"-F" is not one program's name`, `"/T" is not one program's name`,
 	} {
@@ -67,7 +67,7 @@ func TestCloseRefused(t *testing.T) {
 func TestCloseRunsIn(t *testing.T) {
 	in := runsIn
 	t.Cleanup(func() { runsIn = in })
-	runsIn = func() []string { return []string{"llmpool.exe", "bash.exe", "Code.exe", "explorer.exe"} }
+	runsIn = func() []string { return []string{"sphr.exe", "bash.exe", "Code.exe", "explorer.exe"} }
 	names, refused := closeNames("code,editor,Bash.EXE", false)
 	if want := []string{"editor"}; !reflect.DeepEqual(names, want) || len(refused) != 2 || !strings.Contains(refused[0], "runs inside code") {
 		t.Errorf("closeNames asks %q and refuses %q; want only editor asked", names, refused)
@@ -84,7 +84,7 @@ func TestCloseRunsIn(t *testing.T) {
 		t.Errorf("workerHeld suggests closing what the worker runs in:\n%s", got)
 	}
 
-	runsIn = func() []string { return []string{"llmpool", "zsh", "Visual Studio Code.app"} }
+	runsIn = func() []string { return []string{"sphr", "zsh", "Visual Studio Code.app"} }
 	if names, refused := closeNames("Visual Studio Code", true); names != nil || len(refused) != 1 {
 		t.Errorf("closeNames on a Mac asks %q and refuses %q; want it refused", names, refused)
 	}
@@ -94,7 +94,7 @@ func TestCloseRunsIn(t *testing.T) {
 // one whose id was given again to a newer process.
 func TestChainFrom(t *testing.T) {
 	procs := map[int]procNode{
-		10: {20, "llmpool.exe"}, 20: {30, "bash.exe"}, 30: {40, "Code.exe"}, 40: {99, "explorer.exe"},
+		10: {20, "sphr.exe"}, 20: {30, "bash.exe"}, 30: {40, "Code.exe"}, 40: {99, "explorer.exe"},
 		50: {60, "a"}, 60: {50, "b"},
 	}
 	for _, c := range []struct {
@@ -102,9 +102,9 @@ func TestChainFrom(t *testing.T) {
 		reused func(parent, child int) bool
 		want   []string
 	}{
-		{10, nil, []string{"llmpool.exe", "bash.exe", "Code.exe", "explorer.exe"}},
+		{10, nil, []string{"sphr.exe", "bash.exe", "Code.exe", "explorer.exe"}},
 		{50, nil, []string{"a", "b"}},
-		{10, func(parent, child int) bool { return parent == 30 }, []string{"llmpool.exe", "bash.exe"}},
+		{10, func(parent, child int) bool { return parent == 30 }, []string{"sphr.exe", "bash.exe"}},
 		{7, nil, nil},
 	} {
 		if got := chainFrom(c.pid, procs, c.reused); !reflect.DeepEqual(got, c.want) {
@@ -118,11 +118,11 @@ func TestParsePS(t *testing.T) {
   500     1 /Applications/Visual Studio Code.app/Contents/MacOS/Electron
   510   500 /Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper.app/Contents/MacOS/Code Helper
   520   510 /bin/zsh
-  530   520 llmpool
+  530   520 sphr
   bad line
 `
 	got := chainFrom(530, parsePS(out), nil)
-	if want := []string{"llmpool", "zsh", "Visual Studio Code", "Visual Studio Code", "launchd"}; !reflect.DeepEqual(got, want) {
+	if want := []string{"sphr", "zsh", "Visual Studio Code", "Visual Studio Code", "launchd"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("chain from ps = %q; want %q", got, want)
 	}
 }
@@ -273,11 +273,11 @@ func TestClosePrograms(t *testing.T) {
 	var out strings.Builder
 	closePrograms(&out, "editor, game, notes, dwm", "windows")
 	want := strings.Join([]string{
-		"Not asked: dwm is part of Windows, and llmpool leaves Windows alone.",
+		"Not asked: dwm is part of Windows, and spareheadroom leaves Windows alone.",
 		"Asking editor, game, notes to close...",
 		"notes is not running.",
 		"editor closed. It held up to 1.0 GB of graphics memory.",
-		"game is still running and was left so. Either it is asking whether to save your work, or it keeps running in the background. llmpool forces nothing: close it yourself if you want its memory.",
+		"game is still running and was left so. Either it is asking whether to save your work, or it keeps running in the background. spareheadroom forces nothing: close it yourself if you want its memory.",
 		"Graphics memory in use: 3.0 GB before, 2.0 GB now: 1.0 GB freed.",
 	}, "\n") + "\n"
 	if out.String() != want {

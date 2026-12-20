@@ -7,7 +7,7 @@ labels: ""
 
 <!--
 Before you paste anything below, remove:
-- every "secret" value from llmpool.json or from a worker's printed line
+- every "secret" value from sphr.json or from a worker's printed line
 - any --api-key value
 - your network addresses (write 192.168.x.x or "the Mac's address" instead)
 A security problem goes through SECURITY.md, not an issue.
@@ -16,20 +16,20 @@ A security problem goes through SECURITY.md, not an issue.
 **Systems**
 <!-- For each machine: Windows or macOS (and version), processor, RAM, graphics card. Say which is the host and which are workers. -->
 
-**`llmpool version`**
+**`sphr version`**
 <!-- Paste its output from each machine involved. -->
 
 ```
 ```
 
 **The command**
-<!-- Exactly what you ran, and on which machine. Paste llmpool.json too if the command used it, with secrets and addresses removed. -->
+<!-- Exactly what you ran, and on which machine. Paste sphr.json too if the command used it, with secrets and addresses removed. -->
 
 ```
 ```
 
 **What it printed**
-<!-- The whole output, not just the last line. For a pool that stopped, `llmpool status` helps, and so does the end of the log it names. -->
+<!-- The whole output, not just the last line. For a pool that stopped, `sphr status` helps, and so does the end of the log it names. -->
 
 ```
 ```

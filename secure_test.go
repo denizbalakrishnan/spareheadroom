@@ -364,7 +364,7 @@ func TestRelayInTheMiddle(t *testing.T) {
 // Two workers starting together must end up with one secret, or the host's
 // line would match only one of them.
 func TestWorkerSecretRace(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "llmpool", "worker-secret")
+	path := filepath.Join(t.TempDir(), "spareheadroom", "worker-secret")
 	keys := make([][]byte, 8)
 	var wg sync.WaitGroup
 	for i := range keys {
@@ -387,7 +387,7 @@ func TestWorkerSecretRace(t *testing.T) {
 	checkPrivate(t, path)
 }
 
-// `llmpool worker` prints the secret on its first start and with -show-secret only.
+// `sphr worker` prints the secret on its first start and with -show-secret only.
 func TestSecretForWorker(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "worker-secret")
 	if key, show, err := secretForWorker(path, false, true, false); key != nil || show || err != nil {
@@ -405,7 +405,7 @@ func TestSecretForWorker(t *testing.T) {
 // -new-secret replaces the secret, prints it once like a first start, and
 // with no secret yet makes the first one.
 func TestNewSecret(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "llmpool", "worker-secret")
+	path := filepath.Join(t.TempDir(), "spareheadroom", "worker-secret")
 	first, show, err := secretForWorker(path, false, false, true)
 	if err != nil || len(first) != secretLen || !show {
 		t.Fatalf("-new-secret with no secret yet = %x, %v, %v; want a new one, shown", first, show, err)
@@ -486,7 +486,7 @@ func TestAnnounceSecretAlone(t *testing.T) {
 }
 
 func TestWorkerSecret(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "llmpool", "worker-secret")
+	path := filepath.Join(t.TempDir(), "spareheadroom", "worker-secret")
 	first, made, err := workerSecret(path)
 	if err != nil || len(first) != 16 || !made {
 		t.Fatalf("first call = %x, %v, %v; want 16 new bytes, made", first, made, err)

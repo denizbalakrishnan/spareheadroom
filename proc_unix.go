@@ -60,12 +60,12 @@ func listPrograms() []string {
 // The application may ask about unsaved work, or stay.
 func requestClose(name string) error {
 	if runtime.GOOS != "darwin" {
-		return fmt.Errorf("llmpool cannot ask a program to close on %s", runtime.GOOS)
+		return fmt.Errorf("spareheadroom cannot ask a program to close on %s", runtime.GOOS)
 	}
 	if err := closeRefused(name, true); err != nil {
 		return err
 	}
-	// macOS may first ask whether llmpool may control the application, in a
+	// macOS may first ask whether spareheadroom may control the application, in a
 	// window nobody may be there to answer.
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -86,10 +86,10 @@ func keepAwake() error {
 		if _, err := exec.LookPath("systemd-inhibit"); err != nil {
 			return errors.New("systemd-inhibit was not found")
 		}
-		cmd = exec.Command("systemd-inhibit", "--what=sleep:idle", "--who=llmpool", "--why=lending this machine",
+		cmd = exec.Command("systemd-inhibit", "--what=sleep:idle", "--who=spareheadroom", "--why=lending this machine",
 			"tail", "--pid="+pid, "-f", "/dev/null")
 	default:
-		return fmt.Errorf("llmpool cannot ask %s to stay awake", runtime.GOOS)
+		return fmt.Errorf("spareheadroom cannot ask %s to stay awake", runtime.GOOS)
 	}
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out

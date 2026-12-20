@@ -1,10 +1,10 @@
 # Contributing
 
-Reports of failed runs and new measurements help the most, because llmpool has been tested on one pair of machines. Code is welcome too, within the rules below.
+Reports of failed runs and new measurements help the most, because spareheadroom has been tested on one pair of machines. Code is welcome too, within the rules below.
 
 ## Reporting a failed run
 
-Open an issue with the "It did not work" template. It asks for your systems, the output of `llmpool version`, the command and what it printed. Before you paste anything, remove secrets (any `"secret"` value, any `--api-key`) and your network addresses.
+Open an issue with the "It did not work" template. It asks for your systems, the output of `sphr version`, the command and what it printed. Before you paste anything, remove secrets (any `"secret"` value, any `--api-key`) and your network addresses.
 
 A security problem goes through [SECURITY.md](SECURITY.md) instead, not a public issue.
 
@@ -35,6 +35,6 @@ Every number in the README, INSTALL.md or the visual guide must have a row or no
 
 ## What the project will not take
 
-- Bundling llama.cpp or its libraries in llmpool's release files. `llmpool setup` downloads a pinned build and checks it.
+- Bundling llama.cpp or its libraries in spareheadroom's release files. `sphr setup` downloads a pinned build and checks it.
 - Dependencies outside Go's standard library.
 - Numbers without a method: a speed or memory figure with no date, setup and run count behind it.

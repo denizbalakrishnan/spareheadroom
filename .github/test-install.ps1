@@ -4,13 +4,13 @@ $ErrorActionPreference = 'Stop'
 $src = Get-Content -Raw install.ps1
 $dir = Join-Path $env:RUNNER_TEMP ("ps-" + $PSVersionTable.PSVersion.Major + "\bin")
 
-$env:LLMPOOL_DOWNLOAD_BASE = "$env:RUNNER_TEMP\good"
-$env:LLMPOOL_INSTALL_DIR = $dir
+$env:SPHR_DOWNLOAD_BASE = "$env:RUNNER_TEMP\good"
+$env:SPHR_INSTALL_DIR = $dir
 $src | Invoke-Expression
 $src | Invoke-Expression
-& "$dir\llmpool.exe" version
-if ($LASTEXITCODE -ne 0) { throw 'the installed llmpool did not run' }
-$before = (Get-FileHash "$dir\llmpool.exe").Hash
+& "$dir\sphr.exe" version
+if ($LASTEXITCODE -ne 0) { throw 'the installed spareheadroom did not run' }
+$before = (Get-FileHash "$dir\sphr.exe").Hash
 
 function Assert-Refused([string]$what) {
     $refused = $false
@@ -18,14 +18,14 @@ function Assert-Refused([string]$what) {
     if (-not $refused) { throw "install.ps1 accepted $what" }
 }
 
-$env:LLMPOOL_DOWNLOAD_BASE = "$env:RUNNER_TEMP\bad"
+$env:SPHR_DOWNLOAD_BASE = "$env:RUNNER_TEMP\bad"
 Assert-Refused 'a tampered file over an existing install'
-if ((Get-FileHash "$dir\llmpool.exe").Hash -ne $before) { throw 'a refused install changed the program' }
-$env:LLMPOOL_INSTALL_DIR = "$dir-fresh"
+if ((Get-FileHash "$dir\sphr.exe").Hash -ne $before) { throw 'a refused install changed the program' }
+$env:SPHR_INSTALL_DIR = "$dir-fresh"
 Assert-Refused 'a tampered file'
-if (Test-Path $env:LLMPOOL_INSTALL_DIR) { throw 'a refused install left files behind' }
+if (Test-Path $env:SPHR_INSTALL_DIR) { throw 'a refused install left files behind' }
 
-$env:LLMPOOL_DOWNLOAD_BASE = "$env:RUNNER_TEMP\good"
+$env:SPHR_DOWNLOAD_BASE = "$env:RUNNER_TEMP\good"
 $env:PROCESSOR_ARCHITECTURE = 'ARM64'
 Assert-Refused 'an ARM processor'
 Write-Host 'install.ps1 checks passed'

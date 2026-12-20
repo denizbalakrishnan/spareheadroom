@@ -1,5 +1,5 @@
-// llmpool runs one model across several machines. llama.cpp does the
-// inference; llmpool decides the split and starts and stops the pieces.
+// spareheadroom runs one model across several machines. llama.cpp does the
+// inference; spareheadroom decides the split and starts and stops the pieces.
 package main
 
 import (
@@ -16,41 +16,41 @@ import (
 // version is set by the release build.
 var version = "dev"
 
-const usage = `llmpool - run one AI model across several computers (llama.cpp underneath)
+const usage = `sphr - run one AI model across several computers (llama.cpp underneath)
 
 Once, on every machine:
-  llmpool setup  [-backend cuda|vulkan|cpu] [-force]
-                                           download the llama.cpp build llmpool uses
+  sphr setup  [-backend cuda|vulkan|cpu] [-force]
+                                        download the llama.cpp build spareheadroom uses
 
 On each helper machine (a worker):
-  llmpool worker -listen ADDRESS:PORT [-allow HOST_ADDRESS] [-secret [-show-secret] | -new-secret] [-awake] [-devices A,B] [-threads N] [-cache]
-                 [-close PROGRAMS]
-                                           lend this machine; -allow refuses every machine but the host; -secret encrypts the link
-                                           (its secret is printed only the first time; -show-secret prints it again;
-                                           -new-secret replaces it, and hosts need the new line);
-                                           -awake keeps the machine from sleeping while the worker runs;
-                                           -close "editor,game" first asks every window of those programs to close and forces none;
-                                           a program that does not close is reported and left running
-  llmpool doctor -host HOST_ADDRESS        check this machine's side: llama.cpp, that its worker answers, and the way to the host
-  llmpool dedicate [worker options]        write, but do not install, a definition that starts this worker when the machine
-                                           starts, before anyone logs in, and print the commands to install and remove it
+  sphr worker -listen ADDRESS:PORT [-allow HOST_ADDRESS] [-secret [-show-secret] | -new-secret] [-awake] [-devices A,B] [-threads N] [-cache]
+              [-close PROGRAMS]
+                                        lend this machine; -allow refuses every machine but the host; -secret encrypts the link
+                                        (its secret is printed only the first time; -show-secret prints it again;
+                                        -new-secret replaces it, and hosts need the new line);
+                                        -awake keeps the machine from sleeping while the worker runs;
+                                        -close "editor,game" first asks every window of those programs to close and forces none;
+                                        a program that does not close is reported and left running
+  sphr doctor -host HOST_ADDRESS        check this machine's side: llama.cpp, that its worker answers, and the way to the host
+  sphr dedicate [worker options]        write, but do not install, a definition that starts this worker when the machine
+                                        starts, before anyone logs in, and print the commands to install and remove it
 
 On the machine you use (the host):
-  llmpool model  [-dir FOLDER] [NAME]      list the model files llmpool can download, with their sizes and licences;
-                                           with NAME, download that one, continue it if it was cut off, and check it
-  llmpool init   [-config llmpool.json] [-yes] MODEL.gguf
-                                           write a settings file for this model, asking which workers found on the network to add;
-                                           -yes adds them all without asking, trusting every machine that answers
-  llmpool find                             list the workers on the network, and any on another llama.cpp build than this one needs
-  llmpool start  [-config llmpool.json]    start the pool and wait until it answers
-  llmpool stop                             stop everything this machine started
-  llmpool status [-show-key]               show what is running; -show-key also prints the pool's API key
-  llmpool doctor [-config llmpool.json]    check, without changing anything, each link the pool needs and say which is broken
-  llmpool plan   [-config llmpool.json]    show how the model would be split, without loading it
-  llmpool bench  [-n 3] [-max-tokens 200] [-json] [-prompt relay|code|prose] [-seed N] [-no-think]
-                                           measure the running pool
+  sphr model  [-dir FOLDER] [NAME]      list the model files spareheadroom can download, with their sizes and licences;
+                                        with NAME, download that one, continue it if it was cut off, and check it
+  sphr init   [-config sphr.json] [-yes] MODEL.gguf
+                                        write a settings file for this model, asking which workers found on the network to add;
+                                        -yes adds them all without asking, trusting every machine that answers
+  sphr find                             list the workers on the network, and any on another llama.cpp build than this one needs
+  sphr start  [-config sphr.json]       start the pool and wait until it answers
+  sphr stop                             stop everything this machine started
+  sphr status [-show-key]               show what is running; -show-key also prints the pool's API key
+  sphr doctor [-config sphr.json]       check, without changing anything, each link the pool needs and say which is broken
+  sphr plan   [-config sphr.json]       show how the model would be split, without loading it
+  sphr bench  [-n 3] [-max-tokens 200] [-json] [-prompt relay|code|prose] [-seed N] [-no-think]
+                                        measure the running pool
 
-  llmpool version                          show this llmpool's version and the llama.cpp it needs and finds
+  sphr version                          show this spareheadroom's version and the llama.cpp it needs and finds
 
 Each command shows its options with -h.
 `
@@ -72,7 +72,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "-v", "--version":
 		cmd = "version"
 	}
-	fs := flag.NewFlagSet("llmpool "+cmd, flag.ContinueOnError)
+	fs := flag.NewFlagSet("sphr "+cmd, flag.ContinueOnError)
 	var flagOut bytes.Buffer
 	fs.SetOutput(&flagOut)
 
@@ -84,11 +84,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		force := fs.Bool("force", false, "replace an existing install")
 		do = func() error { return cmdSetup(*dir, *backend, *force) }
 	case "init":
-		path := fs.String("config", "llmpool.json", "settings file to write")
+		path := fs.String("config", "sphr.json", "settings file to write")
 		yes := fs.Bool("yes", false, "add every worker that answers on the network without asking. This trusts every answer: any machine on the network can claim to be a worker and would get part of the model and of every prompt")
 		do = func() error {
 			if fs.NArg() != 1 {
-				return errors.New("usage: llmpool init [-config llmpool.json] [-yes] MODEL.gguf")
+				return errors.New("usage: sphr init [-config sphr.json] [-yes] MODEL.gguf")
 			}
 			var answers *bufio.Reader
 			if isTerminal(os.Stdin) {
@@ -98,17 +98,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 	case "model":
 		dir := fs.String("dir", ".", "folder to download the model file into")
-		path := fs.String("config", "llmpool.json", "settings file of the pool to compare the files with, if it exists")
+		path := fs.String("config", "sphr.json", "settings file of the pool to compare the files with, if it exists")
 		do = func() error {
 			if fs.NArg() > 1 {
-				return errors.New("usage: llmpool model [-dir FOLDER] [NAME]; options go before NAME")
+				return errors.New("usage: sphr model [-dir FOLDER] [NAME]; options go before NAME")
 			}
 			return cmdModel(fs.Arg(0), *dir, *path, stdout)
 		}
 	case "find":
 		do = cmdFind
 	case "start", "plan":
-		path := fs.String("config", "llmpool.json", "settings file")
+		path := fs.String("config", "sphr.json", "settings file")
 		do = func() error {
 			cfg, err := loadConfig(*path)
 			if err != nil {
@@ -120,13 +120,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return cmdPlan(cfg)
 		}
 	case "doctor":
-		path := fs.String("config", "llmpool.json", "settings file")
+		path := fs.String("config", "sphr.json", "settings file")
 		host := fs.String("host", "", "run on a worker: check this machine's side, and its way to the host at this address")
 		do = func() error { return cmdDoctor(*path, *host, stdout) }
 	case "stop":
 		do = cmdStop
 	case "status":
-		showKey := fs.Bool("show-key", false, "also print the pool's API key, if llmpool made one")
+		showKey := fs.Bool("show-key", false, "also print the pool's API key, if spareheadroom made one")
 		do = func() error { return cmdStatus(*showKey) }
 	case "bench":
 		runs := fs.Int("n", 3, "number of runs")
@@ -147,29 +147,29 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "dedicate":
 		workerFlags(fs) // the dedicated worker takes the same options
 		do = func() error { return cmdDedicate(fs, stdout) }
-	case "tunnel": // started by `llmpool start` for each worker with a secret
+	case "tunnel": // started by `sphr start` for each worker with a secret
 		listen := fs.String("listen", "", "local address llama.cpp connects to")
 		to := fs.String("to", "", "address of the worker")
-		do = func() error { return cmdTunnel(*listen, *to, os.Getenv("LLMPOOL_SECRET")) }
-	case "supervise": // started by `llmpool start` when "supervise" is true
+		do = func() error { return cmdTunnel(*listen, *to, os.Getenv("SPHR_SECRET")) }
+	case "supervise": // started by `sphr start` when "supervise" is true
 		path := fs.String("config", "", "settings file")
 		do = func() error { return cmdSupervise(*path) }
-	case "relay": // started by `llmpool start` when "relay" is true
+	case "relay": // started by `sphr start` when "relay" is true
 		listen := fs.String("listen", "", "the pool's address, where clients connect")
 		to := fs.String("to", "", "llama-server's 127.0.0.1 address")
 		keyFile := fs.String("key-file", "", "the pool's API key file; chat requests without the key are passed on unread")
 		do = func() error { return cmdRelay(*listen, *to, *keyFile) }
 	case "version":
 		do = func() error {
-			found := "llama.cpp: not looked for, as llmpool's folder could not be found: this account has no home folder"
+			found := "llama.cpp: not looked for, as spareheadroom's folder could not be found: this account has no home folder"
 			if stateDirErr() == nil {
 				found = llamaStatus(defaultLlamaDir())
 			}
-			fmt.Fprintf(stdout, "llmpool %s (llama.cpp %s)\n  %s\n", version, llamaBuild, found)
+			fmt.Fprintf(stdout, "sphr %s (llama.cpp %s)\n  %s\n", version, llamaBuild, found)
 			return nil
 		}
 	default:
-		fmt.Fprintf(stderr, "llmpool: unknown command %q\n\n%s", cmd, usage)
+		fmt.Fprintf(stderr, "sphr: unknown command %q\n\n%s", cmd, usage)
 		return 2
 	}
 
@@ -196,13 +196,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		err = do()
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, "llmpool:", err)
+		fmt.Fprintln(stderr, "sphr:", err)
 		return 1
 	}
 	return 0
 }
 
-// workerFlags defines the options of `llmpool worker` on fs and returns the command.
+// workerFlags defines the options of `sphr worker` on fs and returns the command.
 func workerFlags(fs *flag.FlagSet) func() error {
 	llamaDir := fs.String("llama", defaultLlamaDir(), "folder holding llama.cpp")
 	listen := fs.String("listen", "127.0.0.1:50052", "address the host will connect to")
@@ -226,21 +226,21 @@ func workerFlags(fs *flag.FlagSet) func() error {
 				}
 				with = append(with, a)
 			}
-			return fmt.Errorf("-show-secret needs -secret: it prints the line holding the worker's secret, and without -secret there is none. Nothing was started. Run:\n  llmpool %s", quoteArgs(with))
+			return fmt.Errorf("-show-secret needs -secret: it prints the line holding the worker's secret, and without -secret there is none. Nothing was started. Run:\n  sphr %s", quoteArgs(with))
 		}
 		return cmdWorker(*llamaDir, *listen, *devices, *allow, *closing, *threads, *cache, *secret, *showSecret, *newSecret, *awake)
 	}
 }
 
 // strayArgs refuses words after a command that takes none, before anything
-// runs: `llmpool start my.json` would otherwise quietly use llmpool.json.
+// runs: `sphr start my.json` would otherwise quietly use sphr.json.
 func strayArgs(cmd string, fs *flag.FlagSet) error {
 	if cmd == "init" || cmd == "model" || fs.NArg() == 0 {
 		return nil
 	}
 	err := fmt.Errorf("unexpected argument %q", fs.Arg(0))
 	if (cmd == "start" || cmd == "plan") && strings.HasSuffix(fs.Arg(0), ".json") {
-		err = fmt.Errorf("%w; to use that settings file, run llmpool %s -config %s", err, cmd, fs.Arg(0))
+		err = fmt.Errorf("%w; to use that settings file, run sphr %s -config %s", err, cmd, fs.Arg(0))
 	}
 	return err
 }

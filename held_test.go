@@ -143,14 +143,14 @@ func TestParseTasklist(t *testing.T) {
 
 func TestShownHeld(t *testing.T) {
 	all := []Held{
-		{Name: "llama-server", MiB: 3000}, {Name: "llmpool", MiB: 200}, {Name: "ggml-rpc-server", MiB: 900},
+		{Name: "llama-server", MiB: 3000}, {Name: "sphr", MiB: 200}, {Name: "ggml-rpc-server", MiB: 900},
 		{Name: "dwm", MiB: 400}, {Name: "explorer", MiB: 60}, {Name: "SearchHost", MiB: 30},
 		{Name: "browser", MiB: 550}, {Name: "chat", MiB: 150}, {Name: "launcher", MiB: 99},
 		{Name: "game", MiB: 900}, {Name: "recorder", MiB: 120}, {Name: "editor", MiB: 110}, {Name: "mail", MiB: 100},
 		{Name: "bad\x1b[2Kname", MiB: 105},
 	}
 	// Largest first, six at most, nothing under 100 MiB, Windows' own parts as
-	// one entry, and neither llmpool's nor llama.cpp's programs.
+	// one entry, and neither spareheadroom's nor llama.cpp's programs.
 	want := []Held{
 		{Name: "game", MiB: 900}, {Name: "browser", MiB: 550}, {Name: "Windows", MiB: 490, Fixed: true},
 		{Name: "chat", MiB: 150}, {Name: "recorder", MiB: 120}, {Name: "editor", MiB: 110},
@@ -531,7 +531,7 @@ func TestHeldAdvice(t *testing.T) {
 	for _, want := range []string{
 		"on this machine:", "up to 0.0 GB, worth up to about 4 layers", "the Windows desktop itself",
 		"Programs holding memory on mac:", "up to about 13 layers", // 30 layers' worth, but only 13 are waiting
-		"Closing a program frees at most", replanNote, "`llmpool worker -close NAMES`",
+		"Closing a program frees at most", replanNote, "`sphr worker -close NAMES`",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("heldAdvice lacks %q:\n%s", want, text)
@@ -548,7 +548,7 @@ func TestHeldAdvice(t *testing.T) {
 	if strings.Contains(text, " on pc:") || strings.Contains(text, " on old:") || strings.Contains(text, " on same:") {
 		t.Errorf("heldAdvice lists a machine with nothing to show:\n%s", text)
 	}
-	if strings.Count(text, "at most") != 1 || strings.Count(text, "llmpool plan") != 1 {
+	if strings.Count(text, "at most") != 1 || strings.Count(text, "sphr plan") != 1 {
 		t.Errorf("want the note about \"at most\" and the one about planning again once each:\n%s", text)
 	}
 
@@ -559,7 +559,7 @@ func TestHeldAdvice(t *testing.T) {
 	}
 	// The layers of a mixture-of-experts model are not one size, so none are counted.
 	moe := strings.Join(heldAdvice(cfg, devs, Plan{Total: 66, Layers: []int{7, 43}, CPUExperts: 20}, read), "\n")
-	if !strings.Contains(moe, "game") || strings.Contains(moe, "layer") || strings.Contains(moe, "llmpool plan") {
+	if !strings.Contains(moe, "game") || strings.Contains(moe, "layer") || strings.Contains(moe, "sphr plan") {
 		t.Errorf("heldAdvice for a mixture-of-experts model:\n%s", moe)
 	}
 	// Nothing answers: nothing is said.

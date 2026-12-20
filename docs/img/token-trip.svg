@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 622" width="940" height="622" role="img" aria-labelledby="title desc">
-<title id="title">How llmpool makes one answer across two machines</title>
+<title id="title">How spareheadroom makes one answer across two machines</title>
 <desc id="desc">Every new token needs every layer, so each trip goes from the host's graphics card and processor over Wi-Fi to the Mac and back. Without drafting a trip yields one token, about 270 ms each (3.64 and 3.72 tokens per second). With drafting, the model's own draft layer on the host's graphics card guesses three tokens, the full model checks them in one trip, and the matching guesses plus one token of its own are kept: 518 ms per trip, 2.93 tokens kept on average, 5.60 tokens per second (2026-11-21). About 53 KB cross to the Mac and 23 KB back per token; a trip costs roughly 261 ms plus 62 ms per token checked.</desc>
 
 <style>

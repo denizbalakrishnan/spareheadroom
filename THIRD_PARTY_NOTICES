@@ -1,16 +1,16 @@
-Third-party notices for llmpool
+Third-party notices for spareheadroom
 
-llmpool is licensed under the Apache License, Version 2.0 (see LICENSE).
+spareheadroom is licensed under the Apache License, Version 2.0 (see LICENSE).
 It has no dependencies outside the Go standard library.
 
-This file covers the other software involved in llmpool's release files
-and in what llmpool installs.
+This file covers the other software involved in spareheadroom's release files
+and in what spareheadroom installs.
 
 
 1. Go
 -----
 
-llmpool's programs are built with Go, and each one contains parts of the
+spareheadroom's programs are built with Go, and each one contains parts of the
 Go runtime and standard library. Go is distributed under the following
 licence, copied from the LICENSE file of the Go distribution:
 
@@ -46,9 +46,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 2. llama.cpp
 ------------
 
-llmpool does not include llama.cpp. `llmpool setup` downloads a pinned
+spareheadroom does not include llama.cpp. `sphr setup` downloads a pinned
 build of it from llama.cpp's own GitHub releases
-(https://github.com/ggml-org/llama.cpp), and llmpool runs those programs.
+(https://github.com/ggml-org/llama.cpp), and spareheadroom runs those
+programs.
 llama.cpp is distributed under the following licence, copied from the
 LICENSE file in its repository:
 
@@ -78,8 +79,8 @@ SOFTWARE.
 3. NVIDIA CUDA runtime
 ----------------------
 
-llmpool does not include the CUDA runtime. On a machine with an NVIDIA
-graphics card, `llmpool setup` also downloads the CUDA runtime files that
+spareheadroom does not include the CUDA runtime. On a machine with an NVIDIA
+graphics card, `sphr setup` also downloads the CUDA runtime files that
 llama.cpp publishes with its release for NVIDIA cards. Those files come
 from NVIDIA and are distributed under NVIDIA's own licence terms, not
-under llmpool's or llama.cpp's.
+under spareheadroom's or llama.cpp's.

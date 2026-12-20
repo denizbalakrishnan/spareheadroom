@@ -106,7 +106,7 @@ func TestListModels(t *testing.T) {
 	text = out.String()
 	if !strings.Contains(text, "Larger than the pool's free graphics memory by 2.1 GB") || // 16.06 GB file
 		!strings.Contains(text, "By size, fits in the pool's free graphics memory.") ||
-		!strings.Contains(text, "`llmpool plan` gives the real split") || strings.Contains(text, "Which file fits") {
+		!strings.Contains(text, "`sphr plan` gives the real split") || strings.Contains(text, "Which file fits") {
 		t.Errorf("listing against 14 GB of room:\n%s", text)
 	}
 }
@@ -392,7 +392,7 @@ func TestGetModel(t *testing.T) {
 		"licence  Apache-2.0, https://example.invalid/LICENSE",
 		"from     " + srv.URL + "/maker/Tiny-GGUF/resolve/" + m.Revision + "/tiny-Q4_0.gguf",
 		"disk     40.0 GB free; this needs 1.1 GB, keeping 1 GB spare",
-		"tiny-Q4_0.gguf matches its published checksum.\nNext: llmpool init " + filepath.Join(dir, "tiny-Q4_0.gguf"),
+		"tiny-Q4_0.gguf matches its published checksum.\nNext: sphr init " + filepath.Join(dir, "tiny-Q4_0.gguf"),
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("output lacks %q", want)
@@ -413,7 +413,7 @@ func TestGetModel(t *testing.T) {
 	if err := getModel(context.Background(), &out, srv.URL, m, other, unknown); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(out.String(), "disk     not checked") || !strings.Contains(out.String(), `Next: llmpool init "`) {
+	if !strings.Contains(out.String(), "disk     not checked") || !strings.Contains(out.String(), `Next: sphr init "`) {
 		t.Errorf("without a free-space reading, or with a space in the path:\n%s", out.String())
 	}
 }
@@ -457,7 +457,7 @@ func TestFreeSpace(t *testing.T) {
 }
 
 func TestRunModel(t *testing.T) {
-	noConfig := filepath.Join(t.TempDir(), "llmpool.json")
+	noConfig := filepath.Join(t.TempDir(), "sphr.json")
 	for _, c := range []struct {
 		args        []string
 		code        int
@@ -466,7 +466,7 @@ func TestRunModel(t *testing.T) {
 		{[]string{"model", "-config", noConfig}, 0, "qwen3.8-27b-q4", ""},
 		{[]string{"model", "-config", noConfig, "no-such-model"}, 1, "", `no model file is called "no-such-model"`},
 		{[]string{"model", "qwen3-1.7b-q4", "-dir", "x"}, 1, "", "options go before NAME"},
-		{[]string{"help"}, 0, "llmpool model  [-dir FOLDER] [NAME]", ""},
+		{[]string{"help"}, 0, "sphr model  [-dir FOLDER] [NAME]", ""},
 	} {
 		var stdout, stderr bytes.Buffer
 		code := run(c.args, &stdout, &stderr)

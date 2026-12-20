@@ -1,32 +1,33 @@
 #!/bin/sh
-# Installs llmpool for the current user on macOS (Apple Silicon) or Linux (x86-64).
+# Installs spareheadroom for the current user on macOS (Apple Silicon) or Linux (x86-64).
 #
-#   curl -fsSL https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.sh | sh
+#   curl -fsSL https://github.com/denizbalakrishnan/spareheadroom/releases/latest/download/install.sh | sh
 #
-# What it changes: it puts the llmpool program in ~/.local/bin, adds one line
-# marked "# added by the llmpool installer" to your shell's startup file if that
-# folder is not already on your PATH, and runs `llmpool setup`, which downloads
-# llama.cpp into llmpool's own folder. It never asks for sudo. Running it again
-# upgrades llmpool. INSTALL.md explains every step and how to undo them.
+# What it changes: it puts the sphr program in ~/.local/bin, adds one line
+# marked "# added by the spareheadroom installer" to your shell's startup file
+# if that folder is not already on your PATH, and runs `sphr setup`, which
+# downloads llama.cpp into spareheadroom's own folder. It never asks for sudo.
+# Running it again upgrades spareheadroom. INSTALL.md explains every step and
+# how to undo them.
 #
 # Optional settings, given as environment variables (put them before `sh`):
-#   LLMPOOL_VERSION=v0.1.0      install that release instead of the latest
-#   LLMPOOL_INSTALL_DIR=DIR     put the program in DIR instead of ~/.local/bin
-#   LLMPOOL_NO_MODIFY_PATH=1    leave your shell's startup files alone
-#   LLMPOOL_NO_SETUP=1          skip `llmpool setup`
-#   LLMPOOL_DOWNLOAD_BASE=URL   take the release files from this web address
-#                               or local folder (for mirrors and tests)
+#   SPHR_VERSION=v0.1.0      install that release instead of the latest
+#   SPHR_INSTALL_DIR=DIR     put the program in DIR instead of ~/.local/bin
+#   SPHR_NO_MODIFY_PATH=1    leave your shell's startup files alone
+#   SPHR_NO_SETUP=1          skip `sphr setup`
+#   SPHR_DOWNLOAD_BASE=URL   take the release files from this web address
+#                            or local folder (for mirrors and tests)
 
 # Everything is inside main, called on the last line, so a download cut off
 # halfway runs nothing.
 set -eu
 
-REPO=https://github.com/denizbalakrishnan/llmpool
-MARK="# added by the llmpool installer"
+REPO=https://github.com/denizbalakrishnan/spareheadroom
+MARK="# added by the spareheadroom installer"
 
 say() { printf '%s\n' "$*"; }
 fail() {
-	printf '\nllmpool was not installed: %s\n' "$*" >&2
+	printf '\nspareheadroom was not installed: %s\n' "$*" >&2
 	exit 1
 }
 
@@ -37,16 +38,16 @@ pick_asset() {
 	Darwin)
 		# A terminal running under Rosetta reports x86_64 on an Apple Silicon Mac.
 		if [ "$arch" = arm64 ] || [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = 1 ]; then
-			ASSET=llmpool-macos-arm64
+			ASSET=sphr-macos-arm64
 			SYSTEM="macOS on Apple Silicon"
 		else
-			fail "this is an Intel Mac, and llmpool's releases are built for Apple Silicon Macs only. You can build it from source instead: see $REPO#build-from-source"
+			fail "this is an Intel Mac, and spareheadroom's releases are built for Apple Silicon Macs only. You can build it from source instead: see $REPO#build-from-source"
 		fi
 		;;
 	Linux)
 		case "$arch" in
 		x86_64 | amd64)
-			ASSET=llmpool-linux-amd64
+			ASSET=sphr-linux-amd64
 			SYSTEM="Linux on x86-64"
 			;;
 		*) fail "there is no release file for Linux on $arch. You can build it from source instead: see $REPO#build-from-source" ;;
@@ -100,14 +101,14 @@ add_to_path() {
 	case ":$PATH:" in
 	*":$DIR:"*) return 0 ;;
 	esac
-	if [ "${LLMPOOL_NO_MODIFY_PATH:-}" = 1 ]; then
-		say "   $DIR is not on your PATH, and LLMPOOL_NO_MODIFY_PATH=1 says to leave it so."
-		say "   Run llmpool as $DIR/llmpool, or add that folder to your PATH yourself."
+	if [ "${SPHR_NO_MODIFY_PATH:-}" = 1 ]; then
+		say "   $DIR is not on your PATH, and SPHR_NO_MODIFY_PATH=1 says to leave it so."
+		say "   Run sphr as $DIR/sphr, or add that folder to your PATH yourself."
 		return 0
 	fi
 	file=$(profile_file)
 	if [ -f "$file" ] && grep -qF "$MARK" "$file"; then
-		say "   $file already has llmpool's PATH line."
+		say "   $file already has spareheadroom's PATH line."
 	else
 		case "$file" in
 		*.fish) line="fish_add_path \"$DIR\" $MARK" ;;
@@ -115,30 +116,30 @@ add_to_path() {
 		esac
 		mkdir -p "$(dirname "$file")"
 		printf '\n%s\n' "$line" >>"$file"
-		say "   Added this line to the end of $file, so that new terminals find llmpool:"
+		say "   Added this line to the end of $file, so that new terminals find sphr:"
 		say "     $line"
 	fi
 	PATH_CHANGED=1
 }
 
 main() {
-	if [ -n "${LLMPOOL_DOWNLOAD_BASE:-}" ]; then
-		BASE=${LLMPOOL_DOWNLOAD_BASE%/}
-	elif [ -n "${LLMPOOL_VERSION:-}" ]; then
-		v=$LLMPOOL_VERSION
+	if [ -n "${SPHR_DOWNLOAD_BASE:-}" ]; then
+		BASE=${SPHR_DOWNLOAD_BASE%/}
+	elif [ -n "${SPHR_VERSION:-}" ]; then
+		v=$SPHR_VERSION
 		case "$v" in v*) ;; *) v="v$v" ;; esac
 		BASE="$REPO/releases/download/$v"
 	else
 		BASE="$REPO/releases/latest/download"
 	fi
-	DIR=${LLMPOOL_INSTALL_DIR:-$HOME/.local/bin}
+	DIR=${SPHR_INSTALL_DIR:-$HOME/.local/bin}
 	PATH_CHANGED=0
 
-	say "Installing llmpool for this user only. Nothing here needs sudo."
+	say "Installing spareheadroom for this user only. Nothing here needs sudo."
 	pick_asset
 	say "1. This computer runs $SYSTEM, so the file to get is $ASSET."
 
-	TMP=$(mktemp -d 2>/dev/null || mktemp -d -t llmpool)
+	TMP=$(mktemp -d 2>/dev/null || mktemp -d -t spareheadroom)
 	trap 'rm -rf "$TMP"' EXIT
 	trap 'exit 1' INT TERM
 
@@ -157,45 +158,45 @@ main() {
 	chmod 755 "$TMP/$ASSET"
 	ver=$("$TMP/$ASSET" version </dev/null) || fail "the downloaded program does not run on this computer. Nothing was changed."
 
-	say "4. Putting the program at $DIR/llmpool"
+	say "4. Putting the program at $DIR/sphr"
 	mkdir -p "$DIR"
-	# Copy beside the old program, then rename over it: a running llmpool
+	# Copy beside the old program, then rename over it: a running sphr
 	# keeps working, and the new one appears in one step.
-	cp "$TMP/$ASSET" "$DIR/.llmpool.new"
-	mv -f "$DIR/.llmpool.new" "$DIR/llmpool"
+	cp "$TMP/$ASSET" "$DIR/.sphr.new"
+	mv -f "$DIR/.sphr.new" "$DIR/sphr"
 	say "   Installed: $(say "$ver" | head -n 1)"
 
-	say "5. Making sure your terminal can find llmpool."
+	say "5. Making sure your terminal can find sphr."
 	add_to_path
 	case ":$PATH:" in
 	*":$DIR:"*) say "   $DIR is already on your PATH." ;;
 	esac
 
-	if [ "${LLMPOOL_NO_SETUP:-}" = 1 ]; then
-		say "6. Skipping llmpool setup, because LLMPOOL_NO_SETUP=1. Run it yourself before using llmpool: llmpool setup"
+	if [ "${SPHR_NO_SETUP:-}" = 1 ]; then
+		say "6. Skipping sphr setup, because SPHR_NO_SETUP=1. Run it yourself before using spareheadroom: sphr setup"
 	else
-		say "6. Running llmpool setup. It downloads the llama.cpp build llmpool is tested with into llmpool's own"
+		say "6. Running sphr setup. It downloads the llama.cpp build spareheadroom is tested with into spareheadroom's own"
 		say "   folder and checks it: about 16 MB on a Mac; on Linux it prints each file's size as it goes."
-		"$DIR/llmpool" setup </dev/null || fail "llmpool itself is installed at $DIR/llmpool, but llmpool setup did not finish. Fix the problem it printed above, then run: llmpool setup"
+		"$DIR/sphr" setup </dev/null || fail "spareheadroom itself is installed at $DIR/sphr, but sphr setup did not finish. Fix the problem it printed above, then run: sphr setup"
 	fi
 
 	say ""
-	say "llmpool is installed."
+	say "spareheadroom is installed."
 	if [ "$PATH_CHANGED" = 1 ]; then
-		say "Open a new terminal window first, so that the llmpool command is found."
+		say "Open a new terminal window first, so that the sphr command is found."
 	fi
 	cat <<'EOF'
 
 Next, on each computer that helps (a worker), start it and leave it running:
-  llmpool worker -listen 0.0.0.0:50052 -cache -secret
+  sphr worker -listen 0.0.0.0:50052 -cache -secret
 -secret encrypts the link and lets in only a host that has this worker's
 secret. The first time, the worker prints a line that ends with the secret.
 Copy that line now: later starts print it without the secret.
 
 On the computer you sit at (the host), with a model file in .gguf format:
-  llmpool init path/to/model.gguf
-Paste each worker's line between the [ ] of "workers" in llmpool.json, then:
-  llmpool start
+  sphr init path/to/model.gguf
+Paste each worker's line between the [ ] of "workers" in sphr.json, then:
+  sphr start
 EOF
 }
 

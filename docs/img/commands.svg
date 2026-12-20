@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 746" width="960" height="746" role="img" aria-labelledby="title desc">
-<title id="title">What each llmpool command does on your computer</title>
-<desc id="desc">A table. setup downloads llama.cpp b12774 and writes it to llmpool's folder; it starts nothing. worker starts llama.cpp's rpc-server, listens on the -listen TCP port such as 50052 and on UDP 50051 to be found, and can write worker-secret and a model cache. find and init search the network on UDP 50051; init writes llmpool.json. plan reaches each worker and runs llama.cpp's fitter briefly. start sends each worker its share of the model, starts llama-server listening on 127.0.0.1:9931 and writes state.json and host.log. status and bench only ask the running server. stop ends what start started and deletes state.json, keeping logs, llama.cpp and llmpool.json. A worker has no password unless started with -secret or -allow.</desc>
+<title id="title">What each spareheadroom command does on your computer</title>
+<desc id="desc">A table. setup downloads llama.cpp b12774 and writes it to spareheadroom's folder; it starts nothing. worker starts llama.cpp's rpc-server, listens on the -listen TCP port such as 50052 and on UDP 50051 to be found, and can write worker-secret and a model cache. find and init search the network on UDP 50051; init writes sphr.json. plan reaches each worker and runs llama.cpp's fitter briefly. start sends each worker its share of the model, starts llama-server listening on 127.0.0.1:9931 and writes state.json and host.log. status and bench only ask the running server. stop ends what start started and deletes state.json, keeping logs, llama.cpp and sphr.json. A worker has no password unless started with -secret or -allow.</desc>
 
 <style>
   .bg{fill:#fcfcfb;stroke:rgba(11,11,11,.12)}
@@ -21,7 +21,7 @@
 </style>
 <rect class="bg" x="0.5" y="0.5" width="959" height="745" rx="12"/>
 <text class="t" x="16" y="38" font-size="20" font-weight="700">What each command does on your computer</text>
-<text class="s" x="16" y="60" font-size="13">What crosses the network, which programs start, which ports open, and which files are written. llmpool v0.1.0.</text>
+<text class="s" x="16" y="60" font-size="13">What crosses the network, which programs start, which ports open, and which files are written. As in v0.1.0, published as llmpool.</text>
 <text class="t" x="16" y="92" font-size="13" font-weight="700">Command</text>
 <text class="t" x="138" y="92" font-size="13" font-weight="700">Talks to the network</text>
 <text class="t" x="366" y="92" font-size="13" font-weight="700">Starts</text>
@@ -36,7 +36,7 @@
 <text class="t" x="138" y="190" font-size="12.5">checks each file's checksum</text>
 <text class="s" x="366" y="158" font-size="12.5">nothing</text>
 <text class="s" x="566" y="158" font-size="12.5">nothing</text>
-<text class="t" x="752" y="158" font-size="12.5">llama/ in llmpool's folder (1);</text>
+<text class="t" x="752" y="158" font-size="12.5">llama/ in its folder (1);</text>
 <text class="t" x="752" y="174" font-size="12.5">the download: 16 MB on a Mac,</text>
 <text class="t" x="752" y="190" font-size="12.5">about 715 MB on an NVIDIA PC</text>
 <path class="grid" d="M16,200 L944,200"/>
@@ -70,7 +70,7 @@
 <text class="t" x="138" y="396" font-size="12.5">the same search</text>
 <text class="s" x="366" y="396" font-size="12.5">nothing</text>
 <text class="s" x="566" y="396" font-size="12.5">nothing</text>
-<text class="t" x="752" y="396" font-size="12.5">llmpool.json in the folder</text>
+<text class="t" x="752" y="396" font-size="12.5">sphr.json in the folder</text>
 <text class="t" x="752" y="412" font-size="12.5">you run it from</text>
 <path class="grid" d="M16,422 L944,422"/>
 <text class="t m" x="16" y="442" font-size="14" font-weight="700">plan</text>
@@ -92,7 +92,7 @@
 <text class="t" x="566" y="504" font-size="12.5">this machine only</text>
 <text class="t" x="566" y="520" font-size="12.5">("listen" changes it)</text>
 <text class="t" x="752" y="488" font-size="12.5">state.json, host.log and a</text>
-<text class="t" x="752" y="504" font-size="12.5">log per link, in llmpool's</text>
+<text class="t" x="752" y="504" font-size="12.5">log per link, in its</text>
 <text class="t" x="752" y="520" font-size="12.5">folder (1)</text>
 <path class="grid" d="M16,530 L944,530"/>
 <text class="t m" x="16" y="550" font-size="14" font-weight="700">status</text>
@@ -116,9 +116,9 @@
 <text class="t" x="566" y="626" font-size="12.5">closes those ports</text>
 <text class="t" x="752" y="626" font-size="12.5">deletes state.json; keeps</text>
 <text class="t" x="752" y="642" font-size="12.5">the logs, llama/ and</text>
-<text class="t" x="752" y="658" font-size="12.5">llmpool.json</text>
+<text class="t" x="752" y="658" font-size="12.5">sphr.json</text>
 <path class="grid" d="M16,668 L944,668"/>
 <text class="warn" x="16" y="688" font-size="12.5" font-weight="600">Watch out: a worker has no password unless it is started with -secret (encrypts the link) or -allow HOST_ADDRESS.</text>
-<text class="s" x="16" y="710" font-size="12">(1) llmpool's folder: %LOCALAPPDATA%\llmpool on Windows, ~/Library/Caches/llmpool on a Mac, ~/.cache/llmpool on Linux.</text>
-<text class="s" x="16" y="728" font-size="12">(2) kept by llama.cpp in its own cache folder. Removing llmpool means stop, then delete these folders, llmpool.json and the llmpool file.</text>
+<text class="s" x="16" y="710" font-size="12">(1) spareheadroom's folder: %LOCALAPPDATA%\spareheadroom on Windows, ~/Library/Caches/spareheadroom on a Mac, ~/.cache/spareheadroom on Linux.</text>
+<text class="s" x="16" y="728" font-size="12">(2) kept by llama.cpp in its own cache folder. Removing spareheadroom means stop, then delete these folders, sphr.json and the sphr file.</text>
 </svg>

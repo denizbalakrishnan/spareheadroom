@@ -134,7 +134,7 @@ func TestCheckWorker(t *testing.T) {
 		{"other port", open, fakeWorker(t, entry("50099", false)), "not ok, ok", "listens on port 50099"},
 		{"wants a secret", open, fakeWorker(t, entry(port, true)), "not ok, ok", "has none for it"},
 		{"same build", open, fakeWorker(t, workerEntry("mac", "0.0.0.0:"+port, []string{"MTL0"}, "", false, llamaBuild)), "ok, ok", "on llama.cpp " + llamaBuild},
-		{"other build", open, fakeWorker(t, workerEntry("mac", "0.0.0.0:"+port, []string{"MTL0"}, "", false, "b1")), "not ok, ok", "runs llama.cpp b1, but this llmpool needs " + llamaBuild},
+		{"other build", open, fakeWorker(t, workerEntry("mac", "0.0.0.0:"+port, []string{"MTL0"}, "", false, "b1")), "not ok, ok", "runs llama.cpp b1, but this spareheadroom needs " + llamaBuild},
 		{"udp blocked", open, quietPort(t), "not ok, ok", "lets that port through but not UDP"},
 		{"allow", hangUp(t), quietPort(t), "not ok, not ok", "-allow"},
 		{"not running", closedPort(t), quietPort(t), "not ok, not ok", "refused the connection at once"},

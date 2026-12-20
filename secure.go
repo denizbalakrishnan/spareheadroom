@@ -20,12 +20,12 @@ import (
 	"time"
 )
 
-// rpc-server has no password and does not encrypt. With a secret, llmpool puts
+// rpc-server has no password and does not encrypt. With a secret, spareheadroom puts
 // a TLS 1.3 link between the host and the worker and lets only a host that
 // knows the secret through.
 const (
-	secretLabel = "llmpool secret" // names the value both sides derive from the TLS session
-	secretLen   = 16               // bytes; 32 hex characters
+	secretLabel = "spareheadroom secret" // names the value both sides derive from the TLS session
+	secretLen   = 16                     // bytes; 32 hex characters
 )
 
 // workerSecret returns the secret kept in path, or makes one the first time,
@@ -113,7 +113,7 @@ func renewSecret(path string) ([]byte, error) {
 	return key, nil
 }
 
-// secretForWorker returns the key for `llmpool worker`, nil without -secret,
+// secretForWorker returns the key for `sphr worker`, nil without -secret,
 // and whether to print it: only when it was just made, or when asked to.
 // renew (-new-secret) makes a new one in place of the old, and implies -secret.
 func secretForWorker(path string, secret, showSecret, renew bool) (key []byte, show bool, err error) {
@@ -196,7 +196,7 @@ func checkProof(c *tls.Conn, key []byte, side string) error {
 	if _, err := io.ReadFull(c, got); err != nil {
 		if side == "worker" {
 			// A worker that rejects the proof just hangs up.
-			return fmt.Errorf("the worker closed the link, most likely because \"secret\" in llmpool.json is not the one it printed: %w", err)
+			return fmt.Errorf("the worker closed the link, most likely because \"secret\" in sphr.json is not the one it printed: %w", err)
 		}
 		return fmt.Errorf("it sent no proof of the secret: %w", err)
 	}

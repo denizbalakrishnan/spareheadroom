@@ -16,14 +16,14 @@ import (
 // Memory is what a Mac can really spare. A graphics card reports its own free
 // memory truthfully. A Mac's graphics memory is its RAM, and Metal reports
 // about three quarters of that RAM as free whatever else is running, so
-// llmpool asks the machine itself.
+// spareheadroom asks the machine itself.
 type Memory struct {
 	AvailMiB int `json:"avail_mib"` // RAM macOS counts as free or quickly freed
 	SwapMiB  int `json:"swap_mib"`  // swap in use
 }
 
 const (
-	memProbe = "llmpool mem?"
+	memProbe = "sphr mem?"
 	// Left for macOS and the owner's programs once the pool is loaded. With
 	// about 2 GB free the test MacBook stayed responsive; with 1 GB it slowed the
 	// whole pool, and after hours near zero it froze and restarted itself.
@@ -90,7 +90,7 @@ func parseMemory(pressure, memsize, swap string) (Memory, bool) {
 	return mem, true
 }
 
-// askMemory asks the llmpool worker answering at addr for its memory. ok is
+// askMemory asks the spareheadroom worker answering at addr for its memory. ok is
 // false if nothing answers: an older worker, a firewall, or a machine that is
 // not a Mac.
 func askMemory(addr string, wait time.Duration) (Memory, bool) {
@@ -122,7 +122,7 @@ func metalMargin(metalFreeMiB, availMiB int) int {
 type memGuard struct {
 	name string
 	read func() (Memory, bool)
-	base int // free memory before llmpool took any
+	base int // free memory before spareheadroom took any
 }
 
 // settle waits until the machine's free memory stops rising. A pool that was
@@ -206,7 +206,7 @@ func (c *Config) waitForMemory(ctx context.Context) error {
 				break
 			}
 			if tries == 60 {
-				return fmt.Errorf("%s has %d MiB of memory free and had %d MiB before llmpool started: something is still holding the rest. Nothing was loaded; try again in a minute", g.name, mem.AvailMiB, g.base)
+				return fmt.Errorf("%s has %d MiB of memory free and had %d MiB before spareheadroom started: something is still holding the rest. Nothing was loaded; try again in a minute", g.name, mem.AvailMiB, g.base)
 			}
 			select {
 			case <-ctx.Done():

@@ -237,7 +237,7 @@ func TestGuardRelays(t *testing.T) {
 }
 
 // An answer with a build says it; one without, from an older worker, is
-// taken as before. Only a build other than this llmpool's gets a note.
+// taken as before. Only a build other than this spareheadroom's gets a note.
 func TestAnswerBuild(t *testing.T) {
 	from := &net.UDPAddr{IP: net.IPv4(192, 168, 1, 20), Port: 50051}
 	for _, c := range []struct {
@@ -245,8 +245,8 @@ func TestAnswerBuild(t *testing.T) {
 	}{
 		{"", ""},
 		{llamaBuild, ""},
-		{"b1", "runs llama.cpp b1, but this llmpool needs " + llamaBuild},
-		{"b9999999", "`llmpool setup -force` on that machine replaces it"},
+		{"b1", "runs llama.cpp b1, but this spareheadroom needs " + llamaBuild},
+		{"b9999999", "`sphr setup -force` on that machine replaces it"},
 	} {
 		w, ok := readAnswer([]byte(workerEntry("mac", "0.0.0.0:50052", []string{"MTL0"}, "", false, c.build)), from)
 		if !ok || w.build != c.build {

@@ -10,10 +10,10 @@ import (
 )
 
 // TestRealHeld reads this PC's own counters, and only reads: it runs with
-// LLMPOOL_REAL=1 and logs what it found, for a person to judge.
+// SPHR_REAL=1 and logs what it found, for a person to judge.
 func TestRealHeld(t *testing.T) {
-	if os.Getenv("LLMPOOL_REAL") != "1" {
-		t.Skip("set LLMPOOL_REAL=1 to read this PC's graphics memory")
+	if os.Getenv("SPHR_REAL") != "1" {
+		t.Skip("set SPHR_REAL=1 to read this PC's graphics memory")
 	}
 	procs, ok := readCounters(`\GPU Process Memory(*)\Dedicated Usage`)
 	t.Logf("process counters: ok=%v, %d instances", ok, len(procs))

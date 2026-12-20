@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>llmpool(1): run one AI model across the computers you already own</title>
-<meta name="description" content="The llmpool manual page: what it does on each computer, every command, option and file, a first run on a Windows PC and a Mac, the measurements, the limits, and how to remove it.">
+<title>sphr(1): run one AI model across the computers you already own</title>
+<meta name="description" content="The spareheadroom manual page: what it does on each computer, every command, option and file, a first run on a Windows PC and a Mac, the measurements, the limits, and how to remove it.">
 <style>
 /* One monospace grid: every length is in ch or in 1.5rem lines. */
 :root{
@@ -169,7 +169,7 @@ td.num,th.num{text-align:right;padding-right:0;font-variant-numeric:tabular-nums
 <a class="skip" href="#main">Skip to the manual</a>
 <div class="page">
 <header>
-  <h1><span class="vh">llmpool(1), user manual: run one AI model across the computers you already own</span><span class="mh" aria-hidden="true"><span>LLMPOOL(1)</span><span class="mid">User Manual</span><span>LLMPOOL(1)</span></span></h1>
+  <h1><span class="vh">sphr(1), user manual: run one AI model across the computers you already own</span><span class="mh" aria-hidden="true"><span>SPHR(1)</span><span class="mid">User Manual</span><span>SPHR(1)</span></span></h1>
   <nav class="toc" aria-label="Sections">
     <ul>
       <li><a href="#name">NAME</a></li>
@@ -192,26 +192,26 @@ td.num,th.num{text-align:right;padding-right:0;font-variant-numeric:tabular-nums
 <section id="name" aria-labelledby="h-name">
 <h2 id="h-name">NAME</h2>
 <div class="sb">
-<p><b>llmpool</b> - run one AI model across the computers you already own<span class="cur" aria-hidden="true">█</span></p>
+<p><b>sphr</b> - run one AI model across the computers you already own<span class="cur" aria-hidden="true">█</span></p>
 </div>
 </section>
 
 <section id="synopsis" aria-labelledby="h-synopsis">
 <h2 id="h-synopsis">SYNOPSIS</h2>
 <div class="sb syn">
-<p><b>llmpool setup</b> [<b>-backend</b> cuda|vulkan|cpu] [<b>-force</b>]</p>
-<p><b>llmpool worker</b> [<b>-listen</b> ADDRESS:PORT] [<b>-cache</b>] [<b>-secret</b> [<b>-show-secret</b>] | <b>-new-secret</b>] [<b>-allow</b> ADDRESS] [<b>-devices</b> A,B] [<b>-threads</b> N] [<b>-close</b> NAMES]</p>
-<p><b>llmpool dedicate</b> [worker options]</p>
-<p><b>llmpool find</b></p>
-<p><b>llmpool model</b> [<b>-dir</b> FOLDER] [<b>-config</b> FILE] [NAME]</p>
-<p><b>llmpool init</b> [<b>-config</b> FILE] [<b>-yes</b>] MODEL.gguf</p>
-<p><b>llmpool plan</b> [<b>-config</b> FILE]</p>
-<p><b>llmpool start</b> [<b>-config</b> FILE]</p>
-<p><b>llmpool status</b> [<b>-show-key</b>]</p>
-<p><b>llmpool doctor</b> [<b>-config</b> FILE] [<b>-host</b> ADDRESS]</p>
-<p><b>llmpool bench</b> [<b>-n</b> RUNS] [<b>-max-tokens</b> N] [<b>-json</b>] [<b>-prompt</b> relay|code|prose] [<b>-seed</b> N] [<b>-no-think</b>]</p>
-<p><b>llmpool stop</b></p>
-<p><b>llmpool version</b></p>
+<p><b>sphr setup</b> [<b>-backend</b> cuda|vulkan|cpu] [<b>-force</b>]</p>
+<p><b>sphr worker</b> [<b>-listen</b> ADDRESS:PORT] [<b>-cache</b>] [<b>-secret</b> [<b>-show-secret</b>] | <b>-new-secret</b>] [<b>-allow</b> ADDRESS] [<b>-devices</b> A,B] [<b>-threads</b> N] [<b>-close</b> NAMES]</p>
+<p><b>sphr dedicate</b> [worker options]</p>
+<p><b>sphr find</b></p>
+<p><b>sphr model</b> [<b>-dir</b> FOLDER] [<b>-config</b> FILE] [NAME]</p>
+<p><b>sphr init</b> [<b>-config</b> FILE] [<b>-yes</b>] MODEL.gguf</p>
+<p><b>sphr plan</b> [<b>-config</b> FILE]</p>
+<p><b>sphr start</b> [<b>-config</b> FILE]</p>
+<p><b>sphr status</b> [<b>-show-key</b>]</p>
+<p><b>sphr doctor</b> [<b>-config</b> FILE] [<b>-host</b> ADDRESS]</p>
+<p><b>sphr bench</b> [<b>-n</b> RUNS] [<b>-max-tokens</b> N] [<b>-json</b>] [<b>-prompt</b> relay|code|prose] [<b>-seed</b> N] [<b>-no-think</b>]</p>
+<p><b>sphr stop</b></p>
+<p><b>sphr version</b></p>
 </div>
 </section>
 
@@ -220,32 +220,32 @@ td.num,th.num{text-align:right;padding-right:0;font-variant-numeric:tabular-nums
 <div class="sb">
 
 <div class="r">
-<p>llmpool joins ordinary computers, such as a Windows PC and a MacBook, into one machine for a language model that is too big for any one of them. You use the result like any model you run at home: a chat page in your browser, or one address that speaks the OpenAI API.</p>
+<p>spareheadroom joins ordinary computers, such as a Windows PC and a MacBook, into one machine for a language model that is too big for any one of them. You use the result like any model you run at home: a chat page in your browser, or one address that speaks the OpenAI API.</p>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>OpenAI API: the way many chat apps and tools talk to a model. See GLOSSARY.</p><p class="n"><span aria-hidden="true"># </span>one limit I measured: with my test model, a request whose system message is not first got an error (<span class="nb">2026-12-14</span>). The relay setting is for that.</p></div>
 </div>
 
-<div class="hl" role="group" aria-label="Qwen3.8-27B: 0.13 and 0.07 tokens per second on each 16 GB machine alone, 5.35 to 7.49 pooled with llmpool">
+<div class="hl" role="group" aria-label="Qwen3.8-27B: 0.13 and 0.07 tokens per second on each 16 GB machine alone, 5.35 to 7.49 pooled with spareheadroom">
 <p><span class="big">0.13 0.07</span> <span class="dim">tokens per second, each machine alone</span></p>
 <p><span class="big acc">5.35 to 7.49</span> <span class="dim">tokens per second, the two pooled</span></p>
 </div>
 
 <div class="r">
-<p>I tested it on two 16 GB computers, my Windows PC and my MacBook Pro. Alone, the PC ran Qwen3.8-27B at 0.13 tokens per second and the Mac at 0.07. Neither has the memory for it, so each kept reading the model back from disk (<span class="nb">2026-11-19</span>, the 16.8 GB file). Pooled over my PC's 5 GHz Wi-Fi hotspot, a 16.1 GB file of the same model ran at 7.25 with the current settings and 5.40 with the earlier ones, back to back on <span class="nb">2026-11-30</span>. On <span class="nb">2026-12-01</span> it made 7.49 with the current settings and the split held at what <code>llmpool plan</code> gave. The earlier settings made 5.35 to 6.19 in seven benchmark sets from <span class="nb">2026-11-21</span> to <span class="nb">2026-11-30</span>. That's one pair of machines on one link. The details are under <a href="#results">MEASUREMENTS</a>.</p>
+<p>I tested it on two 16 GB computers, my Windows PC and my MacBook Pro. Alone, the PC ran Qwen3.8-27B at 0.13 tokens per second and the Mac at 0.07. Neither has the memory for it, so each kept reading the model back from disk (<span class="nb">2026-11-19</span>, the 16.8 GB file). Pooled over my PC's 5 GHz Wi-Fi hotspot, a 16.1 GB file of the same model ran at 7.25 with the current settings and 5.40 with the earlier ones, back to back on <span class="nb">2026-11-30</span>. On <span class="nb">2026-12-01</span> it made 7.49 with the current settings and the split held at what <code>sphr plan</code> gave. The earlier settings made 5.35 to 6.19 in seven benchmark sets from <span class="nb">2026-11-21</span> to <span class="nb">2026-11-30</span>. That's one pair of machines on one link. The details are under <a href="#results">MEASUREMENTS</a>.</p>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>token: a piece of text, often part of a word. Speed is counted in tokens per second.</p></div>
 </div>
 
 <div class="r">
-<p>llmpool doesn't do the AI work itself. llama.cpp does. llmpool is the part around it: it downloads the right llama.cpp for each machine, works out which machine holds which part of the model, picks the speed settings, and starts and stops everything. This page describes the current code, which is newer than release v0.1.0.</p>
+<p>spareheadroom doesn't do the AI work itself. llama.cpp does. spareheadroom is the part around it: it downloads the right llama.cpp for each machine, works out which machine holds which part of the model, picks the speed settings, and starts and stops everything. This page describes the current code, which is newer than release v0.1.0, published under the old name llmpool.</p>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>llama.cpp's RPC mode lets one machine use another's memory. See GLOSSARY.</p></div>
 </div>
 
 <div class="r">
-<p>One computer is the host: the one you sit at. The others are workers. A model is a stack of layers that run in order, and each machine holds the layers that fit in its fast memory. llmpool plans that split, starts and stops everything, and refuses to start when a worker is missing. Fig. 1 is my test pair.</p>
+<p>One computer is the host: the one you sit at. The others are workers. A model is a stack of layers that run in order, and each machine holds the layers that fit in its fast memory. spareheadroom plans that split, starts and stops everything, and refuses to start when a worker is missing. Fig. 1 is my test pair.</p>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>layer: one step of the model. Different layers can sit on different machines.</p></div>
 </div>
 
 <figure class="fig">
-<pre class="w" role="img" aria-label="Diagram. You, through a chat page or an OpenAI-style program, reach the host at one address, 127.0.0.1:9931. The host is the computer you sit at, for example a Windows PC with a 4 GB graphics card. It runs llama-server, which reads the model file and answers you, and holds 7 layers on its graphics card and 16 in its processor and RAM. Over the home network, port 50052, it reaches a worker, a helper computer such as a 16 GB MacBook, which runs rpc-server, started by llmpool worker, and holds 43 layers in its graphics memory.">you: a chat page, or a program that speaks the OpenAI API
+<pre class="w" role="img" aria-label="Diagram. You, through a chat page or an OpenAI-style program, reach the host at one address, 127.0.0.1:9931. The host is the computer you sit at, for example a Windows PC with a 4 GB graphics card. It runs llama-server, which reads the model file and answers you, and holds 7 layers on its graphics card and 16 in its processor and RAM. Over the home network, port 50052, it reaches a worker, a helper computer such as a 16 GB MacBook, which runs rpc-server, started by sphr worker, and holds 43 layers in its graphics memory.">you: a chat page, or a program that speaks the OpenAI API
      │
      │ one address, 127.0.0.1:9931
      v
@@ -256,12 +256,12 @@ td.num,th.num{text-align:right;padding-right:0;font-variant-numeric:tabular-nums
 │                            │            │                            │
 │ llama-server               │  &lt;──────&gt;  │ rpc-server                 │
 │   reads the model file     │    home    │   started by               │
-│   and answers you          │  network   │   llmpool worker           │
+│   and answers you          │  network   │   sphr worker              │
 │                            │ port 50052 │                            │
 │ ███████ graphics card    7 │            │ <span class="mc">▒▒▒▒▒▒▒</span> Mac graphics    43 │
 │ ░░░░░░░ processor, RAM  16 │            │                            │
 └────────────────────────────┘            └────────────────────────────┘</pre>
-<pre class="nw" role="img" aria-label="Diagram. You, through a chat page or an OpenAI-style program, reach the host at one address, 127.0.0.1:9931. The host is the computer you sit at, for example a Windows PC with a 4 GB graphics card. It runs llama-server, which reads the model file and answers you, and holds 7 layers on its graphics card and 16 in its processor and RAM. Over the home network, port 50052, it reaches a worker, a helper computer such as a 16 GB MacBook, which runs rpc-server, started by llmpool worker, and holds 43 layers in its graphics memory.">you: a chat page, or a
+<pre class="nw" role="img" aria-label="Diagram. You, through a chat page or an OpenAI-style program, reach the host at one address, 127.0.0.1:9931. The host is the computer you sit at, for example a Windows PC with a 4 GB graphics card. It runs llama-server, which reads the model file and answers you, and holds 7 layers on its graphics card and 16 in its processor and RAM. Over the home network, port 50052, it reaches a worker, a helper computer such as a 16 GB MacBook, which runs rpc-server, started by sphr worker, and holds 43 layers in its graphics memory.">you: a chat page, or a
 program that speaks the
 OpenAI API
    │
@@ -289,11 +289,11 @@ OpenAI API
 │ e.g. a MacBook, 16 GB        │
 │                              │
 │ rpc-server                   │
-│   started by llmpool worker  │
+│   started by sphr worker     │
 │                              │
 │ <span class="mc">▒▒▒▒▒▒▒</span> Mac graphics    43   │
 └──────────────────────────────┘</pre>
-<figcaption><b>Fig.&nbsp;1</b>&nbsp; You, the host and one worker. The layer counts are what <code>llmpool start</code> printed on my test pair on <span class="nb">2026-11-27</span>.</figcaption>
+<figcaption><b>Fig.&nbsp;1</b>&nbsp; You, the host and one worker. The layer counts are what <code>sphr start</code> printed on my test pair on <span class="nb">2026-11-27</span>.</figcaption>
 </figure>
 
 <div class="r">
@@ -317,30 +317,30 @@ OpenAI API
 █  7 on the host's graphics card
 <span class="mc">▒</span> 43 on the Mac's graphics memory
 ░ 16 on the host's processor</pre>
-<figcaption><b>Fig.&nbsp;2</b>&nbsp; Where the 66 layers went: Qwen3.8-27B Q4_0, a 16.1 GB file, as <code>llmpool start</code> printed it on <span class="nb">2026-11-27</span>. Neither 16 GB machine can hold it alone.</figcaption>
+<figcaption><b>Fig.&nbsp;2</b>&nbsp; Where the 66 layers went: Qwen3.8-27B Q4_0, a 16.1 GB file, as <code>sphr start</code> printed it on <span class="nb">2026-11-27</span>. Neither 16 GB machine can hold it alone.</figcaption>
 </figure>
 
 <h3>The parts in Fig. 1</h3>
-<div class="r"><dl class="m"><dt>host</dt><dd>The computer you sit at. It holds the model file, runs llama-server, and keeps the layers that fit on its graphics card. After <code>llmpool start</code> it runs llama-server in the background and keeps its state and logs in llmpool's folder.</dd></dl>
+<div class="r"><dl class="m"><dt>host</dt><dd>The computer you sit at. It holds the model file, runs llama-server, and keeps the layers that fit on its graphics card. After <code>sphr start</code> it runs llama-server in the background and keeps its state and logs in spareheadroom's folder.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>it needs enough RAM for the layers that fit on no graphics device.</p></div></div>
 
-<div class="r"><dl class="m"><dt>llama-server</dt><dd>llama.cpp's server program. It reads the model file, plans with the workers and answers requests. <code>llmpool start</code> starts it in the background; its output goes to <code>host.log</code> in llmpool's folder.</dd></dl>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>it ends if a worker stops answering. llmpool status then says so, and what to do.</p></div></div>
+<div class="r"><dl class="m"><dt>llama-server</dt><dd>llama.cpp's server program. It reads the model file, plans with the workers and answers requests. <code>sphr start</code> starts it in the background; its output goes to <code>host.log</code> in spareheadroom's folder.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>it ends if a worker stops answering. sphr status then says so, and what to do.</p></div></div>
 
-<div class="r"><dl class="m"><dt>graphics card</dt><dd>The first device llmpool fills: the host's own card, <code>CUDA0</code> for an NVIDIA card. It holds as many layers as fit, leaving 1024 MiB spare by default; <code>margin_mib</code> changes that. In Fig. 1 a GTX 1650 with 4 GB held 7 layers.</dd></dl>
+<div class="r"><dl class="m"><dt>graphics card</dt><dd>The first device spareheadroom fills: the host's own card, <code>CUDA0</code> for an NVIDIA card. It holds as many layers as fit, leaving 1024 MiB spare by default; <code>margin_mib</code> changes that. In Fig. 1 a GTX 1650 with 4 GB held 7 layers.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>the card also drives your screen: a much smaller spare leaves little for others.</p></div></div>
 
-<div class="r"><dl class="m"><dt>processor and RAM</dt><dd>Layers that fit on no graphics device stay in the host's ordinary RAM and run on its processor. With drafting on, llmpool also passes <code>--no-host</code>, which repacks them into a faster layout and uses 2.1 to 3.8 GB more RAM (<span class="nb">2026-11-30</span>). In Fig. 1 there were 16 of them. llmpool printed a <code>WARNING</code> for these.</dd></dl>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>the slow part: each layer moved off it made a trip 1 to 3% shorter (<span class="nb">2026-12-01</span>).</p><p class="n"><span aria-hidden="true"># </span>llmpool plan warns when there are any. A smaller model file moves them.</p></div></div>
+<div class="r"><dl class="m"><dt>processor and RAM</dt><dd>Layers that fit on no graphics device stay in the host's ordinary RAM and run on its processor. With drafting on, spareheadroom also passes <code>--no-host</code>, which repacks them into a faster layout and uses 2.1 to 3.8 GB more RAM (<span class="nb">2026-11-30</span>). In Fig. 1 there were 16 of them. spareheadroom printed a <code>WARNING</code> for these.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>the slow part: each layer moved off it made a trip 1 to 3% shorter (<span class="nb">2026-12-01</span>).</p><p class="n"><span aria-hidden="true"># </span>sphr plan warns when there are any. A smaller model file moves them.</p></div></div>
 
-<div class="r"><dl class="m"><dt>rpc-server</dt><dd>llama.cpp's worker program. It holds layers in the worker's memory and computes them when the host asks. <code>llmpool worker</code> starts it in the same window; Ctrl+C stops both. With <code>-secret</code> or <code>-allow</code> it listens on that machine only, behind llmpool.</dd></dl>
+<div class="r"><dl class="m"><dt>rpc-server</dt><dd>llama.cpp's worker program. It holds layers in the worker's memory and computes them when the host asks. <code>sphr worker</code> starts it in the same window; Ctrl+C stops both. With <code>-secret</code> or <code>-allow</code> it listens on that machine only, behind spareheadroom.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>llama.cpp's docs call it fragile, and it has no password. Use -secret unless you trust the network completely.</p></div></div>
 
-<div class="r"><dl class="m"><dt>Mac graphics memory</dt><dd>A Mac's graphics memory is its RAM, shared with everything else the Mac is running. llmpool asks the Mac how much is really free, leaves it about 2 GB, and waits for memory to come back before each step. In Fig. 1 the Mac had 12.0 GB really free and took 43 layers.</dd></dl>
+<div class="r"><dl class="m"><dt>Mac graphics memory</dt><dd>A Mac's graphics memory is its RAM, shared with everything else the Mac is running. spareheadroom asks the Mac how much is really free, leaves it about 2 GB, and waits for memory to come back before each step. In Fig. 1 the Mac had 12.0 GB really free and took 43 layers.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>a 16 GB MacBook ran out of memory with too little spare and slowed the whole pool.</p><p class="n"><span aria-hidden="true"># </span>set your own margin_mib for a Mac only if it does nothing else.</p></div></div>
 
 <div class="r"><dl class="m"><dt>one address</dt><dd>llama-server's web address: a chat page, and an OpenAI-style API at <code>/v1</code>. It listens on <code>127.0.0.1:9931</code> by default, which only the host can reach. Nothing new runs on your side; you open the address.</dd></dl>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>"listen" in llmpool.json opens it to other machines. llmpool then makes it ask for an API key.</p></div></div>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>"listen" in sphr.json opens it to other machines. spareheadroom then makes it ask for an API key.</p></div></div>
 
 <div class="r"><dl class="m"><dt>home network</dt><dd>TCP from the host to the worker's <code>-listen</code> port (50052 in the examples), and UDP 50051 for finding workers. At load the host sends each worker its share of the model, once. After that only a few numbers cross per trip.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>a firewall on either machine is the usual reason a worker isn't found.</p></div></div>
@@ -352,7 +352,7 @@ OpenAI API
 </div>
 
 <div class="r">
-<p>llmpool turns drafting on at <code>start</code> when the model file has its own draft layer and <code>"parallel"</code> is 1. It needs about 1.3 GB more RAM on the host. If llama.cpp can't use that layer, <code>start</code> says so and loads the model once more without drafting.</p>
+<p>spareheadroom turns drafting on at <code>start</code> when the model file has its own draft layer and <code>"parallel"</code> is 1. It needs about 1.3 GB more RAM on the host. If llama.cpp can't use that layer, <code>start</code> says so and loads the model once more without drafting.</p>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>your own --spec-type in server_args leaves drafting to you.</p></div>
 </div>
 
@@ -412,14 +412,14 @@ WITH DRAFTING
 
 <p><b class="acc">CAUTION</b>&nbsp; A worker started without <code>-secret</code> or <code>-allow</code> runs llama.cpp's <code>rpc-server</code> with no password and no encryption, open to anything that can reach its port. Run it like that only on a network you trust completely.</p>
 
-<div class="r"><dl class="m"><dt>llmpool setup <span class="where">&nbsp; every machine, once</span></dt><dd>Downloads the llama.cpp build llmpool is tested with, for this machine: CUDA if it finds an NVIDIA card, Metal on a Mac, otherwise the processor-only build.
+<div class="r"><dl class="m"><dt>sphr setup <span class="where">&nbsp; every machine, once</span></dt><dd>Downloads the llama.cpp build spareheadroom is tested with, for this machine: CUDA if it finds an NVIDIA card, Metal on a Mac, otherwise the processor-only build.
 <dl class="k"><dt>network</dt><dd>llama.cpp build b12774 from llama.cpp's GitHub releases, each file checked against its published checksum. 16 MB on a Mac, 714 MB for a Windows PC with an NVIDIA card. It prints each file's size as it downloads.</dd>
 <dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
-<dt>writes</dt><dd><code>llama</code>, unpacked inside llmpool's folder</dd>
+<dt>writes</dt><dd><code>llama</code>, unpacked inside spareheadroom's folder</dd>
 <dt>options</dt><dd><a href="#o-backend">-backend</a>, <a href="#o-force">-force</a></dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>won't replace a working install without -force. A failed download leaves the old one.</p></div></div>
 
-<div class="r"><dl class="m"><dt>llmpool worker <span class="where">&nbsp; each helper</span></dt><dd>Lends this machine to a host until you press Ctrl+C, and prints the line the host needs.
+<div class="r"><dl class="m"><dt>sphr worker <span class="where">&nbsp; each helper</span></dt><dd>Lends this machine to a host until you press Ctrl+C, and prints the line the host needs.
 <dl class="k"><dt>network</dt><dd>Waits for the host. Answers when the host searches the network, and on a Mac says how much memory is really free. Tells a host named in <code>-allow</code> which programs hold its graphics memory, and no other machine.</dd>
 <dt>starts</dt><dd>llama.cpp's <code>rpc-server</code>, in the same window. Ctrl+C stops it.</dd>
 <dt>listens</dt><dd>TCP on the <code>-listen</code> port (for example 50052), and UDP 50051 so the host can find it.</dd>
@@ -427,34 +427,34 @@ WITH DRAFTING
 <dt>options</dt><dd><a href="#o-listen">-listen</a>, <a href="#o-cache">-cache</a>, <a href="#o-secret">-secret</a>, <a href="#o-show-secret">-show-secret</a>, <a href="#o-new-secret">-new-secret</a>, <a href="#o-allow">-allow</a>, <a href="#o-devices">-devices</a>, <a href="#o-threads">-threads</a>, <a href="#o-close">-close</a></dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>with no -secret and no -allow it prints a warning: the port has no password.</p><p class="n"><span aria-hidden="true"># </span>the default -listen, 127.0.0.1, accepts this machine only.</p><p class="n"><span aria-hidden="true"># </span>at start it lists the programs holding graphics memory.</p></div></div>
 
-<div class="r"><dl class="m"><dt>llmpool dedicate <span class="where">&nbsp; each helper</span></dt><dd>Takes the worker's options and writes a definition that would start that worker when the machine starts, before anyone logs in: a scheduled task on Windows, launchd on a Mac, systemd on Linux.
+<div class="r"><dl class="m"><dt>sphr dedicate <span class="where">&nbsp; each helper</span></dt><dd>Takes the worker's options and writes a definition that would start that worker when the machine starts, before anyone logs in: a scheduled task on Windows, launchd on a Mac, systemd on Linux.
 <dl class="k"><dt>network</dt><dd>nothing</dd>
 <dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
 <dt>writes</dt><dd>the definition; installs nothing, and prints the commands to install and remove it yourself</dd>
 <dt>options</dt><dd>the same as <code>worker</code>'s</dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>untested on any system. I don't know whether a worker started this way can use the graphics card.</p></div></div>
 
-<div class="r"><dl class="m"><dt>llmpool find <span class="where">&nbsp; host</span></dt><dd>Lists the workers on your network, as lines ready for <code>llmpool.json</code>.
+<div class="r"><dl class="m"><dt>sphr find <span class="where">&nbsp; host</span></dt><dd>Lists the workers on your network, as lines ready for <code>sphr.json</code>.
 <dl class="k"><dt>network</dt><dd>One broadcast question on UDP port 50051, then 2 seconds waiting for answers.</dd>
 <dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
 <dt>writes</dt><dd>nothing; prints one settings line per worker, with the address its answer came from (an answer naming another address is described, not given a line), then a caution that any machine on the network can answer, under any name</dd></dl></dd></dl>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>sees only the same local network, and firewalls can hide machines.</p><p class="n"><span aria-hidden="true"># </span>a worker with a secret says it needs one, but never sends it.</p><p class="n"><span aria-hidden="true"># </span>a worker on another llama.cpp build is named with both builds. llmpool setup -force on that machine replaces it.</p><p class="n"><span aria-hidden="true"># </span>add a line only if its address is one of your machines.</p></div></div>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>sees only the same local network, and firewalls can hide machines.</p><p class="n"><span aria-hidden="true"># </span>a worker with a secret says it needs one, but never sends it.</p><p class="n"><span aria-hidden="true"># </span>a worker on another llama.cpp build is named with both builds. sphr setup -force on that machine replaces it.</p><p class="n"><span aria-hidden="true"># </span>add a line only if its address is one of your machines.</p></div></div>
 
-<div class="r"><dl class="m"><dt>llmpool model [NAME] <span class="where">&nbsp; host</span></dt><dd>Without NAME, lists the seven model files llmpool can download: for each, its size, its licence, and whether I ran it on my two machines. With NAME, downloads that file into the current folder, after showing its size, licence and address.
-<dl class="k"><dt>network</dt><dd>Without NAME, nothing, unless <code>llmpool.json</code> is in the folder: then it asks the pool's devices for their free memory, as <code>plan</code> does, and marks each file as larger or smaller than that. With NAME, one download from Hugging Face, at the address fixed in llmpool. When the site answers 429 (too many requests), it waits as long as the site asks and says so.</dd>
+<div class="r"><dl class="m"><dt>sphr model [NAME] <span class="where">&nbsp; host</span></dt><dd>Without NAME, lists the seven model files spareheadroom can download: for each, its size, its licence, and whether I ran it on my two machines. With NAME, downloads that file into the current folder, after showing its size, licence and address.
+<dl class="k"><dt>network</dt><dd>Without NAME, nothing, unless <code>sphr.json</code> is in the folder: then it asks the pool's devices for their free memory, as <code>plan</code> does, and marks each file as larger or smaller than that. With NAME, one download from Hugging Face, at the address fixed in spareheadroom. When the site answers 429 (too many requests), it waits as long as the site asks and says so.</dd>
 <dt>starts</dt><dd>nothing, except the workers and links <code>plan</code> starts when it compares, and only while it compares</dd><dt>listens</dt><dd>nothing</dd>
 <dt>writes</dt><dd>the model file, with <code>.part</code> after its name until it is complete and matches its SHA-256. A cut connection or Ctrl+C keeps the <code>.part</code>, and the same command continues from there. A file that does not match is deleted.</dd>
 <dt>options</dt><dd><a href="#o-dir">-dir</a>, <a href="#o-config">-config</a></dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>refuses to start when the disk has less free than the file plus 1 GB. On systems other than Windows, macOS and Linux it cannot tell, and says so.</p><p class="n"><span aria-hidden="true"># </span>tested against a local test server only. No real model has been downloaded with it.</p></div></div>
 
-<div class="r"><dl class="m"><dt>llmpool init MODEL.gguf <span class="where">&nbsp; host</span></dt><dd>Writes a starting <code>llmpool.json</code> for the model. Lists each machine that answered on the network, with its name, address and devices, then asks about each worker without a secret: <code>Add NAME at ADDRESS (DEVICES)? [y/N]</code>. Anything but y or yes is no. With no terminal to ask on, it adds none.
+<div class="r"><dl class="m"><dt>sphr init MODEL.gguf <span class="where">&nbsp; host</span></dt><dd>Writes a starting <code>sphr.json</code> for the model. Lists each machine that answered on the network, with its name, address and devices, then asks about each worker without a secret: <code>Add NAME at ADDRESS (DEVICES)? [y/N]</code>. Anything but y or yes is no. With no terminal to ask on, it adds none.
 <dl class="k"><dt>network</dt><dd>The same search as <code>find</code>.</dd>
 <dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
-<dt>writes</dt><dd><code>llmpool.json</code> in the folder you run it from, with mode 0600. It refuses to overwrite one that exists.</dd>
+<dt>writes</dt><dd><code>sphr.json</code> in the folder you run it from, with mode 0600. It refuses to overwrite one that exists.</dd>
 <dt>options</dt><dd><a href="#o-config">-config</a>, <a href="#o-yes">-yes</a></dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>any machine can answer under any name. Say y only to your own addresses.</p><p class="n"><span aria-hidden="true"># </span>warns when one name answers from two addresses.</p><p class="n"><span aria-hidden="true"># </span>never added: a worker with a secret, or an answer naming another address.</p><p class="n"><span aria-hidden="true"># </span>a worker on another llama.cpp build is still added, with a line saying so.</p></div></div>
 
-<div class="r"><dl class="m"><dt>llmpool plan <span class="where">&nbsp; host</span></dt><dd>Shows how the model would be split, without loading it.
+<div class="r"><dl class="m"><dt>sphr plan <span class="where">&nbsp; host</span></dt><dd>Shows how the model would be split, without loading it.
 <dl class="k"><dt>network</dt><dd>Reaches every worker, and asks a Mac how much memory it really has free. When layers are left on the host's processor, it lists the programs holding graphics memory on the host and on each worker that answers. A worker answers only a host named in its <code>-allow</code>.</dd>
 <dt>starts</dt><dd>llama.cpp's fitter, briefly. Nothing is left running.</dd>
 <dt>listens</dt><dd>nothing</dd>
@@ -462,41 +462,41 @@ WITH DRAFTING
 <dt>options</dt><dd><a href="#o-config">-config</a></dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>if part of the model fits on no device, it says how much and what would fix it.</p><p class="n"><span aria-hidden="true"># </span>it also names a smaller copy of the model in the same folder: firmly when the files' metadata give the same name, size and fine-tune, as a maybe to check when only their shape matches.</p></div></div>
 
-<div class="r"><dl class="m"><dt>llmpool start <span class="where">&nbsp; host</span></dt><dd>Starts the pool and waits until it answers. If the plan gives the workers no layers, it runs the model on this machine without them. Ctrl+C at any point stops everything it started.
+<div class="r"><dl class="m"><dt>sphr start <span class="where">&nbsp; host</span></dt><dd>Starts the pool and waits until it answers. If the plan gives the workers no layers, it runs the model on this machine without them. Ctrl+C at any point stops everything it started.
 <dl class="k"><dt>network</dt><dd>Everything <code>plan</code> does, then sends each worker its share of the model. Slow the first time.</dd>
 <dt>starts</dt><dd><code>llama-server</code> in the background, and a small encrypted link for each worker that has a secret.</dd>
 <dt>listens</dt><dd><code>127.0.0.1:9931</code> by default, which only this computer can reach.</dd>
-<dt>writes</dt><dd><code>state.json</code>, which records everything it started, <code>host.log</code> and a log per link, in llmpool's folder.</dd>
+<dt>writes</dt><dd><code>state.json</code>, which records everything it started, <code>host.log</code> and a log per link, in spareheadroom's folder.</dd>
 <dt>options</dt><dd><a href="#o-config">-config</a></dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>the first load took 25 min 25 s for 10 GB over 2.4 GHz Wi-Fi in the tests; -cache speeds up later ones.</p></div></div>
 
-<div class="r"><dl class="m"><dt>llmpool status <span class="where">&nbsp; host</span></dt><dd>Shows what is running and how much memory it holds. It reads <code>state.json</code> and changes nothing.
+<div class="r"><dl class="m"><dt>sphr status <span class="where">&nbsp; host</span></dt><dd>Shows what is running and how much memory it holds. It reads <code>state.json</code> and changes nothing.
 <dl class="k"><dt>network</dt><dd>Asks the running server whether it is ready.</dd>
 <dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
 <dt>writes</dt><dd>nothing; shows each program and its memory</dd>
 <dt>options</dt><dd><a href="#o-show-key">-show-key</a></dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>it can't see memory on other machines.</p><p class="n"><span aria-hidden="true"># </span>it says when the pool stopped because a worker went away.</p></div></div>
 
-<div class="r"><dl class="m"><dt>llmpool doctor <span class="where">&nbsp; host, or a helper with -host</span></dt><dd>When the pool doesn't come up, says which link is broken and on which side, and changes nothing. One line per check, ok or not ok, and for each failed one what it usually means: llama.cpp and its build, <code>llmpool.json</code>, the model file, the pool's port, then for each worker whether it answers the search and on which llama.cpp build, whether its TCP port takes a connection, refuses it at once or gives no answer, and with a secret whether the encrypted handshake succeeds. On a helper, <code>-host ADDRESS</code> checks that side instead: llama.cpp, that its worker answers, and whether the host's address is on its network.
+<div class="r"><dl class="m"><dt>sphr doctor <span class="where">&nbsp; host, or a helper with -host</span></dt><dd>When the pool doesn't come up, says which link is broken and on which side, and changes nothing. One line per check, ok or not ok, and for each failed one what it usually means: llama.cpp and its build, <code>sphr.json</code>, the model file, the pool's port, then for each worker whether it answers the search and on which llama.cpp build, whether its TCP port takes a connection, refuses it at once or gives no answer, and with a secret whether the encrypted handshake succeeds. On a helper, <code>-host ADDRESS</code> checks that side instead: llama.cpp, that its worker answers, and whether the host's address is on its network.
 <dl class="k"><dt>network</dt><dd>The same question as <code>find</code>, sent to each worker's address only, a plain connection to each worker's port, and the same encrypted handshake as <code>start</code>. A few seconds for all workers together.</dd>
 <dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
 <dt>writes</dt><dd>nothing; prints one line per check, and never a secret</dd>
 <dt>options</dt><dd><a href="#o-config">-config</a>, <a href="#o-host">-host</a></dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>refused at once: the machine was reached and nothing listens there. No answer: usually a firewall.</p><p class="n"><span aria-hidden="true"># </span>whether the host gets through a helper's firewall shows only from the host.</p></div></div>
 
-<div class="r"><dl class="m"><dt>llmpool bench <span class="where">&nbsp; host</span></dt><dd>Measures the running pool: tokens per second, and the wait for the first token.
+<div class="r"><dl class="m"><dt>sphr bench <span class="where">&nbsp; host</span></dt><dd>Measures the running pool: tokens per second, and the wait for the first token.
 <dl class="k"><dt>network</dt><dd>Sends a fixed test prompt, by default one of about 120 tokens, to the pool a few times.</dd>
 <dt>starts</dt><dd>nothing</dd><dt>listens</dt><dd>nothing</dd>
 <dt>writes</dt><dd>nothing; prints speed and memory</dd>
 <dt>options</dt><dd><a href="#o-n">-n</a>, <a href="#o-max">-max-tokens</a>, <a href="#o-json">-json</a>, <a href="#o-prompt">-prompt</a>, <a href="#o-seed">-seed</a>, <a href="#o-no-think">-no-think</a></dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>runs differ by about 15%, as each writes different text. Compare several sets, not one.</p></div></div>
 
-<div class="r"><dl class="m"><dt>llmpool stop <span class="where">&nbsp; host</span></dt><dd>Stops everything this machine started.
+<div class="r"><dl class="m"><dt>sphr stop <span class="where">&nbsp; host</span></dt><dd>Stops everything this machine started.
 <dl class="k"><dt>undoes</dt><dd><code>start</code>: ends <code>llama-server</code>, the encrypted links and any local workers listed in <code>state.json</code>, which closes their ports, then deletes <code>state.json</code>.</dd>
-<dt>keeps</dt><dd>The logs, llama.cpp and <code>llmpool.json</code>, so the next <code>start</code> is quick. See <a href="#leaves">removing llmpool</a>.</dd></dl></dd></dl>
+<dt>keeps</dt><dd>The logs, llama.cpp and <code>sphr.json</code>, so the next <code>start</code> is quick. See <a href="#leaves">removing spareheadroom</a>.</dd></dl></dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>workers on other machines keep running until you press Ctrl+C there.</p></div></div>
 
-<dl class="m"><dt>llmpool version <span class="where">&nbsp; every machine</span></dt><dd>Shows the llmpool version, the llama.cpp build it needs and the one it found. v0.1.0 shows only the build it needs.</dd></dl>
+<dl class="m"><dt>sphr version <span class="where">&nbsp; every machine</span></dt><dd>Shows the spareheadroom version, the llama.cpp build it needs and the one it found. v0.1.0 shows only the build it needs.</dd></dl>
 
 </div>
 </section>
@@ -516,13 +516,13 @@ WITH DRAFTING
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>0.0.0.0 opens the port to your whole network. Outside one you trust, add -secret or -allow.</p></div></div>
 <div class="r"><dl class="m"><dt id="o-cache">-cache</dt><dd>Keeps the share of the model this worker receives on its own disk, in llama.cpp's cache folder. Later loads read it from there and took under a minute, against 25 min 25 s for the first.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>uses disk space about the size of the share: 10 GB for the Mac in the tests.</p></div></div>
-<div class="r"><dl class="m"><dt id="o-secret">-secret</dt><dd>Encrypts the link and admits only a host that knows this worker's secret. It makes a 32-character secret the first time, keeps it in <code>worker-secret</code> in llmpool's folder, and prints the line for the host with the secret in it. Later starts print that line without the secret. llmpool puts TLS 1.3 at both ends, and takes at most 32 encrypted handshakes at once, 2 from any one address; further connections are closed straight away.</dd></dl>
+<div class="r"><dl class="m"><dt id="o-secret">-secret</dt><dd>Encrypts the link and admits only a host that knows this worker's secret. It makes a 32-character secret the first time, keeps it in <code>worker-secret</code> in spareheadroom's folder, and prints the line for the host with the secret in it. Later starts print that line without the secret. spareheadroom puts TLS 1.3 at both ends, and takes at most 32 encrypted handshakes at once, 2 from any one address; further connections are closed straight away.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>the secret never crosses the network, so init can't add this worker: paste its line.</p><p class="n"><span aria-hidden="true"># </span>it cost no measurable speed in the tests.</p></div></div>
 <div class="r"><dl class="m"><dt id="o-show-secret">-show-secret</dt><dd>With <code>-secret</code>: prints the line for the host with the secret in it again, at a later start. Without <code>-secret</code> it is refused.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>left out by default so the secret doesn't land in logs.</p></div></div>
 <div class="r"><dl class="m"><dt id="o-new-secret">-new-secret</dt><dd>Works as <code>-secret</code>, but first makes a new secret in place of the old one and prints the line for the host with it, once. The new file is written beside the old one and swapped in, so if that fails the old secret still works. If another worker holds the port, nothing is changed: stop that worker first.</dd></dl>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>a host with the old secret is refused until its llmpool.json has the new line.</p><p class="n"><span aria-hidden="true"># </span>dedicate refuses it: a start at every boot must not change the secret.</p></div></div>
-<div class="r"><dl class="m"><dt id="o-allow">-allow ADDRESS</dt><dd>Refuses every machine except this one and the addresses named: your host's. Several are separated by commas. <code>rpc-server</code> then listens on this machine only, and llmpool passes on connections from the allowed addresses.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>a host with the old secret is refused until its sphr.json has the new line.</p><p class="n"><span aria-hidden="true"># </span>dedicate refuses it: a start at every boot must not change the secret.</p></div></div>
+<div class="r"><dl class="m"><dt id="o-allow">-allow ADDRESS</dt><dd>Refuses every machine except this one and the addresses named: your host's. Several are separated by commas. <code>rpc-server</code> then listens on this machine only, and spareheadroom passes on connections from the allowed addresses.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>encrypts nothing. No measurable speed cost on the test pair.</p></div></div>
 <div class="r"><dl class="m"><dt id="o-devices">-devices A,B</dt><dd>Which of this machine's devices to lend, fastest first. Default: all its graphics devices, or the processor if it has none.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>device names come from llama.cpp, such as MTL0 on a Mac.</p></div></div>
@@ -535,13 +535,13 @@ WITH DRAFTING
 <div class="r"><dl class="m"><dt id="o-dir">-dir FOLDER</dt><dd><code>model</code> only. Downloads into FOLDER instead of the current folder, and makes it if it is missing.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>give the same folder again to continue a download that was cut off there.</p></div></div>
 
-<div class="r"><dl class="m"><dt id="o-config">-config FILE</dt><dd>Uses another settings file instead of <code>llmpool.json</code>: <code>init</code> writes it, <code>plan</code>, <code>start</code> and <code>model</code> read it. It is in the folder you run llmpool in, unless you give a path.</dd></dl>
+<div class="r"><dl class="m"><dt id="o-config">-config FILE</dt><dd>Uses another settings file instead of <code>sphr.json</code>: <code>init</code> writes it, <code>plan</code>, <code>start</code> and <code>model</code> read it. It is in the folder you run spareheadroom in, unless you give a path.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>handy for one file per model, or a copy with no workers to try the host alone.</p></div></div>
 <div class="r"><dl class="m"><dt id="o-yes">-yes</dt><dd><code>init</code> only. Adds every worker without a secret that answers on the network, without asking. This trusts every answer. A name that answered from more than one address is skipped: add the right one by hand.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>any machine can claim to be a worker, and would get part of the model and of every prompt.</p></div></div>
 
 <h3>status, doctor</h3>
-<dl class="m"><dt id="o-show-key">-show-key</dt><dd><code>status</code> only. Also prints the pool's API key, if llmpool made one.</dd></dl>
+<dl class="m"><dt id="o-show-key">-show-key</dt><dd><code>status</code> only. Also prints the pool's API key, if spareheadroom made one.</dd></dl>
 <dl class="m"><dt id="o-host">-host ADDRESS</dt><dd><code>doctor</code> only, on a helper. Checks that machine's side instead, with ADDRESS the host's: llama.cpp, that its worker answers, and whether the host's address is on its network.</dd></dl>
 
 <h3>bench</h3>
@@ -561,15 +561,15 @@ WITH DRAFTING
 <h2 id="h-files">FILES</h2>
 <div class="sb">
 
-<p>llmpool installs nothing system-wide and adds no service. The installer's one change to your settings is your own PATH. Everything it keeps is in these places:</p>
+<p>spareheadroom installs nothing system-wide and adds no service. The installer's one change to your settings is your own PATH. Everything it keeps is in these places:</p>
 
-<div class="r"><dl class="m"><dt>llmpool</dt><dd>The program. With the installer, in <code>%LOCALAPPDATA%\llmpool\bin</code> on Windows and <code>~/.local/bin</code> on a Mac or Linux; otherwise wherever you saved it. Small.</dd></dl>
+<div class="r"><dl class="m"><dt>sphr</dt><dd>The program. With the installer, in <code>%LOCALAPPDATA%\spareheadroom\bin</code> on Windows and <code>~/.local/bin</code> on a Mac or Linux; otherwise wherever you saved it. Small.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>PATH: the list of folders a terminal searches for commands.</p></div></div>
 
-<div class="r"><dl class="m"><dt>llmpool's folder</dt><dd><code>%LOCALAPPDATA%\llmpool</code> on Windows, <code>~/Library/Caches/llmpool</code> on a Mac, <code>~/.cache/llmpool</code> on Linux. Holds <code>llama</code> (the llama.cpp download, unpacked), <code>state.json</code>, <code>host.log</code>, a log per link, and a worker's <code>worker-secret</code>.</dd></dl>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>deleting it removes llama.cpp. llmpool setup gets it back.</p></div></div>
+<div class="r"><dl class="m"><dt>spareheadroom's folder</dt><dd><code>%LOCALAPPDATA%\spareheadroom</code> on Windows, <code>~/Library/Caches/spareheadroom</code> on a Mac, <code>~/.cache/spareheadroom</code> on Linux. Holds <code>llama</code> (the llama.cpp download, unpacked), <code>state.json</code>, <code>host.log</code>, a log per link, and a worker's <code>worker-secret</code>.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>deleting it removes llama.cpp. sphr setup gets it back.</p></div></div>
 
-<div class="r"><dl class="m"><dt>llmpool.json</dt><dd>The settings, in the folder you ran <code>init</code> in. Tiny. <code>init</code> writes it with mode 0600: on a Mac or Linux only you can read it. Every key is below.</dd></dl>
+<div class="r"><dl class="m"><dt>sphr.json</dt><dd>The settings, in the folder you ran <code>init</code> in. Tiny. <code>init</code> writes it with mode 0600: on a Mac or Linux only you can read it. Every key is below.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>Windows ignores the mode; there the folder's permissions decide.</p></div></div>
 
 <div class="r"><dl class="m"><dt>a worker's cache</dt><dd>Its copy of its share of the model, with <code>-cache</code>. In llama.cpp's own cache folder: normally <code>~/Library/Caches/llama.cpp/rpc</code> on a Mac; on Windows probably <code>%LOCALAPPDATA%\llama.cpp\rpc</code>. About the size of the share: 10 GB for the Mac in the tests.</dd></dl>
@@ -577,9 +577,9 @@ WITH DRAFTING
 
 <dl class="m"><dt>the model file</dt><dd>Wherever you downloaded it. Many GB.</dd></dl>
 
-<h3 id="settings">llmpool.json</h3>
-<p><code>llmpool init</code> writes it in the folder you run it from. Only <code>model</code> is required. Here is every key but <code>api_key</code>, which is best left out unless you want to change it:</p>
-<pre class="out file" aria-label="Example llmpool.json with every key but api_key">{
+<h3 id="settings">sphr.json</h3>
+<p><code>sphr init</code> writes it in the folder you run it from. Only <code>model</code> is required. Here is every key but <code>api_key</code>, which is best left out unless you want to change it:</p>
+<pre class="out file" aria-label="Example sphr.json with every key but api_key">{
   "model": "C:/models/some-model-Q4_0.gguf",
   "ctx": 8192,
   "parallel": 1,
@@ -602,36 +602,36 @@ WITH DRAFTING
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>with 4, four jobs ran at about 2 tokens per second each.</p></div></div>
 <div class="r"><dl class="m"><dt>listen</dt><dd>Where the chat page and API are served. Default <code>127.0.0.1:9931</code>, which only this computer can reach.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>an address other machines can reach makes the pool ask for an API key; see api_key.</p></div></div>
-<div class="r"><dl class="m"><dt>margin_mib</dt><dd>Memory to leave free on a device, by label, in MiB. Default 1024 for a graphics card. For a Mac, llmpool asks the Mac and leaves it about 2 GB, or keeps 3072 if it can't ask. A host's devices are labelled by name (<code>CUDA0</code>, <code>MTL0</code>), a worker's as worker/device (<code>macbook/MTL0</code>).</dd></dl>
+<div class="r"><dl class="m"><dt>margin_mib</dt><dd>Memory to leave free on a device, by label, in MiB. Default 1024 for a graphics card. For a Mac, spareheadroom asks the Mac and leaves it about 2 GB, or keeps 3072 if it can't ask. A host's devices are labelled by name (<code>CUDA0</code>, <code>MTL0</code>), a worker's as worker/device (<code>macbook/MTL0</code>).</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>a margin you set for a Mac replaces its memory check.</p></div></div>
-<div class="r"><dl class="m"><dt>workers</dt><dd>The helper machines, fastest first. llmpool fills the host's card, then each worker in this order, then the host's processor.</dd></dl>
+<div class="r"><dl class="m"><dt>workers</dt><dd>The helper machines, fastest first. spareheadroom fills the host's card, then each worker in this order, then the host's processor.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>every listed worker must be running, or start refuses.</p></div></div>
 <dl class="m"><dt>name</dt><dd>A short name for the worker, used in labels and log names. Letters, digits, '.', '-' and '_'. No two workers may share a name, with capitals counted as the same, or an address. Shown by <code>plan</code> and <code>status</code>, and in <code>margin_mib</code> labels such as <code>macbook/MTL0</code>.</dd></dl>
 <div class="r"><dl class="m"><dt>addr</dt><dd>The worker's address and port, such as <code>192.168.1.20:50052</code>. The host connects there when it plans and starts.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>if the router gives the worker's machine a new address, update this line.</p></div></div>
 <dl class="m"><dt>devices</dt><dd>Which of the worker's devices to use, such as <code>MTL0</code>. The worker prints it in the line for the host.</dd></dl>
 <div class="r"><dl class="m"><dt>"secret"</dt><dd>Inside a worker's entry: the worker's secret, from the line a worker started with <code>-secret</code> prints. The host then reaches that worker through an encrypted link it starts itself.</dd></dl>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>treat llmpool.json like a password file when it holds a secret. init writes it with mode 0600.</p></div></div>
-<dl class="m"><dt>"local": true</dt><dd>Inside a worker's entry: the host starts and stops this worker itself, on the same machine. Useful for trying llmpool on one computer. Its <code>"addr"</code> must then be one only this machine can reach, such as <code>127.0.0.1:50053</code>.</dd></dl>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>treat sphr.json like a password file when it holds a secret. init writes it with mode 0600.</p></div></div>
+<dl class="m"><dt>"local": true</dt><dd>Inside a worker's entry: the host starts and stops this worker itself, on the same machine. Useful for trying spareheadroom on one computer. Its <code>"addr"</code> must then be one only this machine can reach, such as <code>127.0.0.1:50053</code>.</dd></dl>
 <div class="r"><dl class="m"><dt>server_args</dt><dd>Extra arguments passed to llama-server unchanged. <code>"--reasoning-budget", "0"</code> limits a thinking model; <code>"--spec-type", "none"</code> turns drafting off. <code>-b</code>, <code>-ub</code>, <code>-ctk</code>, <code>-ctv</code>, <code>-fa</code>, <code>-nkvo</code>, <code>--swa-full</code> and <code>--no-op-offload</code> here also go to the fitter, so the split counts the memory they change.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>your own --spec-type here leaves drafting, and --no-host, to you.</p></div></div>
-<div class="r"><dl class="m"><dt>relay</dt><dd>Off by default. With <code>true</code>, llama-server listens on this computer only, on a port llmpool picks, and a relay inside llmpool takes the <code>listen</code> address, so you still open one address. It passes every request on unchanged but one kind: in a chat request to <code>/v1/messages</code>, <code>/v1/chat/completions</code> or <code>/chat/completions</code>, a system message that isn't first in <code>messages</code> is moved to the start, into <code>system</code> on the first and into the last of the opening system and developer messages on the other two. On those two, a late <code>developer</code> message moves the same way. If a message to move holds more than text, the request goes through unchanged. Some models' chat templates refuse a system message anywhere else, and llama-server answers with an error.</dd></dl>
+<div class="r"><dl class="m"><dt>relay</dt><dd>Off by default. With <code>true</code>, llama-server listens on this computer only, on a port spareheadroom picks, and a relay inside spareheadroom takes the <code>listen</code> address, so you still open one address. It passes every request on unchanged but one kind: in a chat request to <code>/v1/messages</code>, <code>/v1/chat/completions</code> or <code>/chat/completions</code>, a system message that isn't first in <code>messages</code> is moved to the start, into <code>system</code> on the first and into the last of the opening system and developer messages on the other two. On those two, a late <code>developer</code> message moves the same way. If a message to move holds more than text, the request goes through unchanged. Some models' chat templates refuse a system message anywhere else, and llama-server answers with an error.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>on my PC alone, with a 1.7B model under my test model's chat template, every request that failed for a late system message got an answer through the relay (<span class="nb">2026-12-16</span>). Moving a late developer message is newer, and covered by unit tests only.</p></div></div>
-<div class="r"><dl class="m"><dt>api_key</dt><dd>Left out, the pool asks for an API key when other machines can reach <code>listen</code>, and not when only this computer can. <code>true</code>: it always asks. <code>false</code>: it never asks, and anyone who can reach <code>listen</code> can use the model. llmpool makes the key once and keeps it in <code>api-key</code> in its folder; <code>llmpool status -show-key</code> prints it. A client sends it in the <code>Authorization: Bearer</code> header.</dd></dl>
+<div class="r"><dl class="m"><dt>api_key</dt><dd>Left out, the pool asks for an API key when other machines can reach <code>listen</code>, and not when only this computer can. <code>true</code>: it always asks. <code>false</code>: it never asks, and anyone who can reach <code>listen</code> can use the model. spareheadroom makes the key once and keeps it in <code>api-key</code> in its folder; <code>sphr status -show-key</code> prints it. A client sends it in the <code>Authorization: Bearer</code> header.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>this changed the default. I've run it on my PC alone (<span class="nb">2026-12-16</span>), not yet with a pool other machines can reach.</p><p class="n"><span aria-hidden="true"># </span>your own --api-key in server_args replaces it.</p></div></div>
-<div class="r"><dl class="m"><dt>llama_dir</dt><dd>Where llama.cpp is, if you didn't use <code>llmpool setup</code>. Without it llmpool uses the copy <code>setup</code> put in its folder.</dd></dl>
+<div class="r"><dl class="m"><dt>llama_dir</dt><dd>Where llama.cpp is, if you didn't use <code>sphr setup</code>. Without it spareheadroom uses the copy <code>setup</code> put in its folder.</dd></dl>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>it must be the same build on every machine: b12774.</p></div></div>
 
-<h3 id="leaves">Removing llmpool</h3>
-<p>Run <code>llmpool stop</code> on the host and press Ctrl+C on each worker first. Then:</p>
+<h3 id="leaves">Removing spareheadroom</h3>
+<p>Run <code>sphr stop</code> on the host and press Ctrl+C on each worker first. Then:</p>
 <dl class="m">
-<dt>the program</dt><dd>Delete the file, then take its folder off your PATH. On Windows, search the Start menu for "Edit environment variables for your account" and remove it from <code>Path</code>. On a Mac or Linux, delete the line ending in <code># added by the llmpool installer</code> from your shell's startup file, such as <code>~/.zshrc</code>.</dd>
-<dt>llmpool's folder</dt><dd>Delete the folder. Deleting <code>worker-secret</code> also means each host needs the worker's new line.</dd>
-<dt>llmpool.json</dt><dd>Delete the file.</dd>
+<dt>the program</dt><dd>Delete the file, then take its folder off your PATH. On Windows, search the Start menu for "Edit environment variables for your account" and remove it from <code>Path</code>. On a Mac or Linux, delete the line ending in <code># added by the spareheadroom installer</code> from your shell's startup file, such as <code>~/.zshrc</code>.</dd>
+<dt>spareheadroom's folder</dt><dd>Delete the folder. Deleting <code>worker-secret</code> also means each host needs the worker's new line.</dd>
+<dt>sphr.json</dt><dd>Delete the file.</dd>
 <dt>a worker's cache</dt><dd>Delete that <code>rpc</code> folder.</dd>
 <dt>the model file</dt><dd>Delete it if you no longer want it.</dd>
 </dl>
-<p>Open ports close when the programs end. <code>llmpool status</code> on the host says <code>Not running.</code> once everything has stopped.</p>
+<p>Open ports close when the programs end. <code>sphr status</code> on the host says <code>Not running.</code> once everything has stopped.</p>
 
 </div>
 </section>
@@ -642,23 +642,23 @@ WITH DRAFTING
 
 <p>A first run on a Windows PC and a Mac. This is the way round I've tested: the Windows PC with an NVIDIA card is the host, and an Apple Silicon Mac is the worker. I haven't tested a Mac as the host yet. Make the host the machine with the graphics card and the most RAM: it holds the model file, and layers that fit on no graphics device run from its RAM. <span class="acc">PS&gt;</span> is PowerShell on the PC; <span class="acc">%</span> is Terminal on the Mac.</p>
 
-<h3>1. Put llmpool on both machines</h3>
+<h3>1. Put spareheadroom on both machines</h3>
 <p>On the PC, in PowerShell (not as administrator):</p>
-<div class="cmd"><pre><span class="pr">PS&gt; </span><code>irm https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.ps1 | iex</code></pre><button type="button" class="copy" data-copy="irm https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.ps1 | iex" aria-label="Copy the command: irm https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.ps1 | iex">[copy]</button></div>
+<div class="cmd"><pre><span class="pr">PS&gt; </span><code>irm https://github.com/denizbalakrishnan/spareheadroom/releases/latest/download/install.ps1 | iex</code></pre><button type="button" class="copy" data-copy="irm https://github.com/denizbalakrishnan/spareheadroom/releases/latest/download/install.ps1 | iex" aria-label="Copy the command: irm https://github.com/denizbalakrishnan/spareheadroom/releases/latest/download/install.ps1 | iex">[copy]</button></div>
 <p>On the Mac, in Terminal:</p>
-<div class="cmd"><pre><span class="pr">% </span><code>curl -fsSL https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.sh | sh</code></pre><button type="button" class="copy" data-copy="curl -fsSL https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.sh | sh" aria-label="Copy the command: curl -fsSL https://github.com/denizbalakrishnan/llmpool/releases/latest/download/install.sh | sh">[copy]</button></div>
+<div class="cmd"><pre><span class="pr">% </span><code>curl -fsSL https://github.com/denizbalakrishnan/spareheadroom/releases/latest/download/install.sh | sh</code></pre><button type="button" class="copy" data-copy="curl -fsSL https://github.com/denizbalakrishnan/spareheadroom/releases/latest/download/install.sh | sh" aria-label="Copy the command: curl -fsSL https://github.com/denizbalakrishnan/spareheadroom/releases/latest/download/install.sh | sh">[copy]</button></div>
 <div class="r">
-<p>Each one downloads llmpool from the project's <a href="https://github.com/denizbalakrishnan/llmpool/releases">releases page</a>, checks it against the published checksum, and puts it in a folder for your account only: <code>%LOCALAPPDATA%\llmpool\bin</code> on the PC, <code>~/.local/bin</code> on the Mac. It adds that folder to your PATH. Then it runs <code>llmpool setup</code>, which fetches llama.cpp: 714 MB on the PC with an NVIDIA card, 16 MB on the Mac. Nothing starts yet. Open a new terminal afterwards.</p>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>v0.1.0 carries no installers. Until one does, <a href="https://github.com/denizbalakrishnan/llmpool/blob/main/INSTALL.md">INSTALL.md</a> has the steps by hand.</p><p class="n"><span aria-hidden="true"># </span>it's also where to read the scripts first.</p></div>
+<p>Each one downloads spareheadroom from the project's <a href="https://github.com/denizbalakrishnan/spareheadroom/releases">releases page</a>, checks it against the published checksum, and puts it in a folder for your account only: <code>%LOCALAPPDATA%\spareheadroom\bin</code> on the PC, <code>~/.local/bin</code> on the Mac. It adds that folder to your PATH. Then it runs <code>sphr setup</code>, which fetches llama.cpp: 714 MB on the PC with an NVIDIA card, 16 MB on the Mac. Nothing starts yet. Open a new terminal afterwards.</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>v0.1.0 carries no installers. Until one does, <a href="https://github.com/denizbalakrishnan/spareheadroom/blob/main/INSTALL.md">INSTALL.md</a> has the steps by hand.</p><p class="n"><span aria-hidden="true"># </span>it's also where to read the scripts first.</p></div>
 </div>
 
 <h3>2. Check it, on both</h3>
-<div class="cmd"><pre><span class="pr">PS&gt; </span><code>llmpool version</code></pre><button type="button" class="copy" data-copy="llmpool version" aria-label="Copy the command: llmpool version">[copy]</button></div>
-<div class="cmd"><pre><span class="pr">% </span><code>llmpool version</code></pre><button type="button" class="copy" data-copy="llmpool version" aria-label="Copy the command: llmpool version">[copy]</button></div>
-<p>It shows the llmpool version, the llama.cpp build it needs and the one it found. If it says llama.cpp is not installed, run <code>llmpool setup</code>.</p>
+<div class="cmd"><pre><span class="pr">PS&gt; </span><code>sphr version</code></pre><button type="button" class="copy" data-copy="sphr version" aria-label="Copy the command: sphr version">[copy]</button></div>
+<div class="cmd"><pre><span class="pr">% </span><code>sphr version</code></pre><button type="button" class="copy" data-copy="sphr version" aria-label="Copy the command: sphr version">[copy]</button></div>
+<p>It shows the spareheadroom version, the llama.cpp build it needs and the one it found. If it says llama.cpp is not installed, run <code>sphr setup</code>.</p>
 
 <h3>3. Start the worker on the Mac, and leave it running</h3>
-<div class="cmd"><pre><span class="pr">% </span><code>llmpool worker -listen 0.0.0.0:50052 -cache -secret</code></pre><button type="button" class="copy" data-copy="llmpool worker -listen 0.0.0.0:50052 -cache -secret" aria-label="Copy the command: llmpool worker -listen 0.0.0.0:50052 -cache -secret">[copy]</button></div>
+<div class="cmd"><pre><span class="pr">% </span><code>sphr worker -listen 0.0.0.0:50052 -cache -secret</code></pre><button type="button" class="copy" data-copy="sphr worker -listen 0.0.0.0:50052 -cache -secret" aria-label="Copy the command: sphr worker -listen 0.0.0.0:50052 -cache -secret">[copy]</button></div>
 <div class="r">
 <p>The first start after <code>setup</code> can take more than 5 seconds on a Mac while macOS checks the new programs. <code>-secret</code> encrypts the link and lets in only a host that has the Mac's secret. The first time, the worker makes that secret and prints it in the line for the host, such as:</p>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>later starts print the line without the secret. -show-secret prints it again.</p><p class="n"><span aria-hidden="true"># </span>if macOS asks whether to allow it on the network, allow it on a private network only. It takes the host's connection on TCP 50052 and answers the search on UDP 50051.</p></div>
@@ -668,24 +668,24 @@ WITH DRAFTING
 
 <h3>4. Write the settings file on the PC</h3>
 <div class="r">
-<p>You need a model as a <code>.gguf</code> file. <code>llmpool model</code> lists seven that llmpool can download, with their sizes and licences and whether I ran them on my two machines. In the folder where you want <code>llmpool.json</code>:</p>
+<p>You need a model as a <code>.gguf</code> file. <code>sphr model</code> lists seven that spareheadroom can download, with their sizes and licences and whether I ran them on my two machines. In the folder where you want <code>sphr.json</code>:</p>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>.gguf: the file format llama.cpp reads. See GLOSSARY.</p></div>
 </div>
-<div class="cmd"><pre><span class="pr">PS&gt; </span><code>llmpool model qwen3.8-27b-q4</code></pre><button type="button" class="copy" data-copy="llmpool model qwen3.8-27b-q4" aria-label="Copy the command: llmpool model qwen3.8-27b-q4">[copy]</button></div>
+<div class="cmd"><pre><span class="pr">PS&gt; </span><code>sphr model qwen3.8-27b-q4</code></pre><button type="button" class="copy" data-copy="sphr model qwen3.8-27b-q4" aria-label="Copy the command: sphr model qwen3.8-27b-q4">[copy]</button></div>
 <div class="r">
 <p>That downloads the 16.1 GB file the pooled speeds on this page are from, checks it against its SHA-256 and prints the <code>init</code> command to type next. If the download is cut off, the same command continues it. Pick a file smaller than the memory of the whole pool: the graphics memory of both machines plus the PC's free RAM. Any other <code>.gguf</code> file works too. Then write the settings for the file:</p>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>the less of it falls to the PC's RAM, the faster it runs. Step 5 shows that before loading.</p></div>
 </div>
-<div class="cmd"><pre><span class="pr">PS&gt; </span><code>llmpool init path/to/model.gguf</code></pre><button type="button" class="copy" data-copy="llmpool init path/to/model.gguf" aria-label="Copy the command: llmpool init path/to/model.gguf">[copy]</button></div>
+<div class="cmd"><pre><span class="pr">PS&gt; </span><code>sphr init path/to/model.gguf</code></pre><button type="button" class="copy" data-copy="sphr init path/to/model.gguf" aria-label="Copy the command: sphr init path/to/model.gguf">[copy]</button></div>
 <p>It lists the machines that answered and writes the file:</p>
 <pre class="out wrap">These machines answered on your network:
   macbook            192.168.1.20:50052    MTL0   asks for a secret: paste the line it printed between the [ ] of "workers"
-Wrote llmpool.json for model.gguf.</pre>
+Wrote sphr.json for model.gguf.</pre>
 <div class="r">
-<p>The secret never crosses the network, so <code>init</code> can't add the Mac. Open <code>llmpool.json</code> and paste the Mac's line between the <code>[ ]</code> of <code>"workers"</code>:</p>
-<div class="ns"><p class="n"><span aria-hidden="true"># </span>if Windows asks whether to allow llmpool on the network, allow it on a private network only. The search is UDP 50051.</p><p class="n"><span aria-hidden="true"># </span>no answers? A firewall is the usual reason. llmpool doctor says which side.</p></div>
+<p>The secret never crosses the network, so <code>init</code> can't add the Mac. Open <code>sphr.json</code> and paste the Mac's line between the <code>[ ]</code> of <code>"workers"</code>:</p>
+<div class="ns"><p class="n"><span aria-hidden="true"># </span>if Windows asks whether to allow spareheadroom on the network, allow it on a private network only. The search is UDP 50051.</p><p class="n"><span aria-hidden="true"># </span>no answers? A firewall is the usual reason. sphr doctor says which side.</p></div>
 </div>
-<pre class="out file" aria-label="llmpool.json with the Mac's line pasted in">{
+<pre class="out file" aria-label="sphr.json with the Mac's line pasted in">{
   "model": "C:/models/model.gguf",
   "workers": [
     {"name":"macbook",
@@ -700,16 +700,16 @@ Wrote llmpool.json for model.gguf.</pre>
 </div>
 
 <h3>5. See the split on the PC, without loading anything</h3>
-<div class="cmd"><pre><span class="pr">PS&gt; </span><code>llmpool plan</code></pre><button type="button" class="copy" data-copy="llmpool plan" aria-label="Copy the command: llmpool plan">[copy]</button></div>
+<div class="cmd"><pre><span class="pr">PS&gt; </span><code>sphr plan</code></pre><button type="button" class="copy" data-copy="sphr plan" aria-label="Copy the command: sphr plan">[copy]</button></div>
 <p>A <code>WARNING</code> line means some layers fit on no device and will run from the PC's RAM, the slow part. A smaller model file moves them.</p>
 
 <h3>6. Start the pool on the PC</h3>
-<div class="cmd"><pre><span class="pr">PS&gt; </span><code>llmpool start</code></pre><button type="button" class="copy" data-copy="llmpool start" aria-label="Copy the command: llmpool start">[copy]</button></div>
+<div class="cmd"><pre><span class="pr">PS&gt; </span><code>sphr start</code></pre><button type="button" class="copy" data-copy="sphr start" aria-label="Copy the command: sphr start">[copy]</button></div>
 <p>The first load sends the Mac its share over the network, which can take many minutes on slow Wi-Fi. When it prints <code>Ready</code>, open <code>http://127.0.0.1:9931</code> in a browser, or point a program at <code>http://127.0.0.1:9931/v1</code>.</p>
 
 <h3>7. Stop</h3>
-<div class="cmd"><pre><span class="pr">PS&gt; </span><code>llmpool stop</code></pre><button type="button" class="copy" data-copy="llmpool stop" aria-label="Copy the command: llmpool stop">[copy]</button></div>
-<p>That's on the PC. Then press Ctrl+C in the Mac's worker window. If the worker stops while the pool runs, the pool ends too: start the worker again, then <code>llmpool stop</code> and <code>llmpool start</code>.</p>
+<div class="cmd"><pre><span class="pr">PS&gt; </span><code>sphr stop</code></pre><button type="button" class="copy" data-copy="sphr stop" aria-label="Copy the command: sphr stop">[copy]</button></div>
+<p>That's on the PC. Then press Ctrl+C in the Mac's worker window. If the worker stops while the pool runs, the pool ends too: start the worker again, then <code>sphr stop</code> and <code>sphr start</code>.</p>
 
 </div>
 </section>
@@ -718,7 +718,7 @@ Wrote llmpool.json for model.gguf.</pre>
 <h2 id="h-results">MEASUREMENTS</h2>
 <div class="sb">
 
-<p>Tokens per second; higher is better. The machines are my Windows PC (Ryzen 5 5600X, 16 GB RAM, GTX 1650 4 GB) and my MacBook Pro (M5, 16 GB). Every number here is copied from BASELINES.md, with its date.</p>
+<p>Tokens per second; higher is better. The machines are my Windows PC (Ryzen 5 5600X, 16 GB RAM, GTX 1650 4 GB) and my MacBook Pro (M5, 16 GB). Every number here is copied from BASELINES.md, with its date. These runs were made before the rename, when the program was called llmpool. The rename changed names and nothing else; under the new names only the unit tests and CI have run.</p>
 
 <figure class="fig">
 <pre class="w" role="img" aria-label="The split behind the pooled rows, one character per layer: layers 1 to 7 on the host's graphics card, 8 to 53 on the Mac, 54 to 66 on the host's processor. 7, 46 and 13 layers.">1      8                                             54         66
@@ -757,19 +757,19 @@ Pool, current settings
 └───┴───┴───┴───┴───┴───┴
 0   2   4   6   8  10  12
 tokens per second</pre>
-<figcaption><b>Fig.&nbsp;5</b>&nbsp; One machine alone, against the pool. Alone: <span class="nb">2026-11-19</span>, the Q4_K_M file (16.8 GB), 3 runs each; neither machine can hold the model, so each falls back to its disk. Pool: <span class="nb">2026-11-30</span>, the Q4_0 file (16.1 GB), the same split in both rows, median of 5 <code>llmpool bench</code> runs, one set each, over the PC's 5 GHz Wi-Fi hotspot.</figcaption>
+<figcaption><b>Fig.&nbsp;5</b>&nbsp; One machine alone, against the pool. Alone: <span class="nb">2026-11-19</span>, the Q4_K_M file (16.8 GB), 3 runs each; neither machine can hold the model, so each falls back to its disk. Pool: <span class="nb">2026-11-30</span>, the Q4_0 file (16.1 GB), the same split in both rows, median of 5 <code>sphr bench</code> runs, one set each, over the PC's 5 GHz Wi-Fi hotspot.</figcaption>
 </figure>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>PC alone: 5 layers on the card, 61 in RAM. Windows re-read parts of it from disk per token.</p><p class="n"><span aria-hidden="true"># </span>Mac alone, on battery: swap grew from 2.3 to 17.9 GB during the test.</p><p class="n"><span aria-hidden="true"># </span>pool ranges: earlier 5.16 to 5.93, current 5.69 to 7.51.</p></div>
 </div>
 
 <div class="r">
-<p>The two pool rows differ only in the drafting settings. Before, drafts were cut short below 50% confidence. Now they run to full length, and llmpool passes <code>--no-host</code>. I compared the two on a code rewrite and a short story too:</p>
+<p>The two pool rows differ only in the drafting settings. Before, drafts were cut short below 50% confidence. Now they run to full length, and spareheadroom passes <code>--no-host</code>. I compared the two on a code rewrite and a short story too:</p>
 <div class="ns"><p class="n"><span aria-hidden="true"># </span>--no-host: see "processor and RAM" under DESCRIPTION.</p></div>
 </div>
 
 <div class="r">
 <figure class="fig">
-<pre class="w" role="img" aria-label="Bar chart, tokens per second, before and with the current drafting settings: llmpool bench 5.40 then 7.25, code rewrite 8.17 then 10.26, short story 4.12 then 5.40. Light shade is before, solid is current.">bench, before           │░░░░░░░░░░░░░░░░ 5.40
+<pre class="w" role="img" aria-label="Bar chart, tokens per second, before and with the current drafting settings: sphr bench 5.40 then 7.25, code rewrite 8.17 then 10.26, short story 4.12 then 5.40. Light shade is before, solid is current.">bench, before           │░░░░░░░░░░░░░░░░ 5.40
 bench, current          │██████████████████████ 7.25
 code rewrite, before    │░░░░░░░░░░░░░░░░░░░░░░░░░ 8.17
 code rewrite, current   │███████████████████████████████ 10.26
@@ -778,7 +778,7 @@ short story, current    │████████████████ 5.40
                         └─────┴─────┴─────┴─────┴─────┴─────┴
                         0     2     4     6     8    10    12
                         tokens per second</pre>
-<pre class="nw" role="img" aria-label="Bar chart, tokens per second, before and with the current drafting settings: llmpool bench 5.40 then 7.25, code rewrite 8.17 then 10.26, short story 4.12 then 5.40. Light shade is before, solid is current.">bench, before
+<pre class="nw" role="img" aria-label="Bar chart, tokens per second, before and with the current drafting settings: sphr bench 5.40 then 7.25, code rewrite 8.17 then 10.26, short story 4.12 then 5.40. Light shade is before, solid is current.">bench, before
 │░░░░░░░░░░░ 5.40
 bench, current
 │██████████████ 7.25
@@ -800,7 +800,7 @@ tokens per second</pre>
 
 <p>The catch: with the current settings a 1,030-token prompt was read at 31.0 and 30.9 tokens per second, against 36.8 and 37.7 before. Drafting itself took the pool from 3.64 and 3.72 to 5.60 tokens per second in a seeded test on <span class="nb">2026-11-20</span> and 21.</p>
 
-<p>Is llmpool faster than llama.cpp itself? On <span class="nb">2026-12-12</span> I raced them with the Q4_0 file: 3 loads of llmpool, 3 by hand and 2 of stock llama.cpp, one session, one pair. llmpool's defaults tied with the same llama.cpp arguments typed by hand while generating, and took 10 to 18 s longer to start. Against stock llama.cpp RPC at the same layer split, llmpool's settings were 1.63 to 1.85 times faster on the <code>llmpool bench</code> prompt, 2.4 to 2.7 times on code and 12 to 33% on prose; stock read a 1,030-token prompt 38% faster by medians. My reading, not measured: what llmpool brings is the choice of settings, which you could type yourself once you know them.</p>
+<p>Is spareheadroom faster than llama.cpp itself? On <span class="nb">2026-12-12</span> I raced them with the Q4_0 file: 3 loads of spareheadroom, 3 by hand and 2 of stock llama.cpp, one session, one pair. spareheadroom's defaults tied with the same llama.cpp arguments typed by hand while generating, and took 10 to 18 s longer to start. Against stock llama.cpp RPC at the same layer split, spareheadroom's settings were 1.63 to 1.85 times faster on the <code>sphr bench</code> prompt, 2.4 to 2.7 times on code and 12 to 33% on prose; stock read a 1,030-token prompt 38% faster by medians. My reading, not measured: what spareheadroom brings is the choice of settings, which you could type yourself once you know them.</p>
 
 <div class="tw">
 <table>
@@ -809,26 +809,26 @@ tokens per second</pre>
 <tbody>
 <tr><td>Windows PC alone, Q4_K_M file</td><td><span class="nb">2026-11-19</span></td><td class="num">0.13</td></tr>
 <tr><td>MacBook alone, Q4_K_M file</td><td><span class="nb">2026-11-19</span></td><td class="num">0.07</td></tr>
-<tr><td>pool, earlier settings, llmpool bench, 7 sets</td><td><span class="nb">2026-11-21</span> to <span class="nb">11-30</span></td><td class="num">5.35 to 6.19</td></tr>
-<tr><td>pool, earlier settings, llmpool bench</td><td><span class="nb">2026-11-30</span></td><td class="num">5.40</td></tr>
-<tr><td>pool, current settings, llmpool bench</td><td><span class="nb">2026-11-30</span></td><td class="num">7.25</td></tr>
+<tr><td>pool, earlier settings, sphr bench, 7 sets</td><td><span class="nb">2026-11-21</span> to <span class="nb">11-30</span></td><td class="num">5.35 to 6.19</td></tr>
+<tr><td>pool, earlier settings, sphr bench</td><td><span class="nb">2026-11-30</span></td><td class="num">5.40</td></tr>
+<tr><td>pool, current settings, sphr bench</td><td><span class="nb">2026-11-30</span></td><td class="num">7.25</td></tr>
 <tr><td>pool, earlier settings, code rewrite</td><td><span class="nb">2026-11-30</span></td><td class="num">8.17</td></tr>
 <tr><td>pool, current settings, code rewrite</td><td><span class="nb">2026-11-30</span></td><td class="num">10.26</td></tr>
 <tr><td>pool, earlier settings, short story</td><td><span class="nb">2026-11-30</span></td><td class="num">4.12</td></tr>
 <tr><td>pool, current settings, short story</td><td><span class="nb">2026-11-30</span></td><td class="num">5.40</td></tr>
-<tr><td>pool, current settings, split held at llmpool plan's, llmpool bench</td><td><span class="nb">2026-12-01</span></td><td class="num">7.49</td></tr>
-<tr><td>pool, llmpool's defaults, llmpool bench prompt, 3 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">6.21 to 6.90</td></tr>
-<tr><td>pool, the same llama.cpp arguments by hand, llmpool bench prompt, 3 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">6.68 to 6.89</td></tr>
-<tr><td>pool, stock llama.cpp RPC, same split, llmpool bench prompt, 2 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">3.72 to 3.81</td></tr>
-<tr><td>pool, llmpool's defaults, code, 3 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">9.19 to 9.28</td></tr>
+<tr><td>pool, current settings, split held at sphr plan's, sphr bench</td><td><span class="nb">2026-12-01</span></td><td class="num">7.49</td></tr>
+<tr><td>pool, spareheadroom's defaults, sphr bench prompt, 3 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">6.21 to 6.90</td></tr>
+<tr><td>pool, the same llama.cpp arguments by hand, sphr bench prompt, 3 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">6.68 to 6.89</td></tr>
+<tr><td>pool, stock llama.cpp RPC, same split, sphr bench prompt, 2 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">3.72 to 3.81</td></tr>
+<tr><td>pool, spareheadroom's defaults, code, 3 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">9.19 to 9.28</td></tr>
 <tr><td>pool, stock llama.cpp RPC, same split, code, 2 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">3.48 to 3.78</td></tr>
-<tr><td>pool, llmpool's defaults, prose, 3 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">4.24 to 4.79</td></tr>
+<tr><td>pool, spareheadroom's defaults, prose, 3 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">4.24 to 4.79</td></tr>
 <tr><td>pool, stock llama.cpp RPC, same split, prose, 2 loads</td><td><span class="nb">2026-12-12</span></td><td class="num">3.59 to 3.79</td></tr>
 </tbody>
 </table>
 </div>
 
-<p>These come from one pair of machines and short tests, with other programs open on both. The method, and everything that went wrong, is in <a href="https://github.com/denizbalakrishnan/llmpool/blob/main/BASELINES.md">BASELINES.md</a>.</p>
+<p>These come from one pair of machines and short tests, with other programs open on both. The method, and everything that went wrong, is in <a href="https://github.com/denizbalakrishnan/spareheadroom/blob/main/BASELINES.md">BASELINES.md</a>.</p>
 
 </div>
 </section>
@@ -839,20 +839,20 @@ tokens per second</pre>
 <ul class="d">
 <li><div class="r"><p><b class="acc">A worker without -secret or -allow trusts its network.</b> It runs llama.cpp's <code>rpc-server</code> with no password and no encryption, and anything that can reach its port can use that machine. Run it like that only on a network you trust completely.</p><div class="ns"><p class="n"><span aria-hidden="true"># </span>an open port answers any machine that can reach it, unless the program checks the caller.</p></div></div></li>
 <li><p>Finding workers trusts the network too. Any machine can answer <code>find</code> and <code>init</code> under any name, and a worker added from such an answer gets its share of the model and of every prompt. That's why <code>init</code> asks before adding each one.</p></li>
-<li><p>Some newer behaviour is covered by unit tests only, and I haven't run it on my two machines yet: <code>init</code> asking before it adds a worker, the names <code>-yes</code> skips, two workers with one name refused, <code>llmpool.json</code> written with mode 0600, the limits on handshakes at once, and <code>start</code> loading the model again without drafting, which I ran once on the PC alone.</p></li>
+<li><p>Some newer behaviour is covered by unit tests only, and I haven't run it on my two machines yet: <code>init</code> asking before it adds a worker, the names <code>-yes</code> skips, two workers with one name refused, <code>sphr.json</code> written with mode 0600, the limits on handshakes at once, and <code>start</code> loading the model again without drafting, which I ran once on the PC alone.</p></li>
 <li><p>Newer commands I've run on my two machines once (<span class="nb">2026-12-14</span>): the list of programs holding graphics memory, at the PC worker's start and under <code>plan</code> for the Mac; <code>-close</code>, only on windows I wrote for the test, so the memory it frees has only been seen at zero; <code>plan</code> and <code>start</code> naming my 13.1 GB file for the 16.1 GB one, with layer sizes read from the file (for the 16.8 GB file they named nothing, because its metadata gives the model another name; <code>plan</code> now names the 16.1 GB file there as "Possibly faster"); <code>start</code> leaving the workers out for a model that fit on my PC's card; one Ctrl+C during <code>start</code>; and <code>bench</code>'s <code>-prompt</code>, <code>-seed</code> and <code>-no-think</code> on one load. <code>dedicate</code> has never been installed anywhere, so I don't know whether a worker started that way can use the graphics card.</p></li>
 <li><p>With no model loaded, I ran these once on my two machines (<span class="nb">2026-12-19</span>): <code>doctor</code> with the Mac's worker down and up; the llama.cpp build a worker names, in <code>find</code>, <code>init</code> and <code>doctor</code>, with the record written by hand, because both of my installs are older than the record; <code>-show-secret</code>; <code>-new-secret</code>, refused while a worker ran on the same port, on its own address or another, and replacing the secret once it was stopped; and Ctrl+C in <code>plan</code> on each machine. Two machines that really run different llama.cpp builds are untested.</p></li>
-<li><p>Agent programs are untested beyond one try. Claude Code 2.1.332, as shipped, got an error on every request to my pool, and finished a one-tool task only through a stand-alone relay script (<span class="nb">2026-12-13</span>). Through llmpool's own <code>relay</code>, on my PC alone with a 1.7B model under my test model's chat template, none of its requests failed, but that small model didn't do the task (<span class="nb">2026-12-16</span>). I haven't tried it on both machines.</p></li>
-<li><p>I've tested one way round: a Windows host with an NVIDIA card, and an Apple Silicon Mac as the worker. llmpool with a Mac as the host, and more than two machines, are untested. I did try llama.cpp by hand with the Mac as host (<span class="nb">2026-12-12</span>): on the 16.1 GB file it was slower, so the PC stays the host.</p></li>
-<li><p>Layers left on the host's processor are the slow part. <code>llmpool plan</code> warns when there are any; a smaller model file moves them.</p></li>
+<li><p>Agent programs are untested beyond one try. Claude Code 2.1.332, as shipped, got an error on every request to my pool, and finished a one-tool task only through a stand-alone relay script (<span class="nb">2026-12-13</span>). Through spareheadroom's own <code>relay</code>, on my PC alone with a 1.7B model under my test model's chat template, none of its requests failed, but that small model didn't do the task (<span class="nb">2026-12-16</span>). I haven't tried it on both machines.</p></li>
+<li><p>I've tested one way round: a Windows host with an NVIDIA card, and an Apple Silicon Mac as the worker. spareheadroom with a Mac as the host, and more than two machines, are untested. I did try llama.cpp by hand with the Mac as host (<span class="nb">2026-12-12</span>): on the 16.1 GB file it was slower, so the PC stays the host.</p></li>
+<li><p>Layers left on the host's processor are the slow part. <code>sphr plan</code> warns when there are any; a smaller model file moves them.</p></li>
 <li><p>The first load is slow. The host sends each worker its share of the model: 25 min 25 s for 10 GB over 2.4 GHz Wi-Fi (<span class="nb">2026-11-19</span>). With <code>-cache</code>, later loads took under a minute.</p></li>
-<li><p>A worker that stops ends the pool. Start the worker again, then <code>llmpool stop</code> and <code>llmpool start</code>.</p></li>
-<li><p>A worker that sleeps isn't noticed. An idle pool didn't notice my Mac asleep for 6 min 41 s, and <code>llmpool status</code> kept saying it was ready (<span class="nb">2026-12-01</span>). I put the Mac to sleep mid-answer once (<span class="nb">2026-12-12</span>): the pool stalled for about 23 s while <code>llmpool status</code> still said ready, then ended with the answer lost, and the worker stayed stuck holding its share of the model until I stopped it by hand.</p></li>
-<li><p>Every machine needs the same llama.cpp build, b12774. <code>llmpool setup</code> takes care of that. A copy you installed by hand must match; <code>llmpool version</code> shows which build llmpool expects.</p></li>
-<li><p>A Mac's memory is the thing to watch. A 16 GB MacBook ran out of memory with too little spare and slowed the whole pool, which is why llmpool now asks the Mac what is really free and leaves it about 2 GB.</p></li>
+<li><p>A worker that stops ends the pool. Start the worker again, then <code>sphr stop</code> and <code>sphr start</code>.</p></li>
+<li><p>A worker that sleeps isn't noticed. An idle pool didn't notice my Mac asleep for 6 min 41 s, and <code>sphr status</code> kept saying it was ready (<span class="nb">2026-12-01</span>). I put the Mac to sleep mid-answer once (<span class="nb">2026-12-12</span>): the pool stalled for about 23 s while <code>sphr status</code> still said ready, then ended with the answer lost, and the worker stayed stuck holding its share of the model until I stopped it by hand.</p></li>
+<li><p>Every machine needs the same llama.cpp build, b12774. <code>sphr setup</code> takes care of that. A copy you installed by hand must match; <code>sphr version</code> shows which build spareheadroom expects.</p></li>
+<li><p>A Mac's memory is the thing to watch. A 16 GB MacBook ran out of memory with too little spare and slowed the whole pool, which is why spareheadroom now asks the Mac what is really free and leaves it about 2 GB.</p></li>
 <li><p>Drafting's memory isn't planned for: llama.cpp's fitter doesn't count it. The default margins covered it in my tests.</p></li>
 <li><p>A thinking model can spend thousands of tokens thinking before it answers. At pooled speeds that's minutes. <code>"--reasoning-budget", "0"</code> in <code>server_args</code> limits it.</p></li>
-<li><p>Spread over workers, a mixture-of-experts model can be slower than on the host alone. <code>llmpool plan</code> says so.</p></li>
+<li><p>Spread over workers, a mixture-of-experts model can be slower than on the host alone. <code>sphr plan</code> says so.</p></li>
 </ul>
 </div>
 </section>
@@ -864,17 +864,17 @@ tokens per second</pre>
 <dt>model</dt><dd>The AI itself: a large file of numbers that turns text into more text.</dd>
 <dt>layer</dt><dd>The model is a stack of layers that run in order. Different layers can sit on different machines.</dd>
 <dt>token</dt><dd>A piece of text, often part of a word. The model writes one at a time, and speed is measured in tokens per second.</dd>
-<dt>.gguf file</dt><dd>The file format llama.cpp reads models from. Models are shared in it on Hugging Face. llmpool reads its header to count layers and to see whether it has a draft layer.</dd>
+<dt>.gguf file</dt><dd>The file format llama.cpp reads models from. Models are shared in it on Hugging Face. spareheadroom reads its header to count layers and to see whether it has a draft layer.</dd>
 <dt>Q4</dt><dd>In a file name: the numbers are stored at about 4 bits each, which makes the file smaller. A smaller file leaves fewer layers on the processor, at some cost in quality.</dd>
 <dt>host</dt><dd>The computer you sit at. It holds the model file and answers your questions.</dd>
 <dt>worker</dt><dd>A helper computer that lends the graphics memory of its devices to the host, and does the work for the layers it holds.</dd>
 <dt>graphics memory</dt><dd>The fast memory beside a graphics card. On a Mac it is the same memory as its RAM.</dd>
-<dt>llama.cpp</dt><dd>An open-source program that runs language models on ordinary hardware. Its RPC mode lets one machine use another's memory. llmpool runs its programs: <code>llama-server</code> on the host, <code>rpc-server</code> on workers.</dd>
+<dt>llama.cpp</dt><dd>An open-source program that runs language models on ordinary hardware. Its RPC mode lets one machine use another's memory. spareheadroom runs its programs: <code>llama-server</code> on the host, <code>rpc-server</code> on workers.</dd>
 <dt>RPC</dt><dd>Remote procedure call: one program asking another, on another machine, to do work for it. llama.cpp's <code>rpc-server</code> is what a worker runs.</dd>
 <dt>port</dt><dd>A numbered door on a computer that one program listens behind. A worker listens on its <code>-listen</code> port (50052 in the examples) and on UDP 50051 to be found; the host's server listens on 9931.</dd>
-<dt>fitter</dt><dd>llama.cpp's own tool, <code>llama-fit-params</code>, which works out how many layers fit on each device. llmpool adds devices one at a time until the model fits, and asks the fitter at each step.</dd>
+<dt>fitter</dt><dd>llama.cpp's own tool, <code>llama-fit-params</code>, which works out how many layers fit on each device. spareheadroom adds devices one at a time until the model fits, and asks the fitter at each step.</dd>
 <dt>drafting</dt><dd>Also called speculative decoding: guess a few tokens cheaply, then check them all in one trip.</dd>
-<dt>mixture of experts</dt><dd>A model in which most of the file is experts, and each token reads only a few of them. llmpool keeps the experts that don't fit in the host's RAM, where reading a few per token is cheap.</dd>
+<dt>mixture of experts</dt><dd>A model in which most of the file is experts, and each token reads only a few of them. spareheadroom keeps the experts that don't fit in the host's RAM, where reading a few per token is cheap.</dd>
 <dt>context</dt><dd>How much text the model keeps in view at once, in tokens.</dd>
 <dt>OpenAI API</dt><dd>A common way for programs to talk to a language model. Many chat apps and tools can use any address that speaks it.</dd>
 </dl>
@@ -884,15 +884,15 @@ tokens per second</pre>
 <section id="see-also" aria-labelledby="h-see">
 <h2 id="h-see">SEE ALSO</h2>
 <div class="sb">
-<p><a href="https://github.com/denizbalakrishnan/llmpool">README.md</a>, <a href="https://github.com/denizbalakrishnan/llmpool/blob/main/INSTALL.md">INSTALL.md</a>, <a href="https://github.com/denizbalakrishnan/llmpool/blob/main/BASELINES.md">BASELINES.md</a>, <a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a></p>
-<p>llmpool is released under Apache-2.0. This page is one file and makes no network requests; the links above go out only if you follow them.</p>
+<p><a href="https://github.com/denizbalakrishnan/spareheadroom">README.md</a>, <a href="https://github.com/denizbalakrishnan/spareheadroom/blob/main/INSTALL.md">INSTALL.md</a>, <a href="https://github.com/denizbalakrishnan/spareheadroom/blob/main/BASELINES.md">BASELINES.md</a>, <a href="https://github.com/ggml-org/llama.cpp">llama.cpp</a></p>
+<p>spareheadroom is released under Apache-2.0. This page is one file and makes no network requests; the links above go out only if you follow them.</p>
 </div>
 </section>
 
 </main>
 
 <p id="live" class="vh" aria-live="polite"></p>
-<footer class="foot"><span>llmpool, current code (after v0.1.0)</span><span><span class="nb">2026-12-19</span></span><span>LLMPOOL(1)</span></footer>
+<footer class="foot"><span>spareheadroom, current code (after v0.1.0)</span><span><span class="nb">2026-12-19</span></span><span>SPHR(1)</span></footer>
 </div>
 
 <script>

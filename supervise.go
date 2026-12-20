@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-// With "supervise": true, `llmpool start` leaves `llmpool supervise` running.
+// With "supervise": true, `sphr start` leaves `sphr supervise` running.
 // When a worker's rpc-server dies, llama.cpp ends llama-server within about 3 s
 // and has no way to reconnect (b12774). The supervisor waits until the worker
 // answers again and loads the pool once more, through the same memory checks
@@ -158,7 +158,7 @@ func cmdSupervise(path string) error {
 			say("llama-server ended for another reason; not restarting. See %s", host.Log)
 			return nil
 		case tooMany:
-			say("giving up: a worker was lost %d times within an hour. Check the workers, then run `llmpool stop` and `llmpool start`", maxRestarts)
+			say("giving up: a worker was lost %d times within an hour. Check the workers, then run `sphr stop` and `sphr start`", maxRestarts)
 			return nil
 		case restart:
 			restarts = append(restarts, time.Now())
@@ -244,7 +244,7 @@ func freshConfig(base *Config, st *State) (*Config, error) {
 			continue
 		}
 		if cfg.Workers[i].via = st.Tunnels[w.Name]; cfg.Workers[i].via == "" {
-			return nil, fmt.Errorf("state.json records no encrypted link for worker %q; run `llmpool stop` and `llmpool start`", w.Name)
+			return nil, fmt.Errorf("state.json records no encrypted link for worker %q; run `sphr stop` and `sphr start`", w.Name)
 		}
 	}
 	return &cfg, nil
@@ -297,9 +297,9 @@ func waitingLine(w Worker, quiet bool, since time.Time) string {
 	line := fmt.Sprintf("waiting for worker %s at %s since %s", w.Name, w.Addr, since.Format("15:04:05"))
 	switch {
 	case quiet && w.Local:
-		line += ": it takes connections but does not answer. Run `llmpool stop`, then `llmpool start`."
+		line += ": it takes connections but does not answer. Run `sphr stop`, then `sphr start`."
 	case quiet:
-		line += ": it takes connections but does not answer. Start `llmpool worker` again on that machine."
+		line += ": it takes connections but does not answer. Start `sphr worker` again on that machine."
 	}
 	return line
 }
@@ -375,7 +375,7 @@ func ask(w Worker) reply {
 // command 14, the request's size in 8 bytes, then 24 bytes of transport
 // capabilities, all zero for plain TCP. rpc-server answers with a size of 28,
 // then its version, flags and capabilities. Sizes go in the sender's byte
-// order, which is little-endian on every machine llmpool runs on.
+// order, which is little-endian on every machine spareheadroom runs on.
 func rpcHello(c net.Conn) bool {
 	const cmdHello, capsSize, replySize = 14, 24, 4 + 24
 	req := make([]byte, 1+8+capsSize)

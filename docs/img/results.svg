@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 667" width="920" height="667" role="img" aria-labelledby="title desc">
 <title id="title">Measured speed: one machine alone against the pool, and the drafting settings</title>
-<desc id="desc">Bar chart in tokens per second. Windows PC alone 0.13, MacBook alone 0.07 (2026-11-19, Q4_K_M file). Pool with the settings before 2026-11-30: 5.40; pool with the current settings: 7.25 (2026-11-30, Q4_0 file, same split). Second chart, same session and split: llmpool bench 5.40 before and 7.25 now; a code rewrite 8.17 and 10.26; a short story 4.12 and 5.40. The current settings read a 1,030-token prompt more slowly: 31.0 and 30.9 against 36.8 and 37.7 tokens per second.</desc>
+<desc id="desc">Bar chart in tokens per second. Windows PC alone 0.13, MacBook alone 0.07 (2026-11-19, Q4_K_M file). Pool with the settings before 2026-11-30: 5.40; pool with the current settings: 7.25 (2026-11-30, Q4_0 file, same split). Second chart, same session and split: sphr bench 5.40 before and 7.25 now; a code rewrite 8.17 and 10.26; a short story 4.12 and 5.40. The current settings read a 1,030-token prompt more slowly: 31.0 and 30.9 against 36.8 and 37.7 tokens per second.</desc>
 
 <style>
   .bg{fill:#fcfcfb;stroke:rgba(11,11,11,.12)}
@@ -49,7 +49,7 @@
 <text class="t" x="646.3" y="225" font-size="12.5" font-weight="700">7.25</text>
 <text class="s" x="16" y="274" font-size="12">Alone: 2026-11-19, the Q4_K_M file (16.8 GB), 3 runs each. Neither machine can hold the model, so each falls back to its disk.</text>
 <text class="s" x="16" y="291" font-size="12">Pool: 2026-11-30, the Q4_0 file (16.1 GB), the same split in both rows (7 layers on the card, 46 on the Mac, 13 on the processor),</text>
-<text class="s" x="16" y="308" font-size="12">median of 5 llmpool bench runs, one set each, over the PC's 5 GHz Wi-Fi hotspot. The two files are slightly different sizes.</text>
+<text class="s" x="16" y="308" font-size="12">median of 5 sphr bench runs, one set each, over the PC's 5 GHz Wi-Fi hotspot. The two files are slightly different sizes.</text>
 <text class="t" x="16" y="347" font-size="15" font-weight="700">What the drafting settings changed</text>
 <rect class="old" x="300" y="363" width="14" height="14" rx="3"/>
 <text class="t" x="320" y="375" font-size="12.5">before: drafts cut at 50% confidence</text>
@@ -71,7 +71,7 @@
 <text class="s" x="860.0" y="591" font-size="11.5" text-anchor="middle">12</text>
 <path class="axis" d="M300,389 L300,575"/>
 <path class="old" d="M300,395 h248.0 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-248.0 z"/>
-<text class="t" x="290" y="410" font-size="12.5" text-anchor="end">llmpool bench</text>
+<text class="t" x="290" y="410" font-size="12.5" text-anchor="end">sphr bench</text>
 <text class="t" x="560.0" y="410" font-size="12.5" font-weight="700">5.40</text>
 <path class="gpu" d="M300,419 h334.3 a4,4 0 0 1 4,4 v12 a4,4 0 0 1 -4,4 h-334.3 z"/>
 <text class="t" x="646.3" y="434" font-size="12.5" font-weight="700">7.25</text>

@@ -20,13 +20,13 @@ A single run is useful too; just say it was one.
 <!-- Wi-Fi (2.4 or 5 GHz, router or hotspot), cable, or the same machine. -->
 
 **Command**
-<!-- What you ran, for example `llmpool bench -n 5`, with llmpool.json (secrets and addresses removed) and the output of `llmpool version`. -->
+<!-- What you ran, for example `sphr bench -n 5`, with sphr.json (secrets and addresses removed) and the output of `sphr version`. -->
 
 ```
 ```
 
 **Numbers**
-<!-- Paste the output. If `llmpool plan` or `llmpool start` printed a split, paste that too. -->
+<!-- Paste the output. If `sphr plan` or `sphr start` printed a split, paste that too. -->
 
 ```
 ```

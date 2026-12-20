@@ -87,5 +87,5 @@
 <text class="t" x="560.0" y="558" font-size="12.5" font-weight="700">5.40</text>
 <text class="s" x="16" y="611" font-size="12">2026-11-30, the Q4_0 file, the same split for both (7 / 46 / 13). Code and story: median of 3 seeded runs of 200 tokens. One set each.</text>
 <text class="s" x="16" y="628" font-size="12">The cost: a 1,030-token prompt was read at 31.0 and 30.9 tokens per second, against 36.8 and 37.7 before.</text>
-<text class="s" x="16" y="645" font-size="12">Drafting itself, measured on 2026-11-21, took the pool from 3.6 to 5.6 tokens per second in a seeded test.</text>
+<text class="s" x="16" y="645" font-size="12">Drafting itself took the pool from 3.64 and 3.72 to 5.60 tokens per second in a seeded test (2026-11-20 and 21).</text>
 </svg>

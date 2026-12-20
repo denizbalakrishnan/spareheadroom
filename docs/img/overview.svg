@@ -102,5 +102,5 @@
 <text class="t" x="283" y="503" font-size="12.5">43 on the Mac</text>
 <rect class="cpu" x="402" y="492" width="12" height="12" rx="3"/>
 <text class="t" x="420" y="503" font-size="12.5">16 on the host's processor</text>
-<text class="s" x="16" y="532" font-size="12">Qwen3.8-27B at Q4 quality, a 16 GB file, as sphr start printed it on 2026-11-27. Neither 16 GB machine can hold it alone.</text>
+<text class="s" x="16" y="532" font-size="12">Qwen3.8-27B at Q4 quality, a 16.1 GB file, as start printed it on 2026-11-27. Neither 16 GB machine can hold it alone.</text>
 </svg>

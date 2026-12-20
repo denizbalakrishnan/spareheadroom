@@ -21,7 +21,7 @@
 </style>
 <rect class="bg" x="0.5" y="0.5" width="959" height="745" rx="12"/>
 <text class="t" x="16" y="38" font-size="20" font-weight="700">What each command does on your computer</text>
-<text class="s" x="16" y="60" font-size="13">What crosses the network, which programs start, which ports open, and which files are written. As in v0.1.0, published as llmpool.</text>
+<text class="s" x="16" y="60" font-size="13">What crosses the network, which programs start, which ports open, which files are written: nine commands as in v0.1.0, renamed.</text>
 <text class="t" x="16" y="92" font-size="13" font-weight="700">Command</text>
 <text class="t" x="138" y="92" font-size="13" font-weight="700">Talks to the network</text>
 <text class="t" x="366" y="92" font-size="13" font-weight="700">Starts</text>

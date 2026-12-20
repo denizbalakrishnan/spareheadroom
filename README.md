@@ -171,7 +171,7 @@ A model is a stack of layers that run in order. The host keeps the layers that f
 | `sphr version` | Prints the spareheadroom version and the llama.cpp build it needs, then a line on the llama.cpp in spareheadroom's folder: its build, `not installed`, or that its build was not recorded. v0.1.0 prints only the first line. |
 | `sphr help` | Prints the commands with their main options, grouped by the machine each runs on. Each command's `-h` lists all its options. |
 
-![For each command: what crosses the network, which programs start, which ports open and which files are written](docs/img/commands.svg)
+![For nine commands as they were in v0.1.0, under their new names: what crosses the network, which programs start, which ports open and which files are written](docs/img/commands.svg)
 
 ## Settings
 

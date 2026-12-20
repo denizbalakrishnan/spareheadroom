@@ -101,11 +101,11 @@ sphr setup -force
 
 ## Removing everything
 
-Stop spareheadroom first: `sphr stop` on the host, Ctrl+C in each worker's window.
+Stop spareheadroom first: `sphr stop` on the host, Ctrl+C in each worker's window. If you installed what `sphr dedicate` wrote, run the remove commands it printed.
 
 **Windows**
 
-1. Delete the folder `%LOCALAPPDATA%\spareheadroom` (type that into File Explorer's address bar). It holds the program, llama.cpp, the logs and a worker's secret.
+1. Delete the folder `%LOCALAPPDATA%\spareheadroom` (type that into File Explorer's address bar). It holds the program, llama.cpp, the logs, the pool's API key and a worker's secret.
 2. Remove `%LOCALAPPDATA%\spareheadroom\bin` from your user PATH: in the Start menu, search for "Edit environment variables for your account", select `Path`, then Edit, select the spareheadroom line and Delete.
 3. If a worker ran with `-cache`, delete llama.cpp's cache folder. It is probably `%LOCALAPPDATA%\llama.cpp\rpc`, but that has not been checked on a Windows worker, so look before you delete.
 
@@ -141,6 +141,7 @@ Then delete the marked line from your shell's startup file.
 | `running scripts is disabled on this system` | This happens when `install.ps1` is run as a saved file. The one-line command is not affected; use it instead. |
 | `sphr: command not found` (Mac, Linux) or `The term 'sphr' is not recognized` (Windows) | Open a new terminal window. If it still happens, run the program by its full path, shown by the installer in step 4. |
 | `spareheadroom was not installed: spareheadroom itself is installed ..., but sphr setup did not finish` | Fix what `sphr setup` printed above it, usually the internet connection, then run `sphr setup`. |
+| `spareheadroom was not installed: the upgrade did not happen, and the sphr that was there before is back in place ...` (Windows) | Close every window running sphr, including workers, then run the command again. |
 | `... is in use. Stop the pool and any worker on this machine, then run setup again` | Run `sphr stop`, press Ctrl+C in any worker window, then `sphr setup -force`. |
 | `... holds llama.cpp ..., but this spareheadroom uses ...` | Stop the pool, then run `sphr setup -force`. |
 | `sphr doctor` says `skipped` for llama.cpp: `its build was not recorded` | The folder holds a llama.cpp with no record of its build, such as one copied there by hand. To have it checked, stop the pool and any worker, then run `sphr setup -force`. |

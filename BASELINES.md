@@ -2,6 +2,8 @@
 
 The program was called llmpool until 2026-12-20, when commit 50e33fa renamed the project to spareheadroom: the program is `sphr`, its settings file `sphr.json`, its folder `spareheadroom` and its secret variable `SPHR_SECRET`. Every run below was made under the old names and keeps them, so `llmpool` in a command here is today's `sphr`, and `llmpool.json` is `sphr.json`. The runs on the pair under the new names so far loaded no model: the entries of 2026-12-20 headed "The first run under the new names" and "The two installers on the pair".
 
+Commit ids in this file were renumbered on 2026-12-20, when the repository's history was cleaned. A build named here by an id was made from the commit that now carries that id, and at the time it printed the id the commit had then. Two version strings are left as the programs printed them: dev-127422f, which is commit 0ee40e7 today, and v0.1.1-bf97f7b, which is 59fe62a. 776f628 names a build from a branch that is not in the repository.
+
 Model: Qwen3.8-27B, Q4_K_M, 16.8 GB (lmstudio-community build, checksum verified) unless a row names another file. 66 layers counting the output layer. Rows from 2026-11-21 use two files from `unsloth/Qwen3.8-27B-GGUF`, checksums verified: `Qwen3.8-27B-Q4_0.gguf` (16.1 GB) and `Qwen3.8-27B-UD-Q3_K_XL.gguf` (13.1 GB, a step below Q4 in quality).
 
 Method: `llmpool bench`, 3 runs unless a row says 5, about 120 prompt tokens (171 as llama-server counts them), 80 generated tokens per run, context 8192, prompt cache off. Speeds are llama-server's own timers. Thinking tokens count as generated tokens. llama.cpp build b12503, or b12774 (released as v1.1.0) in rows dated 2026-11-27. Splits are written as layers on the PC's graphics card / on the Mac / in the PC's RAM.

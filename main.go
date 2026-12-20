@@ -36,7 +36,8 @@ On each helper machine (a worker):
                                         starts, before anyone logs in, and print the commands to install and remove it
 
 On the machine you use (the host):
-  sphr model  [-dir FOLDER] [NAME]      list the model files spareheadroom can download, with their sizes and licences;
+  sphr model  [-dir FOLDER] [-config sphr.json] [NAME]
+                                        list the model files spareheadroom can download, with their sizes and licences;
                                         with NAME, download that one, continue it if it was cut off, and check it
   sphr init   [-config sphr.json] [-yes] MODEL.gguf
                                         write a settings file for this model, asking which workers found on the network to add;
@@ -101,7 +102,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		path := fs.String("config", "sphr.json", "settings file of the pool to compare the files with, if it exists")
 		do = func() error {
 			if fs.NArg() > 1 {
-				return errors.New("usage: sphr model [-dir FOLDER] [NAME]; options go before NAME")
+				return errors.New("usage: sphr model [-dir FOLDER] [-config sphr.json] [NAME]; options go before NAME")
 			}
 			return cmdModel(fs.Arg(0), *dir, *path, stdout)
 		}

@@ -510,7 +510,7 @@ func TestRunModel(t *testing.T) {
 		{[]string{"model", "-config", noConfig}, 0, "qwen3.8-27b-q4", ""},
 		{[]string{"model", "-config", noConfig, "no-such-model"}, 1, "", `no model file is called "no-such-model"`},
 		{[]string{"model", "qwen3-1.7b-q4", "-dir", "x"}, 1, "", "options go before NAME"},
-		{[]string{"help"}, 0, "sphr model  [-dir FOLDER] [NAME]", ""},
+		{[]string{"help"}, 0, "sphr model  [-dir FOLDER] [-config sphr.json] [NAME]", ""},
 	} {
 		var stdout, stderr bytes.Buffer
 		code := run(c.args, &stdout, &stderr)

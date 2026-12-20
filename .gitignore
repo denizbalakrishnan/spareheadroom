@@ -8,4 +8,10 @@
 # Your own settings and model files
 /sphr.json
 *.gguf
+
+# Left behind by the old name, llmpool: a settings file or a built program
+# from before the rename must not be committed by accident
+/llmpool
+/llmpool-*
+/llmpool.json
 demo/

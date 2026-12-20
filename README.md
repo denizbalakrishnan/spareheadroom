@@ -59,7 +59,7 @@ curl -fsSL https://github.com/denizbalakrishnan/spareheadroom/releases/latest/do
 
 Each checks the release file against the release's `SHA256SUMS`, installs it for your user only without administrator rights, adds it to your PATH if needed, and runs `sphr setup`, which downloads the llama.cpp build spareheadroom is tested with. Then open a new terminal. [INSTALL.md](INSTALL.md) says what each step changes, how to upgrade and remove spareheadroom, and what the usual errors mean.
 
-These two commands need a public release that carries the installers, and v0.1.0, which was published under the old name llmpool, does not. Until there is one, [install by hand](INSTALL.md#install-by-hand) or [build from source](#build-from-source), which needs Go and git.
+These two commands take the installers from the newest release. v0.1.1 is the first release that carries them; v0.1.0, published under the old name llmpool, has none. To do without them, [install by hand](INSTALL.md#install-by-hand) or [build from source](#build-from-source), which needs Go and git.
 
 **Install with an AI assistant.** Paste this into one:
 
@@ -310,7 +310,7 @@ cd spareheadroom
 go build -o sphr .
 ```
 
-That leaves the program, `sphr`, in that folder (on Windows, give `-o sphr.exe` instead); then run `sphr setup` with it, as the installers do. `go test ./...` runs the tests in a few seconds.
+That leaves the program, `sphr`, in that folder (on Windows, give `-o sphr.exe` instead); then run `sphr setup` with it, as the installers do. `go test ./...` runs the tests.
 
 ## Licence
 

@@ -32,7 +32,7 @@ curl -fsSL https://github.com/denizbalakrishnan/spareheadroom/releases/latest/do
 
 You can read each script before running it: [install.ps1](install.ps1), [install.sh](install.sh).
 
-These commands need a public release that carries the same scripts, listed in its `SHA256SUMS`, and v0.1.0, which was published under the old name llmpool, does not. Until there is one, [install by hand](#install-by-hand) or [build from source](README.md#build-from-source).
+These commands take the scripts from the newest release, where they are listed in its `SHA256SUMS`. v0.1.1 is the first release that carries them; v0.1.0, published under the old name llmpool, has none. To do without them, [install by hand](#install-by-hand) or [build from source](README.md#build-from-source).
 
 ### What the command does and changes
 
@@ -71,13 +71,13 @@ Open a new terminal and run:
 sphr version
 ```
 
-It prints the spareheadroom version and the llama.cpp build it needs. v0.1.0 printed:
+It prints two lines. The first is the spareheadroom version and the llama.cpp build it needs:
 
 ```
-llmpool v0.1.0 (llama.cpp b12774)
+sphr v0.1.1 (llama.cpp b12774)
 ```
 
-Builds newer than v0.1.0 start the line with `sphr` and add a second line about the llama.cpp they found. If it says `not installed`, run `sphr setup`.
+The second names the llama.cpp in spareheadroom's folder and its build. If it says `not installed`, run `sphr setup`. v0.1.0 printed only the first line, and it began with `llmpool`.
 
 ## Install by hand
 
@@ -150,7 +150,7 @@ Then delete the marked line from your shell's startup file.
 You are helping a person install and start spareheadroom. Follow these steps in order. Explain each step in one plain sentence before you do it or ask the person to do it. If you can only chat, give the person each command to paste and wait for them to tell you what it printed; if you can run commands, run them yourself and show what they printed.
 
 1. **Ask which computers take part.** Ask which computer the person sits at (the host) and which ones will help (the workers), and which system each one runs. The host holds the model file, so suggest the computer with the graphics card and the most RAM, as at the top of this page. Check each against "Which computers work" above. If one has no release file, say so and stop for that computer; building from source is a choice for the person to make.
-2. **Install on each computer** with the one-line command for its system, in a terminal opened as the person's normal user. If that command cannot find its files, no public release carries the installers yet: follow "Install by hand" instead. Never use `sudo`, an administrator terminal, or "Run as administrator", and never change the execution policy, firewall or security settings. The installer does not need any of that.
+2. **Install on each computer** with the one-line command for its system, in a terminal opened as the person's normal user. If that command cannot find its files, follow "Install by hand" instead. Never use `sudo`, an administrator terminal, or "Run as administrator", and never change the execution policy, firewall or security settings. The installer does not need any of that.
 3. **Check it worked** with `sphr version` in a new terminal, as in "Check that it worked".
 4. **If a step fails, stop.** Find the message in "When something goes wrong" and do what it says. If the message is not there, or the fix does not work, show the person the exact message and ask before doing anything else. Do not improvise workarounds, download spareheadroom or llama.cpp from anywhere else, or edit the scripts.
 5. **Start each worker** on a worker computer:

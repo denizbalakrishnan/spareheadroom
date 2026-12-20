@@ -89,7 +89,7 @@ Copy that line now and take it to the host yourself, typed there or on a USB sti
 
 A worker started without `-secret` or `-allow` runs llama.cpp's `rpc-server` with no password and no encryption, open to anything that can reach its port. Leave both out only on a network you trust completely.
 
-**4. Start the pool on the machine you sit at.** You need a model as a `.gguf` file. `sphr model` lists seven that spareheadroom can download, with their sizes and licences and whether I ran them on my two machines. This one downloads the 16.1 GB file the pooled speeds above are from, checks it against its SHA-256 and continues a download that was cut off. No download with it has yet run to its end (see [Status](#status)):
+**4. Start the pool on the machine you sit at.** You need a model as a `.gguf` file. `sphr model` lists seven that spareheadroom can download, with their sizes and licences and whether I ran them on my two machines. This one downloads the 16.1 GB file the pooled speeds above are from, checks it against its SHA-256 and continues a download that was cut off. One download with it has run to its end, of the 1.06 GB file (see [Status](#status)):
 
 ```
 sphr model qwen3.8-27b-q4
@@ -268,7 +268,7 @@ As of 2026-12-20:
 | `start` leaving out the workers for a model that fits on the host's card, and Ctrl+C during `start` stopping what it began, once each (2026-12-14) | |
 | `bench`'s `-prompt`, `-seed` and `-no-think`, with its first-run and drafting lines, on one load (2026-12-14) | |
 | With no model loaded, once each (2026-12-19): `doctor` with the Mac's worker down and up; the llama.cpp build a worker names, in `find`, `init` and `doctor`, with the record written by hand; `-show-secret`; `-new-secret`, refused while a worker ran on the same port, on its own address or another, and replacing the secret once it was stopped; Ctrl+C in `plan` on each machine | Two machines that really run different llama.cpp builds |
-| `sphr model` on the Mac (2026-12-19): the list, and a download of the 1.7B file cut off twice and continued from where it stopped | `sphr model` on the PC, and a download to its end: its SHA-256 check, and waiting when the site asks, are covered by unit tests only |
+| `sphr model` on the Mac (2026-12-19): the list, and a download of the 1.7B file cut off twice and continued from where it stopped. On the PC (2026-12-20): one download of the 1.06 GB file to its end, which matched its SHA-256 | A continued download run to its end, any of the six larger files, a download that fails its check, and waiting when the site asks: the last two are covered by unit tests only |
 | | `dedicate`: covered by unit tests only. A worker started this way has never been run on any system, so whether it can use the graphics card is not known |
 
 Covered by unit tests only, and not run on the two machines: `init` asking before it adds a worker, the names `-yes` skips, two workers with one name refused, the address taken from where an answer came from, each wait before the model loads ending on Ctrl+C, tested one by one (the wait for a worker also for real, once in `start` and once in `plan`, on the PC alone, 2026-12-16), `-close` refusing the program the worker runs inside (run for real once, on the PC alone, 2026-12-19), `sphr.json` written with mode 0600, the limits on handshakes at once on a worker with `-secret`, and `start` loading the model again without drafting (run for real once, on the PC alone).

@@ -38,7 +38,7 @@
 <text class="s" x="566" y="158" font-size="12.5">nothing</text>
 <text class="t" x="752" y="158" font-size="12.5">llama/ in its folder (1);</text>
 <text class="t" x="752" y="174" font-size="12.5">the download: 16 MB on a Mac,</text>
-<text class="t" x="752" y="190" font-size="12.5">about 715 MB on an NVIDIA PC</text>
+<text class="t" x="752" y="190" font-size="12.5">about 714 MB on an NVIDIA PC</text>
 <path class="grid" d="M16,200 L944,200"/>
 <rect class="soft" x="12" y="206" width="936" height="26" rx="6"/>
 <text class="s" x="22" y="224" font-size="12.5" font-weight="600">On each helper machine</text>

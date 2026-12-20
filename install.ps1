@@ -10,7 +10,7 @@
 #
 # Optional settings, given as environment variables before running it, for
 # example  $env:SPHR_NO_SETUP = "1"
-#   SPHR_VERSION=v0.1.0      install that release instead of the latest
+#   SPHR_VERSION=v0.1.1      install that release instead of the latest
 #   SPHR_INSTALL_DIR=DIR     put the program in DIR instead
 #   SPHR_NO_MODIFY_PATH=1    leave your user PATH alone
 #   SPHR_NO_SETUP=1          skip `sphr setup`

@@ -11,7 +11,7 @@
 # how to undo them.
 #
 # Optional settings, given as environment variables (put them before `sh`):
-#   SPHR_VERSION=v0.1.0      install that release instead of the latest
+#   SPHR_VERSION=v0.1.1      install that release instead of the latest
 #   SPHR_INSTALL_DIR=DIR     put the program in DIR instead of ~/.local/bin
 #   SPHR_NO_MODIFY_PATH=1    leave your shell's startup files alone
 #   SPHR_NO_SETUP=1          skip `sphr setup`

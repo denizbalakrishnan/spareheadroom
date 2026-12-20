@@ -57,7 +57,7 @@ Set these before the command. On Windows, for example, `$env:SPHR_NO_SETUP = "1"
 
 | Setting | Effect |
 |---|---|
-| `SPHR_VERSION=v0.1.0` | Installs that release instead of the latest. |
+| `SPHR_VERSION=v0.1.1` | Installs that release instead of the latest. |
 | `SPHR_INSTALL_DIR=FOLDER` | Puts the program in that folder instead. |
 | `SPHR_NO_MODIFY_PATH=1` | Leaves your PATH and startup files alone. |
 | `SPHR_NO_SETUP=1` | Skips `sphr setup`; run it yourself before using spareheadroom. |
@@ -143,7 +143,7 @@ Then delete the marked line from your shell's startup file.
 | `spareheadroom was not installed: spareheadroom itself is installed ..., but sphr setup did not finish` | Fix what `sphr setup` printed above it, usually the internet connection, then run `sphr setup`. |
 | `... is in use. Stop the pool and any worker on this machine, then run setup again` | Run `sphr stop`, press Ctrl+C in any worker window, then `sphr setup -force`. |
 | `... holds llama.cpp ..., but this spareheadroom uses ...` | Stop the pool, then run `sphr setup -force`. |
-| `sphr doctor` says `skipped` for llama.cpp: `its build was not recorded` | That llama.cpp was installed by an older spareheadroom, which kept no record of the build. To have it checked, stop the pool and any worker, then run `sphr setup -force`. |
+| `sphr doctor` says `skipped` for llama.cpp: `its build was not recorded` | The folder holds a llama.cpp with no record of its build, such as one copied there by hand. To have it checked, stop the pool and any worker, then run `sphr setup -force`. |
 
 ## For AI assistants
 

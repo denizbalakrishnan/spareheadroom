@@ -14,6 +14,23 @@ This section describes what the code does. It has not been audited.
 
 spareheadroom does not run the model itself. It starts llama.cpp's `rpc-server` on each worker and `llama-server` on the host, and everything below is about what spareheadroom puts around those two programs.
 
+### Known flaws in the llama.cpp build spareheadroom uses
+
+spareheadroom uses llama.cpp build b12774. Two flaws in that build's `rpc-server` are public, and on 2026-12-26 llama.cpp had merged a fix for neither.
+
+- [CVE-2026-155920](https://nvd.nist.gov/vuln/detail/CVE-2026-155920), published 2026-12-18, covers builds b12658 to b13656. A tensor sent with a stride of zero gets past `rpc-server`'s bounds checks. VulnCheck, which reported it, rates it 9.8 out of 10 (CVSS 3.1).
+- [CVE-2026-158483](https://nvd.nist.gov/vuln/detail/CVE-2026-158483), published 2026-12-23, covers every build up to b13656. A tensor sent with a stride smaller than its type gets past the same checks. VulnCheck rates it 8.6.
+
+With either, a machine that can reach `rpc-server`'s port can read and write that program's memory outside the buffers it was given, with no password. Treat that as able to crash the worker or run code in it. The fixes proposed to llama.cpp are pull requests [34105](https://github.com/ggml-org/llama.cpp/pull/34105) and [35110](https://github.com/ggml-org/llama.cpp/pull/35110), both open on 2026-12-26. The source of b12774 has none of the checks they add.
+
+What that means for each way of starting a worker:
+
+- **Plain.** Anything that can reach the port can use both flaws. Do not run a plain worker on a network that has a machine you do not control.
+- **`-allow`.** Only the addresses you named reach `rpc-server`, but a machine that takes one of those addresses gets in, and can then use both flaws.
+- **`-secret`.** `rpc-server` listens on the worker's own machine only, and a connection from the network reaches it only after the host has proved it knows the secret. A machine without the secret should therefore not be able to reach the flawed code. That follows from how the link is built. It has not been tested against either flaw. Programs on the worker's own machine, and a host that has the secret, can still reach `rpc-server` and use both.
+
+Until spareheadroom moves to a llama.cpp build that has the fix, start every worker that listens on a network address with `-secret`. No build with the fix existed on 2026-12-26.
+
 ### A plain worker
 
 `sphr worker -listen` with a network address and neither `-secret` nor `-allow` runs `rpc-server` directly on that address. It has no password and no encryption. Anything that can reach the port can use the worker's memory and processors, and through a fault in `rpc-server` may be able to crash it or run code in it. Anything that can see the traffic can read what the host sends: the worker's share of the model and the intermediate values of every prompt. llama.cpp's own documentation describes its RPC server as fragile and insecure and says not to run it on an open network. The worker prints a warning when started this way.
